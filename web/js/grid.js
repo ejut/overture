@@ -14,6 +14,7 @@ import { h } from "./dom.js";
  *   onRow:    (row, index, event) -> void, makes rows clickable
  *   checkbox: add a leading checkbox column (row clicks are handled by onRow)
  *   rowHeight: px, the same for every row (default 22)
+ *   footAction: {label, onClick(grid)} shown under the rows while more pages remain
  *   isSelected: (row) -> bool, drives the row highlight; call refreshSelection() on change
  *   sort/onSort: {key, dir} currently applied, and a callback (key, dir) when a header whose
  *             column has a `sort` key is clicked (the caller reloads with the new order)
@@ -21,7 +22,7 @@ import { h } from "./dom.js";
 const OVERSCAN = 30; // rows rendered beyond each edge of the viewport
 const PREFETCH = 120; // start loading the next page when this close to the end of the loaded rows
 
-export function grid({ columns, fetch, onRow, checkbox = false, isSelected = () => false, empty, onError, sort, onSort, rowHeight = 22 }) {
+export function grid({ columns, fetch, onRow, checkbox = false, isSelected = () => false, empty, onError, sort, onSort, rowHeight = 22, footAction }) {
   let rows = [];
   let cursor = null;
   let done = false;
@@ -99,6 +100,15 @@ export function grid({ columns, fetch, onRow, checkbox = false, isSelected = () 
     paint(true);
   }
 
+  function renderFoot() {
+    if (rows.length === 0) return foot.replaceChildren(done ? (empty ?? "Nothing here.") : "");
+    if (done) return foot.replaceChildren(`${rows.length} shown`);
+    foot.replaceChildren(
+      `${rows.length} loaded `,
+      footAction ? h("button", { onclick: () => footAction.onClick(api) }, footAction.label) : null,
+    );
+  }
+
   function maybeLoadMore() {
     if (done || loading) return;
     const { last } = rowH ? visible() : { last: 0 };
@@ -117,7 +127,7 @@ export function grid({ columns, fetch, onRow, checkbox = false, isSelected = () 
       done = !page.next;
       if (!rowH) measure();
       else paint(true);
-      foot.textContent = rows.length === 0 ? (empty ?? "Nothing here.") : done ? `${rows.length} shown` : "";
+      renderFoot();
     } catch (err) {
       if (mine === generation) {
         done = true;
@@ -140,9 +150,23 @@ export function grid({ columns, fetch, onRow, checkbox = false, isSelected = () 
     });
   });
 
-  return {
+  /** Fetch pages until everything (or `max` rows) is loaded; resolves with the row count. */
+  async function loadAll(max, onProgress) {
+    const mine = generation;
+    while (!done && rows.length < max && mine === generation) {
+      if (loading) await new Promise((r) => setTimeout(r, 30));
+      else {
+        await loadMore();
+        onProgress?.(rows.length);
+      }
+    }
+    return rows.length;
+  }
+
+  const api = {
     el,
     rows: () => rows,
+    loadAll,
     reload() {
       generation++;
       rows = [];
@@ -169,4 +193,5 @@ export function grid({ columns, fetch, onRow, checkbox = false, isSelected = () 
       generation++;
     },
   };
+  return api;
 }

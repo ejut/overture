@@ -6,8 +6,17 @@ import { extension, rangeBetween, trackLabel } from "./logic.js";
 export function tracksView({ albumKey, q, ids, sort = "path", dir = "asc" }, selection, toast) {
   let anchor = null;
 
+  const MAX_SELECT_ALL = 20000;
   const g = grid({
     checkbox: true,
+    footAction: {
+      label: "Select all matching",
+      onClick: async (grid) => {
+        const n = await grid.loadAll(MAX_SELECT_ALL);
+        selection.add(grid.rows());
+        toast(n >= MAX_SELECT_ALL ? `Selected the first ${n.toLocaleString()} (the limit for one batch)` : `Selected ${n.toLocaleString()} tracks`);
+      },
+    },
     // Search results are ranked by relevance, so only the plain listing can be re-sorted.
     sort: q ? undefined : { key: sort, dir },
     onSort: q ? undefined : (key, d) => {
