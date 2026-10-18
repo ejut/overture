@@ -55,6 +55,18 @@ rm -rf /tmp/overture-demo              # start over (then run the script again)
    them with 403). Changing a password signs that user out everywhere else.
 8. **Moves:** rename an album folder in Finder, then look at Tracks. The tracks keep their
    identity, and any staged changeset follows them.
+9. **Overview:** the landing page shows totals, formats, decades, top genres and what is missing.
+10. **Audit:** open the Audit tab and press *Run audit*. Break something first for a better demo, for
+    example give one Radiohead track the artist `radiohead` (lower case) with
+    `python -c "from mutagen.flac import FLAC; f=FLAC('/tmp/overture-demo/music/Radiohead/OK Computer/01 Airbag.flac'); f['artist']='radiohead'; f.save()"`,
+    then audit: *Inconsistent artist names* offers *Stage fix*, which opens an ordinary changeset.
+11. **Batch tools:** select tracks, open *Batch tools* at the bottom of the edit panel: find and replace,
+    renumber, tags from file names, change case, rename files from tags (try
+    `{track:02} - {title}`, then undo it from the Changes tab).
+12. **Cover art:** select an album's tracks, *Choose image…* in the edit panel, stage, apply. The Albums
+    tab then shows the cover.
+13. **MusicBrainz:** Albums tab, *Match*. Needs `OVERTURE_MUSICBRAINZ_USER_AGENT` with a real contact
+    address (see `.env.example`) and internet access; pick a release, choose what to take, stage.
 
 ## Using your own music
 

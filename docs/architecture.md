@@ -103,6 +103,9 @@ the index itself, it queues jobs:
   (stat-polls every `OVERTURE_WATCH_POLL_SECONDS`, costly on big libraries) and/or
   `OVERTURE_FULL_SCAN_INTERVAL_MINUTES` for a periodic safety-net scan.
 - Directory symlinks and event loss (inotify queue overflow) are only caught by a full scan.
+- On Linux every watched directory costs an inotify watch; a library with many thousands of folders
+  can exceed the default `fs.inotify.max_user_watches` (8192 on many distributions). Raise it
+  (`sysctl fs.inotify.max_user_watches=524288`) or fall back to polling plus a periodic full scan.
 
 ## Move detection
 
