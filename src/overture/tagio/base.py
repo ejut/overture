@@ -2,7 +2,7 @@
 
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Any, ClassVar, Protocol
+from typing import Any, ClassVar
 
 from overture.artwork.store import get_store, sniff_mime
 from overture.domain.models import TagPatch, TrackTags
@@ -20,14 +20,6 @@ class UnsupportedFormatError(TagError):
 
 class TagWriteError(TagError):
     """A write failed or did not verify; the original file is untouched."""
-
-
-class TagHandler(Protocol):
-    extensions: tuple[str, ...]
-
-    def read(self, path: Path) -> TrackTags: ...
-
-    def write(self, path: Path, patch: TagPatch) -> None: ...
 
 
 def _empty(value: Any) -> bool:

@@ -4,15 +4,15 @@ Module map (see `src/overture/`):
 
 | Package | Responsibility |
 |---|---|
-| `tagio` | Only code that touches audio files; format handlers behind `TagHandler` |
+| `tagio` | Only code that touches audio files: one handler per format (`BaseHandler` subclasses) |
 | `domain` | Canonical tag model, validation, normalization |
-| `library` | Full/incremental scanner, watcher, move/delete reconciliation, queries |
+| `library` | Scanner, watcher, reconcile, move detection, queries, search language, stats |
 | `db` | SQLite (WAL) engine, tables, FTS5, repositories |
 | `changes` | Changeset engine: stage, diff, conflict check, apply, undo |
 | `ops` | Batch operations that emit patches |
-| `providers` | MusicBrainz / AcoustID / Discogs, matcher, rate limiting, cache |
-| `artwork` | Extraction, embedding, thumbnails |
-| `audit` | Library health checks |
+| `providers` | MusicBrainz client, track matcher, bulk suggestions, rate limiting, cache |
+| `artwork` | Content-addressed image store, normalization, thumbnails |
+| `audit` | Library health checks and fixes |
 | `integrations` | Navidrome client |
 | `jobs` | Persistent queue, workers, progress |
 | `security` | Auth, path sandboxing |

@@ -1,1 +1,0 @@
-"""Embed or replace artwork."""
