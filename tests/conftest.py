@@ -64,6 +64,16 @@ def m4a_file(tmp_path: Path) -> Path:
 
 
 @pytest.fixture
+def wav_file(tmp_path: Path) -> Path:
+    return Path(shutil.copy(FIXTURES / "silent.wav", tmp_path / "song.wav"))
+
+
+@pytest.fixture
+def aiff_file(tmp_path: Path) -> Path:
+    return Path(shutil.copy(FIXTURES / "silent.aiff", tmp_path / "song.aiff"))
+
+
+@pytest.fixture
 def engine(tmp_path: Path) -> Iterator[Engine]:
     eng = make_engine(Settings(data_dir=tmp_path / "data"))
     init_db(eng)

@@ -18,7 +18,7 @@ any page of any sort order loads in a few milliseconds.
   *changeset*: review a before/after diff, apply it in the background, undo it later. Files that
   changed behind Overture's back are reported as conflicts, never overwritten. Writes are atomic
   and verified; optional pre-write backups.
-- **Formats:** FLAC, MP3 (ID3v2.3/2.4), Ogg Vorbis, Opus, M4A. Covers included.
+- **Formats:** FLAC, MP3 (ID3v2.3/2.4), Ogg Vorbis, Opus, M4A, WAV and AIFF (ID3). Covers included.
 - **Audit** the library: missing tags, inconsistent artist spellings, albums whose tracks disagree,
   track-number gaps, duplicates, malformed dates, covers. Most findings come with a staged fix.
 - **Batch tools:** find and replace (regex), renumber, tags from file names, change case, and

@@ -23,7 +23,9 @@ def put(data: bytes) -> str:
     return get_store().put_validated(data).sha
 
 
-@pytest.fixture(params=["flac_file", "mp3_file", "ogg_file", "opus_file", "m4a_file"])
+@pytest.fixture(
+    params=["flac_file", "mp3_file", "ogg_file", "opus_file", "m4a_file", "wav_file", "aiff_file"]
+)
 def audio(request: pytest.FixtureRequest) -> Path:
     return Path(request.getfixturevalue(request.param))
 

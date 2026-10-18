@@ -10,7 +10,7 @@ from mutagen import MutagenError
 from overture.domain.models import TagPatch, TrackTags
 from overture.domain.schema import PatchError
 from overture.tagio.base import BaseHandler, TagError, UnsupportedFormatError
-from overture.tagio.id3 import ID3Handler
+from overture.tagio.id3 import AiffHandler, ID3Handler, WaveHandler
 from overture.tagio.mp4 import MP4Handler
 from overture.tagio.vorbis import OggVorbisHandler, OpusHandler, VorbisHandler
 
@@ -19,6 +19,8 @@ _HANDLERS: tuple[BaseHandler, ...] = (
     OggVorbisHandler(),
     OpusHandler(),
     ID3Handler(),
+    WaveHandler(),
+    AiffHandler(),
     MP4Handler(),
 )
 _BY_EXTENSION: dict[str, BaseHandler] = {ext: h for h in _HANDLERS for ext in h.extensions}

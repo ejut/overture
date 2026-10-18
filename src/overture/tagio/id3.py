@@ -3,6 +3,7 @@
 from pathlib import Path
 from typing import Any, ClassVar
 
+from mutagen.aiff import AIFF
 from mutagen.id3 import (
     APIC,
     COMM,
@@ -21,6 +22,7 @@ from mutagen.id3 import (
     UFID,
     ID3NoHeaderError,
 )
+from mutagen.wave import WAVE
 
 from overture.artwork.store import sha1
 from overture.domain.models import TrackTags
@@ -67,12 +69,19 @@ class ID3Handler(BaseHandler):
 
     extensions: ClassVar[tuple[str, ...]] = (".mp3",)
 
+    # -- container hooks: MP3 keeps ID3 at the start of the file; WAV and AIFF wrap it in a chunk
+    def _tags(self, path: Path) -> ID3:
+        return _load(path)
+
+    def _save(self, path: Path, tags: ID3, version: int) -> None:
+        tags.save(path, v2_version=version)
+
     def read_cover(self, path: Path) -> tuple[bytes, str] | None:
-        frame = _cover_frame(_load(path))
+        frame = _cover_frame(self._tags(path))
         return (frame.data, frame.mime) if frame else None
 
     def read(self, path: Path) -> TrackTags:
-        tags = _load(path)
+        tags = self._tags(path)
         cover = _cover_frame(tags)
         data: dict[str, Any] = {"cover": sha1(cover.data) if cover else None}
 
@@ -109,7 +118,7 @@ class ID3Handler(BaseHandler):
         return TrackTags(**data)
 
     def _apply(self, path: Path, changes: dict[str, Any]) -> None:
-        tags = _load(path)
+        tags = self._tags(path)
         # New tags get 2.4 (UTF-8, real multi-value); existing 2.3 files stay 2.3.
         version = 3 if tags.version[1] == 3 else 4
         encoding = 1 if version == 3 else 3  # v2.3 has no UTF-8; use UTF-16
@@ -162,12 +171,45 @@ class ID3Handler(BaseHandler):
                         label += f"/{numbers[total]}"
                     tags.add(frame_cls(encoding=encoding, text=[label]))
 
-        tags.save(path, v2_version=version)
+        self._save(path, tags, version)
 
     def _matches(self, path: Path, field: str, expected: Any, actual: Any) -> bool:
         if super()._matches(path, field, expected, actual):
             return True
         # v2.3 joins multiple values with "/" on save.
-        if isinstance(expected, list) and isinstance(actual, list) and _load(path).version[1] == 3:
+        if (
+            isinstance(expected, list)
+            and isinstance(actual, list)
+            and self._tags(path).version[1] == 3
+        ):
             return "/".join(expected) == "/".join(actual)
         return False
+
+
+class _RiffLikeID3Handler(ID3Handler):
+    """ID3 tags inside a WAV or AIFF container (mutagen's WAVE / AIFF wrappers)."""
+
+    container: ClassVar[Any]
+
+    def _tags(self, path: Path) -> ID3:
+        audio = self.container(path)
+        return audio.tags if audio.tags is not None else ID3()
+
+    def _save(self, path: Path, tags: ID3, version: int) -> None:
+        audio = self.container(path)
+        if audio.tags is None:
+            audio.add_tags()
+        audio.tags.clear()
+        for frame in tags.values():
+            audio.tags.add(frame)
+        audio.save(v2_version=version)
+
+
+class WaveHandler(_RiffLikeID3Handler):
+    extensions: ClassVar[tuple[str, ...]] = (".wav",)
+    container = WAVE
+
+
+class AiffHandler(_RiffLikeID3Handler):
+    extensions: ClassVar[tuple[str, ...]] = (".aif", ".aiff")
+    container = AIFF

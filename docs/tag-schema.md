@@ -4,7 +4,7 @@ Defined by `TrackTags` (`src/overture/domain/models.py`); validation in `domain/
 Empty strings and lists mean "no value". `compilation` is `true` or absent ("no" removes the tag); a compilation without an album artist is grouped as "Various Artists". `date` is `YYYY`, `YYYY-MM` or `YYYY-MM-DD`.
 MusicBrainz IDs are validated as UUIDs.
 
-| Field | FLAC, Ogg Vorbis, Opus (Vorbis comment) | MP3 (ID3v2) | M4A (MP4 atoms) |
+| Field | FLAC, Ogg Vorbis, Opus (Vorbis comment) | MP3, WAV, AIFF (ID3v2) | M4A (MP4 atoms) |
 |---|---|---|---|
 | `title` | `TITLE` | `TIT2` | `©nam` |
 | `artists` (list) | `ARTIST` (repeated) | `TPE1` | `©ART` |
@@ -21,8 +21,9 @@ MusicBrainz IDs are validated as UUIDs.
 | `musicbrainz_albumid` | `MUSICBRAINZ_ALBUMID` | `TXXX:MusicBrainz Album Id` | `----:com.apple.iTunes:MusicBrainz Album Id` |
 | `cover` (SHA-1 of the image) | FLAC picture block, type 3; Ogg/Opus: base64 `METADATA_BLOCK_PICTURE` | `APIC`, type 3 | first `covr` item |
 
-Extensions: `.flac`; `.ogg`/`.oga` (Vorbis only, not Ogg FLAC or Speex); `.opus`; `.mp3`; `.m4a`.
-Not supported yet: WAV, AIFF, WavPack, APE, WMA, `.mp4`/`.m4b`.
+Extensions: `.flac`; `.ogg`/`.oga` (Vorbis only, not Ogg FLAC or Speex); `.opus`; `.mp3`; `.wav`; `.aif`/`.aiff`
+(ID3 tags in the container: WAV `LIST INFO` tags are not read or written); `.m4a`.
+Not supported yet: WavPack, APE, WMA, DSF, `.mp4`/`.m4b`.
 
 ## Write behaviour
 
