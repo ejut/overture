@@ -78,7 +78,7 @@ defaults is in [`src/overture/config.py`](src/overture/config.py) and [`.env.exa
 
 ```sh
 overture serve --port 8000          # run the web server (or: uvicorn overture.main:app)
-overture scan                       # index the library (incremental)
+overture scan [--full]              # index the library (--full re-reads every file)
 overture user add NAME --admin      # also: list, passwd, delete (works while the server is down)
 overture backup list|restore|prune  # pre-write backups
 ```

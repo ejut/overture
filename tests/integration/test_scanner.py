@@ -118,3 +118,12 @@ def test_progress_callback(engine: Engine, library: Library) -> None:
     seen: list[tuple[int, int]] = []
     scan(engine, [library.root], on_progress=lambda d, t: seen.append((d, t)))
     assert seen[-1] == (3, 3)
+
+
+def test_full_scan_rereads_unchanged_files(engine: Engine, library: Library) -> None:
+    library.add("a.flac", title="One")
+    library.add("b.mp3", title="Two")
+    assert scan(engine, [library.root]).added == 2
+    assert (scan(engine, [library.root]).unchanged, scan(engine, [library.root]).updated) == (2, 0)
+    forced = scan(engine, [library.root], force=True)
+    assert (forced.updated, forced.added, forced.unchanged) == (2, 0, 0)

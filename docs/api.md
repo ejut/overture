@@ -43,7 +43,7 @@ cookie from `POST /api/auth/login`.
 | POST | `/api/integrations/navidrome/rescan` | admin | Ask Navidrome to rescan right now, skipping the debounce. |
 | POST | `/api/integrations/navidrome/test` | admin | Check the URL and credentials with a Subsonic `ping`. |
 | GET | `/api/jobs` | user | Background jobs, newest first (`active=true` for queued and running ones). |
-| POST | `/api/jobs/scan` | admin | Queue an incremental scan. If one is already queued or running, that job is returned. |
+| POST | `/api/jobs/scan` | admin | Queue a scan (incremental, or `full=true` to re-read everything). |
 | GET | `/api/jobs/{job_id}` | user | One job with its progress, result and error. |
 | POST | `/api/jobs/{job_id}/cancel` | admin | Cancel a queued job now, or ask a running one to stop at its next progress report. |
 | GET | `/api/jobs/{job_id}/events` | user | Server-sent events: one `job` event per change in status or progress. |

@@ -28,6 +28,7 @@ def run(ctx: JobContext, params: dict[str, Any]) -> dict[str, Any]:
         ctx.settings.library_roots,
         workers=ctx.settings.scan_workers,
         on_progress=ctx.progress,
+        force=bool(params.get("full")),
     )
     return _summary(result)
 

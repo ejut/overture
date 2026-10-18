@@ -10,9 +10,14 @@ router = APIRouter(prefix="/jobs", tags=["jobs"], dependencies=[Depends(current_
 
 
 @router.post("/scan", dependencies=[Depends(require_admin)], response_model=JobOut, status_code=202)
-def start_scan(engine: Engine = Depends(engine_dep)) -> JobOut:
-    """Queue an incremental scan. If one is already queued or running, that job is returned."""
-    job, _ = queue.enqueue(engine, "scan")
+def start_scan(
+    full: bool = Query(False, description="re-read every file, even unchanged ones"),
+    engine: Engine = Depends(engine_dep),
+) -> JobOut:
+    """Queue a scan (incremental, or `full=true` to re-read everything).
+
+    If an identical scan is already queued or running, that job is returned."""
+    job, _ = queue.enqueue(engine, "scan", {"full": True} if full else {})
     return JobOut(**job)
 
 

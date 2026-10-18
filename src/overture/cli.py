@@ -30,6 +30,7 @@ def _scan(args: argparse.Namespace) -> int:
             settings.library_roots,
             workers=args.workers or settings.scan_workers,
             on_progress=_progress,
+            force=args.full,
         )
     except ScanError as exc:
         print(f"scan refused: {exc}", file=sys.stderr)
@@ -129,6 +130,9 @@ def main(argv: list[str] | None = None) -> int:
 
     scan_cmd = sub.add_parser("scan", help="index the library (incremental)")
     scan_cmd.add_argument("--workers", type=int, help="tag-reading processes")
+    scan_cmd.add_argument(
+        "--full", action="store_true", help="re-read every file, not just changed ones"
+    )
     scan_cmd.set_defaults(run=_scan)
 
     user_cmd = sub.add_parser("user", help="manage accounts (works while the server is down)")

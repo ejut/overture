@@ -115,13 +115,15 @@ def ingest(
     workers: int = 1,
     batch_size: int = 500,
     on_progress: ProgressFn | None = None,
+    force: bool = False,
 ) -> None:
-    """Read tags for files in `found` that are new or differ from `indexed`, and upsert them."""
+    """Read tags for files in `found` that are new or differ from `indexed` (all of them with
+    `force`), and upsert them."""
     todo = []
     identity = []
     for path, info in found.items():
         known = indexed.get(path)
-        if known is None or (known.mtime_ns, known.size) != (info.mtime_ns, info.size):
+        if force or known is None or (known.mtime_ns, known.size) != (info.mtime_ns, info.size):
             todo.append(path)
         else:
             result.unchanged += 1
@@ -170,7 +172,10 @@ def scan(
     workers: int = 1,
     batch_size: int = 500,
     on_progress: ProgressFn | None = None,
+    force: bool = False,
 ) -> ScanResult:
+    """Index the library. With `force`, re-read every file even if it looks unchanged (after
+    an upgrade that records new tags, or when something is suspected to be out of sync)."""
     result = ScanResult()
     root_strs = []
     for configured in roots:
@@ -222,6 +227,7 @@ def scan(
         workers=workers,
         batch_size=batch_size,
         on_progress=on_progress,
+        force=force,
     )
 
     with engine.begin() as conn:

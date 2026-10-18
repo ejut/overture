@@ -189,3 +189,10 @@ def test_apply_and_undo_jobs_signal_files_changed(engine: Engine, tmp_path: Any)
     finally:
         w.stop()
     assert len(signals) == 2
+
+
+def test_scan_jobs_distinguish_full_from_incremental(engine: Engine) -> None:
+    incremental, _ = queue.enqueue(engine, "scan", {})
+    full, created = queue.enqueue(engine, "scan", {"full": True})
+    again, created_again = queue.enqueue(engine, "scan", {"full": True})
+    assert created and not created_again and full["id"] == again["id"] != incremental["id"]
