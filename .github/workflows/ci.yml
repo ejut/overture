@@ -30,3 +30,23 @@ jobs:
       - run: node --test web/test
       - name: Syntax-check the UI modules
         run: for f in web/js/*.js; do node --check "$f"; done
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pip install -e .
+      - run: npm install --no-audit --no-fund
+        working-directory: web/e2e
+      - name: Drive the UI in Chrome
+        run: node web/e2e/run.mjs
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          PYTHON: python

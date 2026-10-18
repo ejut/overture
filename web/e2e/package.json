@@ -1,0 +1,9 @@
+{
+  "name": "overture-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Browser smoke test for the Overture UI (not shipped)",
+  "dependencies": {
+    "puppeteer-core": "^24.0.0"
+  }
+}
