@@ -1,6 +1,7 @@
 import { api, upload } from "./api.js";
 import { h } from "./dom.js";
 import { session } from "./session.js";
+import { toolsSection } from "./tools.js";
 import { FIELDS, commonValue, buildPatches } from "./logic.js";
 
 /** Side panel: edit the selected tracks and stage the result as a changeset. */
@@ -109,6 +110,7 @@ export function editorPanel(selection, { onStaged, toast }) {
         ...rows,
         h("div", { class: "row" }, stage, h("button", { onclick: () => selection.clear() }, "Deselect")),
         errorBox,
+        toolsSection(tracks, { toast }),
       ].filter(Boolean),
     );
     refreshStage();

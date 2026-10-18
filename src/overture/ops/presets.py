@@ -1,1 +1,0 @@
-"""Saved batch-operation presets."""

@@ -15,6 +15,7 @@ from overture.api.routes import (
     integrations,
     jobs,
     library,
+    ops,
     tracks,
     users,
 )
@@ -96,6 +97,7 @@ def create_app() -> FastAPI:
         audit.router,
         artwork.router,
         enrich.router,
+        ops.router,
         tracks.router,
         library.router,
         changesets.router,

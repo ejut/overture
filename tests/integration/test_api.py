@@ -241,3 +241,54 @@ def test_track_sorting_and_cursor_errors(client: TestClient, tmp_path: Path) -> 
     assert client.get("/api/tracks", params={"dir": "sideways"}).status_code == 422
     bad = client.get("/api/tracks", params={"sort": "title", "cursor": "garbage"})
     assert bad.status_code == 422
+
+
+def test_batch_operations_stage_changesets(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from overture.tagio.registry import read_tags
+
+    lib = Library(tmp_path / "music")
+    paths = [
+        lib.add(
+            f"A/0{i} - Band - Song {i}.flac", title=f"live: song {i}", artists=["Band"], album="LP"
+        )
+        for i in (1, 2, 3)
+    ]
+    monkeypatch.setenv("OVERTURE_LIBRARY_ROOTS", str(lib.root))
+    get_settings.cache_clear()
+    scan(get_engine(), [lib.root])
+    ids = [t["id"] for t in client.get("/api/tracks").json()["items"]]
+
+    assert "find_replace" in client.get("/api/ops").json()
+    r = client.post(
+        "/api/ops/find_replace", json={"ids": ids, "params": {"field": "title", "find": "live: "}}
+    )
+    assert r.status_code == 201, r.text
+    cs = r.json()["changeset"]["id"]
+    assert r.json()["patches"] == 3
+    wait_job(client, client.post(f"/api/changesets/{cs}/apply"))
+    assert read_tags(paths[0]).title == "song 1"
+
+    again = client.post(
+        "/api/ops/find_replace", json={"ids": ids, "params": {"field": "title", "find": "live: "}}
+    )
+    assert again.status_code == 409  # nothing left to change
+
+    pattern = {"pattern": "{track} - {artist} - Song {title}"}
+    r = client.post("/api/ops/from_filename", json={"ids": ids, "params": pattern})
+    assert r.status_code == 201 and r.json()["patches"] == 3
+
+    assert client.post("/api/ops/nope", json={"ids": ids}).status_code == 422
+    assert client.post("/api/ops/renumber", json={"ids": []}).status_code == 422
+    assert (
+        client.post("/api/ops/renumber", json={"ids": ids, "params": {"bogus": 1}}).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            "/api/ops/find_replace",
+            json={"ids": ids, "params": {"field": "title", "find": "(", "regex": True}},
+        ).status_code
+        == 422
+    )

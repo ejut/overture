@@ -235,3 +235,20 @@ Album and artist names are sent to MusicBrainz, which is why this is never done 
 
 Not built: AcoustID fingerprinting, Discogs, genres from MusicBrainz tags, bulk matching of the whole
 library (the provider layer is plain functions, so it would be a job over `find_candidates`).
+
+## Batch operations
+
+`ops/` holds pure functions that turn tracks plus parameters into tag patches; `POST /api/ops/{name}`
+loads the selected tracks from the index, runs the operation and stages the patches as a changeset,
+so every operation gets the same preview, conflict check, apply and undo (`GET /api/ops` lists them).
+
+| Operation | Parameters |
+|---|---|
+| `find_replace` | `field`, `find`, `replace`, `regex`, `case_sensitive`, `whole_value` (a plain replacement is literal; with `regex` it may use `\1`) |
+| `renumber` | `order` (`path` natural order, `title`, `current`), `start`, `set_total`: numbers each album and disc 1..n |
+| `from_filename` | `pattern` such as `{track} - {artist} - {title}` (`{disc}` `{album}` `{album_artist}` `{year}` `{genre}` `{skip}`), `use_folder`; files that do not match are skipped and reported |
+| `change_case` | `fields`, `style` (`title`, `sentence`, `lower`, `upper`) |
+
+An operation that would change nothing answers HTTP 409; bad parameters (an invalid regex, an unknown
+placeholder) answer 422. At most 20 000 tracks per call. The UI exposes them under "Batch tools" in
+the edit panel. Not built: saved presets, filename templates for *renaming files* from tags.
