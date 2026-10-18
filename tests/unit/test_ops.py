@@ -252,3 +252,62 @@ def test_rename_skips_collisions_and_unchanged_names() -> None:
     assert result.renames == {"/m/a/1.flac": "/m/a/Same.flac"}
     reasons = dict(result.skipped)
     assert "same target" in reasons["/m/a/2.flac"] and "already exists" in reasons["/m/a/4.flac"]
+
+
+def test_rename_targets_always_stay_inside_the_library_whatever_the_tags_say() -> None:
+    import random
+
+    from overture.ops.rename import rename_from_tags
+
+    rng = random.Random(7)
+    nasty = [
+        "..",
+        ".",
+        "../..",
+        "/etc/passwd",
+        "a/b",
+        "a\\b",
+        "C:\\x",
+        "\x00",
+        "\n",
+        "  ",
+        "…",
+        "é" * 300,
+        "CON",
+        "aux.txt",
+        "~",
+        "$(rm -rf /)",
+        "a" * 5000,
+        "😀",
+        "\u202e",
+        " . ",
+        "...",
+        "x\x1fy",
+    ]
+    templates = [
+        ("{title}", False),
+        ("{artist}/{album}/{track:02} {title}", True),
+        ("{albumartist|artist|Unknown}/{album|Unknown Album}/{title}", True),
+        ("{genre}/{year}/{title}", True),
+    ]
+    for _ in range(300):
+        tags = {
+            "title": rng.choice(nasty),
+            "artists": [rng.choice(nasty)],
+            "album": rng.choice(nasty),
+            "genres": [rng.choice(nasty)],
+            "date": rng.choice(["1999", "x" * 40, ""]),
+            "track_number": rng.choice([None, 1, 99]),
+        }
+        track = OpTrack(1, "/lib/old/name.flac", "k", tags, "/lib")
+        template, move = rng.choice(templates)
+        result = rename_from_tags([track], template=template, move=move, exists=lambda p: False)
+        for dest in result.renames.values():
+            assert dest.startswith("/lib/") and dest.endswith(".flac")
+            parts = dest[len("/lib/") :].split("/")
+            assert all(p not in ("", ".", "..") for p in parts), dest
+            assert all(len(p.encode()) <= 255 for p in parts), dest
+            assert all("\x00" not in p and "\\" not in p for p in parts), dest
+            dest.encode("utf-8")  # always representable
+            if not move:
+                assert dest.count("/") == 3  # /lib/old/<name>: never leaves the file's folder
