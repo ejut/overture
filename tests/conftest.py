@@ -13,6 +13,12 @@ from overture.tagio.registry import write_tags
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
+@pytest.fixture(autouse=True)
+def _no_watcher(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The app's filesystem watcher and startup scan are opt-in in tests."""
+    monkeypatch.setenv("OVERTURE_WATCH_ENABLED", "false")
+
+
 @pytest.fixture
 def flac_file(tmp_path: Path) -> Path:
     return Path(shutil.copy(FIXTURES / "silent.flac", tmp_path / "song.flac"))

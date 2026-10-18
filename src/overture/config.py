@@ -22,7 +22,15 @@ class Settings(BaseSettings):
     musicbrainz_user_agent: str = "Overture/0.1"
 
     scan_workers: int = 4
-    rescan_debounce_seconds: float = 5.0
+    rescan_debounce_seconds: float = 5.0  # Navidrome rescan after Overture writes
+
+    # Filesystem watcher (picks up edits made outside Overture)
+    watch_enabled: bool = True
+    watch_debounce_seconds: float = 2.0
+    watch_force_polling: bool = False  # needed on NFS/SMB mounts, where no events arrive
+    watch_poll_seconds: float = 30.0  # only used when polling
+    scan_on_startup: bool = True
+    full_scan_interval_minutes: int = 0  # safety-net scan; 0 = off
 
     @field_validator("library_roots", mode="before")
     @classmethod

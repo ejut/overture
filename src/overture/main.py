@@ -9,6 +9,7 @@ from overture.db.engine import get_engine
 from overture.integrations.navidrome import RescanNotifier
 from overture.jobs.tasks import HANDLERS
 from overture.jobs.workers import Worker
+from overture.library.watcher import start_watching
 
 
 @asynccontextmanager
@@ -19,9 +20,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         get_engine(), get_settings, HANDLERS, on_files_changed=notifier.request
     )
     worker.start()
+    watcher = start_watching(get_engine(), get_settings())
     try:
         yield
     finally:
+        if watcher:
+            watcher.stop()
         worker.stop()
         notifier.stop()
 

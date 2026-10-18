@@ -3,7 +3,7 @@
 from collections.abc import Iterable, Sequence
 from typing import Any
 
-from sqlalchemy import Connection, delete, select
+from sqlalchemy import Connection, delete, or_, select
 from sqlalchemy.dialects.sqlite import insert
 
 from overture.db.tables import Track
@@ -29,3 +29,23 @@ def delete_ids(conn: Connection, ids: Iterable[int]) -> None:
     pending = list(ids)
     for i in range(0, len(pending), _CHUNK):
         conn.execute(delete(Track).where(Track.id.in_(pending[i : i + _CHUNK])))
+
+
+def load_index_for(
+    conn: Connection, exact: Sequence[str], prefixes: Sequence[str]
+) -> dict[str, tuple[int, int, int]]:
+    """Like load_index, but only for the given paths and everything under the given folders."""
+    out: dict[str, tuple[int, int, int]] = {}
+    cols = (Track.path, Track.id, Track.mtime_ns, Track.size)
+    for i in range(0, len(exact), _CHUNK):
+        rows = conn.execute(select(*cols).where(Track.path.in_(exact[i : i + _CHUNK])))
+        out.update({p: (id_, m, s) for p, id_, m, s in rows})
+    for prefix in prefixes:
+        stmt = select(*cols).where(
+            or_(
+                Track.path == prefix,
+                Track.path.startswith(prefix.rstrip("/") + "/", autoescape=True),
+            )
+        )
+        out.update({p: (id_, m, s) for p, id_, m, s in conn.execute(stmt)})
+    return out

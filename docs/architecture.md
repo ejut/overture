@@ -81,3 +81,23 @@ copies and the Docker image carry them. `init_db` runs `upgrade head` at startup
 - A database created by the pre-migration bootstrap is stamped if its schema is current,
   otherwise startup refuses with instructions to delete it (the index rebuilds on scan;
   changesets would be lost, so back up first if they matter).
+
+## Filesystem watcher
+
+Keeps the index current when files change outside Overture (a different tagger, a copy, a
+delete). `watchfiles` (inotify / FSEvents) runs in its own thread, debounced; it never writes
+the index itself, it queues jobs:
+
+- a few paths: a `reconcile` job (`library/reconcile.py`) stats just those files/folders,
+  re-reads what changed, and removes rows for paths that are gone. A folder event walks that folder.
+- more than 1000 paths, an event on a library root, or a removal of more than 500 rows:
+  a full `scan` instead. The scan owns the "volume not mounted" safeguards, so a single
+  alarming event can never wipe the index.
+- Hidden files/folders (including our own temp files) and non-audio files are ignored.
+  Overture's own writes also raise events; they find the index already current.
+- Startup queues a catch-up scan (`OVERTURE_SCAN_ON_STARTUP`). The watcher is skipped, with a
+  warning, if a library root is missing.
+- Network mounts (NFS/SMB) usually deliver no events: set `OVERTURE_WATCH_FORCE_POLLING=true`
+  (stat-polls every `OVERTURE_WATCH_POLL_SECONDS`, costly on big libraries) and/or
+  `OVERTURE_FULL_SCAN_INTERVAL_MINUTES` for a periodic safety-net scan.
+- Directory symlinks and event loss (inotify queue overflow) are only caught by a full scan.

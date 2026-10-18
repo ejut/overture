@@ -101,6 +101,58 @@ def _under(path: str, prefix: str) -> bool:
     return path == prefix or path.startswith(prefix.rstrip(os.sep) + os.sep)
 
 
+def ingest(
+    engine: Engine,
+    found: dict[str, tuple[int, int]],
+    indexed: dict[str, tuple[int, int, int]],
+    result: ScanResult,
+    *,
+    workers: int = 1,
+    batch_size: int = 500,
+    on_progress: ProgressFn | None = None,
+) -> None:
+    """Read tags for files in `found` that are new or differ from `indexed`, and upsert them."""
+    todo = []
+    for path, (mtime_ns, size) in found.items():
+        known = indexed.get(path)
+        if known is None or known[1:] != (mtime_ns, size):
+            todo.append(path)
+        else:
+            result.unchanged += 1
+
+    # Stat was taken before the read below. If a file changes in between, the stored
+    # mtime is older than its content and the next scan simply re-reads it.
+    def results() -> Iterator[tuple[str, dict[str, Any] | None, str | None]]:
+        if workers > 1 and len(todo) > 1:
+            with ProcessPoolExecutor(max_workers=workers) as pool:
+                yield from pool.map(_read_one, todo, chunksize=32)
+        else:
+            yield from map(_read_one, todo)
+
+    batch: list[dict[str, Any]] = []
+
+    def flush() -> None:
+        with engine.begin() as conn:
+            repo.upsert_many(conn, batch)
+        batch.clear()
+
+    for done, (path, tag_data, error) in enumerate(results(), 1):
+        if error is not None or tag_data is None:
+            result.errors.append((path, error or "unreadable"))
+        else:
+            mtime_ns, size = found[path]
+            batch.append(track_row(path, mtime_ns, size, TrackTags(**tag_data)))
+            if path in indexed:
+                result.updated += 1
+            else:
+                result.added += 1
+            if len(batch) >= batch_size:
+                flush()
+        if on_progress:
+            on_progress(done, len(todo))
+    flush()
+
+
 def scan(
     engine: Engine,
     roots: Sequence[Path],
@@ -142,47 +194,15 @@ def scan(
                 "everything (is the music volume mounted?)"
             )
 
-    todo = []
-    for path, (mtime_ns, size) in found.items():
-        known = indexed.get(path)
-        if known is None:
-            todo.append(path)
-        elif known[1:] != (mtime_ns, size):
-            todo.append(path)
-        else:
-            result.unchanged += 1
-
-    # Stat was taken during the walk, before the read below. If a file changes in between,
-    # the stored mtime is older than its content and the next scan simply re-reads it.
-    def results() -> Iterator[tuple[str, dict[str, Any] | None, str | None]]:
-        if workers > 1 and len(todo) > 1:
-            with ProcessPoolExecutor(max_workers=workers) as pool:
-                yield from pool.map(_read_one, todo, chunksize=32)
-        else:
-            yield from map(_read_one, todo)
-
-    batch: list[dict[str, Any]] = []
-
-    def flush() -> None:
-        with engine.begin() as conn:
-            repo.upsert_many(conn, batch)
-        batch.clear()
-
-    for done, (path, tag_data, error) in enumerate(results(), 1):
-        if error is not None or tag_data is None:
-            result.errors.append((path, error or "unreadable"))
-        else:
-            mtime_ns, size = found[path]
-            batch.append(track_row(path, mtime_ns, size, TrackTags(**tag_data)))
-            if path in indexed:
-                result.updated += 1
-            else:
-                result.added += 1
-            if len(batch) >= batch_size:
-                flush()
-        if on_progress:
-            on_progress(done, len(todo))
-    flush()
+    ingest(
+        engine,
+        found,
+        indexed,
+        result,
+        workers=workers,
+        batch_size=batch_size,
+        on_progress=on_progress,
+    )
 
     # Never delete rows we couldn't see because a directory/file errored during the walk.
     protected = [p for p, _ in walk_errors]
