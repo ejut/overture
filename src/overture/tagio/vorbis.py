@@ -22,10 +22,13 @@ _FIELDS: dict[str, tuple[str, tuple[str, ...]]] = {
     "album": ("ALBUM", ()),
     "album_artists": ("ALBUMARTIST", ("ALBUM ARTIST",)),
     "genres": ("GENRE", ()),
+    "composers": ("COMPOSER", ()),
+    "comment": ("COMMENT", ("DESCRIPTION",)),
     "date": ("DATE", ("YEAR",)),
     "musicbrainz_recordingid": ("MUSICBRAINZ_TRACKID", ()),
     "musicbrainz_albumid": ("MUSICBRAINZ_ALBUMID", ()),
 }
+_TRUE = {"1", "true", "yes"}
 _TRACK_TOTAL_KEYS = ("TRACKTOTAL", "TOTALTRACKS")
 _DISC_TOTAL_KEYS = ("DISCTOTAL", "TOTALDISCS")
 
@@ -95,6 +98,7 @@ class VorbisHandler(BaseHandler):
             values = _values(tags, key, *aliases)
             data[field] = values if field in LIST_FIELDS else (values[0] if values else None)
 
+        data["compilation"] = True if _first(tags, "COMPILATION") in _TRUE else None
         track, track_of = parse_pair(_first(tags, "TRACKNUMBER"))
         disc, disc_of = parse_pair(_first(tags, "DISCNUMBER"))
         data["track_number"] = track
@@ -140,8 +144,13 @@ class VorbisHandler(BaseHandler):
         if "cover" in changes:
             self._set_cover(audio, changes["cover"])
 
+        if "compilation" in changes:
+            _remove(tags, "COMPILATION")
+            if changes["compilation"]:
+                tags["COMPILATION"] = ["1"]
+
         for field, value in changes.items():
-            if field in BaseHandler.NUMBER_FIELDS or field == "cover":
+            if field in BaseHandler.NUMBER_FIELDS or field in ("cover", "compilation"):
                 continue
             key, aliases = _FIELDS[field]
             _remove(tags, key, *aliases)

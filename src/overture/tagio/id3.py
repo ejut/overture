@@ -5,8 +5,11 @@ from typing import Any, ClassVar
 
 from mutagen.id3 import (
     APIC,
+    COMM,
     ID3,
     TALB,
+    TCMP,
+    TCOM,
     TCON,
     TDRC,
     TIT2,
@@ -33,6 +36,7 @@ _TEXT_FRAMES = {
     "album": TALB,
     "album_artists": TPE2,
     "genres": TCON,
+    "composers": TCOM,
     "date": TDRC,
 }
 
@@ -90,6 +94,11 @@ class ID3Handler(BaseHandler):
             data[f"{field}_number"] = number
             data[f"{field}_total"] = total
 
+        comments = [t for f in tags.getall("COMM") for t in _texts(f)]
+        data["comment"] = comments[0] if comments else None
+        tcmp = tags.get("TCMP")
+        data["compilation"] = True if tcmp is not None and _texts(tcmp)[:1] == ["1"] else None
+
         ufid = tags.get(f"UFID:{_MB_OWNER}")
         if ufid is not None:
             data["musicbrainz_recordingid"] = ufid.data.decode("ascii", "ignore").strip() or None
@@ -115,6 +124,14 @@ class ID3Handler(BaseHandler):
                 if value is not None:
                     data, mime = self._cover_bytes(value)
                     tags.add(APIC(encoding=encoding, mime=mime, type=3, desc="", data=data))
+            elif field == "comment":
+                tags.delall("COMM")
+                if value is not None:
+                    tags.add(COMM(encoding=encoding, lang="eng", desc="", text=[value]))
+            elif field == "compilation":
+                tags.delall("TCMP")
+                if value:
+                    tags.add(TCMP(encoding=encoding, text=["1"]))
             elif field in _TEXT_FRAMES:
                 frame_cls = _TEXT_FRAMES[field]
                 tags.delall(frame_cls.__name__)

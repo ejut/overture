@@ -25,3 +25,21 @@ def test_album_key_prefers_musicbrainz_and_falls_back_to_folder() -> None:
 def test_artist_key_falls_back_to_track_artist() -> None:
     assert artist_key(TrackTags(artists=["Björk"])) == "bjork"
     assert artist_key(TrackTags()) == ""
+
+
+def test_compilation_without_album_artist_groups_under_various_artists() -> None:
+    from overture.domain.models import TrackTags
+    from overture.domain.normalize import album_key, effective_album_artist
+
+    comp = TrackTags(artists=["Solo A"], album="Hits", compilation=True)
+    other = TrackTags(artists=["Solo B"], album="Hits", compilation=True)
+    assert effective_album_artist(comp) == "Various Artists"
+    assert album_key(comp, "/m/a") == album_key(
+        other, "/m/b"
+    )  # one album despite different artists
+    plain = TrackTags(artists=["Solo A"], album="Hits")
+    assert effective_album_artist(plain) == "Solo A"
+    explicit = TrackTags(
+        artists=["Solo A"], album_artists=["Curator"], album="Hits", compilation=True
+    )
+    assert effective_album_artist(explicit) == "Curator"

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  FIELDS, buildPatches, commonValue, describeValue, extension, parseValue, rangeBetween, trackLabel,
+  FIELDS, buildPatches, commonValue, describeValue, extension, formatValue, parseValue, rangeBetween, trackLabel,
 } from "../js/logic.js";
 
 const f = (key) => FIELDS.find((x) => x.key === key);
@@ -58,4 +58,12 @@ test("cover edits become patches", () => {
   assert.deepEqual(buildPatches(tracks, { cover: { sha: "ab".repeat(20) } })[0].set, { cover: "ab".repeat(20) });
   assert.deepEqual(buildPatches(tracks, { cover: { clear: true } })[0].clear, ["cover"]);
   assert.deepEqual(buildPatches(tracks, {})[0], { path: "/a", set: {}, clear: [] });
+});
+
+test("compilation is a yes/no field", () => {
+  const comp = FIELDS.find((x) => x.key === "compilation");
+  assert.equal(formatValue(comp, true), "yes");
+  assert.equal(formatValue(comp, null), "");
+  assert.equal(parseValue(comp, "Yes"), true);
+  assert.equal(parseValue(comp, "no"), false);
 });

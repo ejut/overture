@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from sqlalchemy import Engine, func, select
 
 from overture.audit.checks import Check, CheckInfo, Finding, Row
-from overture.audit.checks.albums import AlbumConsistency, TrackNumbers
+from overture.audit.checks.albums import AlbumConsistency, CompilationFlag, TrackNumbers
 from overture.audit.checks.artwork import CoverMismatch, MissingCover
 from overture.audit.checks.dates import InvalidDate
 from overture.audit.checks.duplicates import Duplicates
@@ -31,6 +31,7 @@ def all_checks() -> list[Check]:
         GenreSpelling(),
         AlbumConsistency(),
         TrackNumbers(),
+        CompilationFlag(),
         Duplicates(),
     ]
 

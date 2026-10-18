@@ -6,6 +6,9 @@ export const FIELDS = [
   { key: "album", label: "Album" },
   { key: "album_artists", label: "Album artist", list: true },
   { key: "genres", label: "Genres", list: true },
+  { key: "composers", label: "Composers", list: true },
+  { key: "comment", label: "Comment" },
+  { key: "compilation", label: "Compilation", bool: true },
   { key: "track_number", label: "Track #", int: true },
   { key: "track_total", label: "Track total", int: true },
   { key: "disc_number", label: "Disc #", int: true },
@@ -19,10 +22,12 @@ const LIST_SEP = ";";
 
 export function formatValue(field, value) {
   if (value == null) return "";
+  if (field.bool) return value ? "yes" : "";
   return field.list ? value.join(`${LIST_SEP} `) : String(value);
 }
 
 export function parseValue(field, text) {
+  if (field.bool) return /^(1|true|yes|y)$/i.test(text.trim());
   const t = text.trim();
   if (field.list) return t.split(LIST_SEP).map((s) => s.trim()).filter(Boolean);
   return t;

@@ -13,6 +13,10 @@ class TrackTags(BaseModel):
     album: str | None = None
     album_artists: list[str] = Field(default_factory=list)
     genres: list[str] = Field(default_factory=list)
+    composers: list[str] = Field(default_factory=list)
+    comment: str | None = None
+    # True or None: "not a compilation" is simply the absence of the tag.
+    compilation: bool | None = None
     track_number: int | None = None
     track_total: int | None = None
     disc_number: int | None = None

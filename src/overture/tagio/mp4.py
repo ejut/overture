@@ -20,9 +20,11 @@ _TEXT: dict[str, str] = {
     "album": "\xa9alb",
     "album_artists": "aART",
     "genres": "\xa9gen",
+    "composers": "\xa9wrt",
+    "comment": "\xa9cmt",
     "date": "\xa9day",
 }
-_LISTS = {"artists", "album_artists", "genres"}
+_LISTS = {"artists", "album_artists", "genres", "composers"}
 
 
 def _strings(values: Any) -> list[str]:
@@ -59,6 +61,7 @@ class MP4Handler(BaseHandler):
         for field, key in _TEXT.items():
             values = _strings(tags.get(key))
             data[field] = values if field in _LISTS else (values[0] if values else None)
+        data["compilation"] = True if tags.get("cpil") else None
         data["track_number"], data["track_total"] = _pair(tags.get("trkn"))
         data["disc_number"], data["disc_total"] = _pair(tags.get("disk"))
         data["musicbrainz_recordingid"] = next(iter(_strings(tags.get(_RECORDING_KEY))), None)
@@ -83,6 +86,11 @@ class MP4Handler(BaseHandler):
                     fmt = MP4Cover.FORMAT_PNG if mime == "image/png" else MP4Cover.FORMAT_JPEG
                     rest.insert(0, MP4Cover(data, imageformat=fmt))
                 _set(tags, "covr", rest)
+            elif field == "compilation":
+                if value:
+                    tags["cpil"] = True
+                elif "cpil" in tags:
+                    del tags["cpil"]
             elif field in _TEXT:
                 _set(
                     tags,

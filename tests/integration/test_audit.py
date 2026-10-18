@@ -291,3 +291,34 @@ def test_genre_spelling_uses_the_majority_spelling(engine: Engine, library: Libr
     assert finding["message"].startswith("Genre spelled 2 ways")
     cs.apply(engine, _stage(engine, library, finding["id"]))
     assert read_tags(odd).genres == ["Hip-Hop", "Rock"]
+
+
+def test_compilation_flag_detects_many_artist_albums_and_fixes_them(
+    engine: Engine, library: Library
+) -> None:
+    paths = [
+        library.add(
+            f"V/{i}.flac",
+            title=f"t{i}",
+            artists=[f"Artist {i}"],
+            album="Now 99",
+            track_number=i + 1,
+            date="2000",
+            genres=["Pop"],
+        )
+        for i in range(5)
+    ]
+    solo = album(
+        library, "Solo", 5, artists=["One"], album_artists=["One"], date="2001", genres=["x"]
+    )
+    audit(engine, library)
+    (finding,) = findings(engine, "compilation_flag")
+    assert "5 different artists" in finding["message"] and len(finding["track_ids"]) == 5
+    cs.apply(engine, _stage(engine, library, finding["id"]))
+    assert all(
+        read_tags(p).compilation and read_tags(p).album_artists == ["Various Artists"]
+        for p in paths
+    )
+    run_audit(engine)
+    assert findings(engine, "compilation_flag") == []
+    del solo

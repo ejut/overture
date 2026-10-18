@@ -15,12 +15,16 @@ def normalize_key(text: str) -> str:
     return _NON_WORD.sub(" ", stripped.casefold()).strip()
 
 
+VARIOUS_ARTISTS = "Various Artists"
+
+
 def effective_album_artist(tags: TrackTags) -> str:
-    """Album artist, falling back to the first track artist."""
-    for names in (tags.album_artists, tags.artists):
-        if names:
-            return names[0]
-    return ""
+    """Album artist; for a compilation without one, "Various Artists"; else the first artist."""
+    if tags.album_artists:
+        return tags.album_artists[0]
+    if tags.compilation:
+        return VARIOUS_ARTISTS
+    return tags.artists[0] if tags.artists else ""
 
 
 def artist_key(tags: TrackTags) -> str:

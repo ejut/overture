@@ -29,6 +29,17 @@ def _coerce_value(field: str, value: Any) -> Any:
 
     if value is None:
         return None
+    if field == "compilation":
+        if isinstance(value, str):
+            text = value.strip().lower()
+            if text in ("", "0", "false", "no"):
+                return None
+            if text not in ("1", "true", "yes"):
+                raise PatchError("compilation: expected yes or no")
+            return True
+        if not isinstance(value, bool | int):
+            raise PatchError("compilation: expected yes or no")
+        return True if value else None
     if field in INT_FIELDS:
         if isinstance(value, bool) or not isinstance(value, (int, str)):
             raise PatchError(f"{field}: expected an integer")

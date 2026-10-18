@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from overture.audit.checks import Check, Finding, Row, majority
+from overture.domain.normalize import normalize_key
 
 
 @dataclass
@@ -142,3 +143,59 @@ class TrackNumbers(Check):
                         f"track_numbers:over:{t.id}",
                         [t.id],
                     )
+
+
+class CompilationFlag(Check):
+    """Albums made of many different artists that are not marked as compilations."""
+
+    name = "compilation_flag"
+    title = "Unmarked compilations"
+    description = (
+        "Albums whose tracks are by many different artists but carry no compilation flag or "
+        "'Various Artists' album artist. Fix: set both."
+    )
+    fixable = True
+
+    MIN_TRACKS = 4
+
+    def __init__(self) -> None:
+        self._albums: dict[str, list[_T]] = defaultdict(list)
+
+    def observe(self, row: Row) -> Iterable[Finding]:
+        # Not row.album_key: that includes the artist, which is exactly what differs here.
+        album = normalize_key(row.tags.get("album") or "")
+        if album:
+            self._albums[f"{row.folder}|{album}"].append(_T(row.id, row.tags))
+        return ()
+
+    def finish(self) -> Iterable[Finding]:
+        for album_key, tracks in self._albums.items():
+            if len(tracks) < self.MIN_TRACKS:
+                continue
+            if any(t.tags.get("compilation") for t in tracks):
+                continue
+            artists = {normalize_key(t.tags["artists"][0]) for t in tracks if t.tags.get("artists")}
+            album_artists = {
+                normalize_key(a) for t in tracks for a in (t.tags.get("album_artists") or [])
+            }
+            if "various artists" in album_artists or len(album_artists) == 1:
+                continue  # already handled, or a single explicit album artist
+            if len(artists) < max(3, 0.6 * len(tracks)):
+                continue
+            name = tracks[0].tags.get("album") or album_key
+            yield Finding(
+                self.name,
+                "info",
+                f"Album {name!r} has {len(artists)} different artists across {len(tracks)} tracks "
+                "but is not marked as a compilation",
+                f"compilation_flag:{album_key}",
+                [t.id for t in tracks],
+                [
+                    {
+                        "track_id": t.id,
+                        "set": {"compilation": True, "album_artists": ["Various Artists"]},
+                        "clear": [],
+                    }
+                    for t in tracks
+                ],
+            )

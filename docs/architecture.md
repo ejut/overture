@@ -180,6 +180,7 @@ browsed per check in the Audit tab.
 | `artist_spelling` | One artist spelled several ways (case, accents, punctuation) | most common spelling, if it has a clear majority |
 | `genre_spelling` | One genre spelled several ways (`Hip-Hop` / `Hip Hop`) | most common spelling, if it has a clear majority |
 | `album_consistency` | Tracks of one album with different date, title or album artist | most common value, if clear |
+| `compilation_flag` | Four or more tracks by many different artists, not marked as a compilation | set `compilation` and album artist `Various Artists` |
 | `track_numbers` | Duplicate numbers, gaps, number above total, disagreeing totals | none |
 | `duplicates` | Same artist, title and album on several files | none |
 

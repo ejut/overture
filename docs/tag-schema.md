@@ -1,7 +1,7 @@
 # Canonical tag schema
 
 Defined by `TrackTags` (`src/overture/domain/models.py`); validation in `domain/schema.py`.
-Empty strings and lists mean "no value". `date` is `YYYY`, `YYYY-MM` or `YYYY-MM-DD`.
+Empty strings and lists mean "no value". `compilation` is `true` or absent ("no" removes the tag); a compilation without an album artist is grouped as "Various Artists". `date` is `YYYY`, `YYYY-MM` or `YYYY-MM-DD`.
 MusicBrainz IDs are validated as UUIDs.
 
 | Field | FLAC, Ogg Vorbis, Opus (Vorbis comment) | MP3 (ID3v2) | M4A (MP4 atoms) |
@@ -11,6 +11,9 @@ MusicBrainz IDs are validated as UUIDs.
 | `album` | `ALBUM` | `TALB` | `©alb` |
 | `album_artists` (list) | `ALBUMARTIST` (reads `ALBUM ARTIST`) | `TPE2` | `aART` |
 | `genres` (list) | `GENRE` (repeated) | `TCON` (numeric refs resolved on read) | `©gen` |
+| `composers` (list) | `COMPOSER` | `TCOM` | `©wrt` |
+| `comment` | `COMMENT` (reads `DESCRIPTION`) | first `COMM` frame | `©cmt` |
+| `compilation` | `COMPILATION=1` | `TCMP` = 1 | `cpil` |
 | `track_number` / `track_total` | `TRACKNUMBER` / `TRACKTOTAL` (reads `TOTALTRACKS`, `n/total`) | `TRCK` as `n/total` | `trkn` pair |
 | `disc_number` / `disc_total` | `DISCNUMBER` / `DISCTOTAL` (reads `TOTALDISCS`, `n/total`) | `TPOS` as `n/total` | `disk` pair |
 | `date` | `DATE` (reads `YEAR`) | `TDRC` (`TYER`/`TDAT` in v2.3) | `©day` |
