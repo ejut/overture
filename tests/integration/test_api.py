@@ -328,3 +328,22 @@ def test_rename_operation_over_the_api(
     assert track["path"].endswith("07 Nice Title.flac") and track["id"] == ids[0]
     wait_job(client, client.post(f"/api/changesets/{cs}/undo"))
     assert (lib.root / "x/old.flac").is_file()
+
+
+def test_stats(client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    lib = Library(tmp_path / "music")
+    lib.add(
+        "a.flac", title="A", artists=["X"], album="LP", genres=["Rock", "Pop"], date="1994-05-01"
+    )
+    lib.add("b.mp3", title="B", artists=["X"], album="LP", genres=["Rock"], date="2003")
+    lib.add("c.m4a")
+    scan(get_engine(), [lib.root])
+    from overture.library.stats import library_stats
+
+    s = library_stats(get_engine(), use_cache=False)
+    assert (s["tracks"], s["albums"]) == (3, 2) and s["bytes"] > 0
+    assert {f["format"]: f["tracks"] for f in s["formats"]} == {"flac": 1, "mp3": 1, "m4a": 1}
+    assert s["missing"]["title"] == 1 and s["missing"]["genres"] == 1 and s["missing"]["cover"] == 3
+    assert s["decades"] == [{"decade": "1990s", "tracks": 1}, {"decade": "2000s", "tracks": 1}]
+    assert s["genres"][0] == {"genre": "Rock", "tracks": 2}
+    assert client.get("/api/stats").json()["tracks"] == 3

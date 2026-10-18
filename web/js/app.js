@@ -6,6 +6,7 @@ import { authScreen } from "./auth.js";
 import { changesView } from "./changes.js";
 import { h } from "./dom.js";
 import { editorPanel } from "./editor.js";
+import { overviewView } from "./overview.js";
 import { matchView } from "./match.js";
 import { jobTracker } from "./jobs.js";
 import { Selection } from "./selection.js";
@@ -103,7 +104,7 @@ window.addEventListener("overture:unauthorized", () => {
 function parse() {
   const [path, query = ""] = location.hash.replace(/^#/, "").split("?");
   const parts = path.split("/").filter(Boolean);
-  return { name: parts[0] || "tracks", id: parts[1], params: new URLSearchParams(query) };
+  return { name: parts[0] || "overview", id: parts[1], params: new URLSearchParams(query) };
 }
 
 function route() {
@@ -113,12 +114,15 @@ function route() {
   const q = name === "tracks" ? params.get("q") : null;
   search.value = q ?? "";
   tabs.replaceChildren(
-    ...[["tracks", "Tracks"], ["albums", "Albums"], ["changes", "Changes"], ["audit", "Audit"], ["account", "Account"]].map(([key, label]) =>
+    ...[["overview", "Overview"], ["tracks", "Tracks"], ["albums", "Albums"], ["changes", "Changes"], ["audit", "Audit"], ["account", "Account"]].map(([key, label]) =>
       h("a", { href: `#/${key}`, class: key === name ? "active" : "" }, label)),
   );
 
   if (name === "changes") {
     view = changesView(id ? Number(id) : null, { toast, jobs });
+    main.replaceChildren(view.el);
+  } else if (name === "overview") {
+    view = overviewView({ toast });
     main.replaceChildren(view.el);
   } else if (name === "match") {
     view = matchView(decodeURIComponent(id ?? ""), { toast });

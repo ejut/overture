@@ -12,6 +12,7 @@ repo root is all you need; the Docker image copies it as is.
 | `js/tracks.js`, `js/albums.js` | Browse views (click, Shift-click range, Ctrl/⌘-click toggle) |
 | `js/editor.js` | Side panel: edit the selection (mixed values shown as ‹mixed›), stage a changeset |
 | `js/changes.js` | Review the diff, apply, undo, discard |
+| `js/overview.js` | Library overview: totals, formats, decades, genres, what is missing |
 | `js/jobs.js` | Polls active jobs; progress in the header, result in the status bar |
 | `js/logic.js` | Pure helpers, unit-tested: `node --test web/test` |
 

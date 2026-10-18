@@ -289,3 +289,9 @@ same filesystem as the music if you can.
   (`cover.jpg`, `.cue`) are not moved.
 - **Navidrome** may identify files by path and treat a renamed file as a new track, losing play counts,
   ratings and playlist entries. Rename before you start listening, or accept the loss.
+
+## Overview
+
+`GET /api/stats` (UI: Overview tab, the landing page) returns totals (tracks, albums, artists, bytes), a
+breakdown by format and decade, the top genres and, per tag, how many tracks lack it (each count links to
+the Audit tab). It scans the index with JSON functions, so the result is cached for 30 seconds.
