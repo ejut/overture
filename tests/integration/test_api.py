@@ -292,3 +292,39 @@ def test_batch_operations_stage_changesets(
         ).status_code
         == 422
     )
+
+
+def test_rename_operation_over_the_api(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lib = Library(tmp_path / "music")
+    lib.add("x/old.flac", title="Nice Title", artists=["A"], album="LP", track_number=7)
+    monkeypatch.setenv("OVERTURE_LIBRARY_ROOTS", str(lib.root))
+    get_settings.cache_clear()
+    scan(get_engine(), [lib.root])
+    ids = [client.get("/api/tracks").json()["items"][0]["id"]]
+
+    bad = client.post(
+        "/api/ops/rename_from_tags", json={"ids": ids, "params": {"template": "{nope|title}"}}
+    )
+    assert bad.status_code == 422
+    escape = client.post(
+        "/api/ops/rename_from_tags",
+        json={"ids": ids, "params": {"template": "../{title}", "move": True}},
+    )
+    assert escape.status_code == 422
+    r = client.post(
+        "/api/ops/rename_from_tags", json={"ids": ids, "params": {"template": "{track:02} {title}"}}
+    )
+    assert r.status_code == 201, r.text
+    cs = r.json()["changeset"]["id"]
+    item = client.get(f"/api/changesets/{cs}/items").json()["items"][0]
+    assert item["patch"]["path"].endswith("x/07 Nice Title.flac") and item["before"][
+        "path"
+    ].endswith("x/old.flac")
+    wait_job(client, client.post(f"/api/changesets/{cs}/apply"))
+    assert (lib.root / "x/07 Nice Title.flac").is_file() and not (lib.root / "x/old.flac").exists()
+    track = client.get("/api/tracks").json()["items"][0]
+    assert track["path"].endswith("07 Nice Title.flac") and track["id"] == ids[0]
+    wait_job(client, client.post(f"/api/changesets/{cs}/undo"))
+    assert (lib.root / "x/old.flac").is_file()

@@ -51,6 +51,22 @@ const OPERATIONS = {
       };
     },
   },
+  rename_from_tags: {
+    title: "Rename files from tags",
+    form() {
+      const template = h("input", { value: "{track:02} - {title}", spellcheck: "false" });
+      const move = checkbox("Also move into folders (path relative to the library root)");
+      return {
+        els: [
+          template,
+          h("div", { class: "muted" }, "Fields: {title} {artist} {artists} {album} {albumartist} {year} {date} {genre} {track} {disc} {tracktotal} {disctotal}. {track:02} pads to 2 digits; {a|b|text} takes the first one that is set. The extension is kept."),
+          move.el,
+          h("div", { class: "muted" }, "Other files in a folder (cover.jpg, .cue, …) are not moved. Existing files are never overwritten. Navidrome may treat renamed files as new tracks (play counts, ratings and playlists can be lost)."),
+        ],
+        params: () => ({ template: template.value, move: move.input.checked }),
+      };
+    },
+  },
   change_case: {
     title: "Change case",
     form() {

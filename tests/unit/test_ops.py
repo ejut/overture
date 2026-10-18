@@ -170,3 +170,85 @@ def test_change_case_styles() -> None:
     ):
         with pytest.raises(OpError):
             change_case(tracks, **bad)
+
+
+# ---- rename from tags ----------------------------------------------------------------------
+from overture.ops.rename import clean_component, rename_from_tags, render, validate_template  # noqa: E402
+
+TAGS = {
+    "title": "Song: A/B?",
+    "artists": ["Band", "Guest"],
+    "album": "The LP",
+    "album_artists": [],
+    "track_number": 3,
+    "disc_number": 2,
+    "date": "1999-05-04",
+    "genres": ["Rock"],
+}
+
+
+def test_render_placeholders_padding_and_fallbacks() -> None:
+    assert render("{track:02} - {title}", TAGS) == "03 - Song: A/B?"
+    assert (
+        render("{albumartist|artist}", TAGS) == "Band"
+    )  # album artist falls back to the first artist
+    assert render("{genre|Unknown}", {"genres": []}) == "Unknown"
+    assert render("{year} {album} [{artists}]", TAGS) == "1999 The LP [Band, Guest]"
+    assert render("{track:03}", {}) == "" and render("plain", TAGS) == "plain"
+
+
+def test_clean_component_makes_names_safe() -> None:
+    assert clean_component('AC/DC: "Back" in <Black>?') == 'AC_DC_ "Back" in _Black__'.replace(
+        '"', "_"
+    )
+    assert clean_component("  ..hidden.. ") == "hidden" and clean_component("...") == "_"
+    assert clean_component("a\x00b\tc") == "a_b_c"
+    assert len(clean_component("é" * 500).encode()) <= 200
+    assert clean_component("é") == "é"  # NFC
+
+
+@pytest.mark.parametrize(
+    "template,move",
+    [
+        ("", False),
+        ("{title}/{track}", False),
+        ("{title}/../x", True),
+        ("no placeholder", False),
+        ("{}", False),
+        ("{nope|title}", False),
+        ("a//{title}", True),
+    ],
+)
+def test_template_validation(template: str, move: bool) -> None:
+    with pytest.raises(OpError):
+        validate_template(template, move=move)
+
+
+def test_rename_in_place_keeps_folder_and_extension() -> None:
+    t = OpTrack(1, "/m/Band/LP/old name.FLAC", "k", TAGS, "/m")
+    result = rename_from_tags([t], template="{track:02} - {title}", exists=lambda p: False)
+    assert result.renames == {"/m/Band/LP/old name.FLAC": "/m/Band/LP/03 - Song_ A_B_.FLAC"}
+
+
+def test_rename_with_move_builds_folders_under_the_library_root() -> None:
+    t = OpTrack(1, "/m/messy/x.mp3", "k", TAGS, "/m")
+    result = rename_from_tags(
+        [t],
+        template="{albumartist|artist}/{album} ({year})/{disc:02}-{track:02} {title}",
+        move=True,
+        exists=lambda p: False,
+    )
+    assert result.renames == {"/m/messy/x.mp3": "/m/Band/The LP (1999)/02-03 Song_ A_B_.mp3"}
+
+
+def test_rename_skips_collisions_and_unchanged_names() -> None:
+    a = OpTrack(1, "/m/a/1.flac", "k", {"title": "Same"}, "/m")
+    b = OpTrack(2, "/m/a/2.flac", "k", {"title": "Same"}, "/m")
+    done = OpTrack(3, "/m/a/Keep.flac", "k", {"title": "Keep"}, "/m")
+    taken = OpTrack(4, "/m/a/4.flac", "k", {"title": "Taken"}, "/m")
+    result = rename_from_tags(
+        [a, b, done, taken], template="{title}", exists=lambda p: p.endswith("Taken.flac")
+    )
+    assert result.renames == {"/m/a/1.flac": "/m/a/Same.flac"}
+    reasons = dict(result.skipped)
+    assert "same target" in reasons["/m/a/2.flac"] and "already exists" in reasons["/m/a/4.flac"]

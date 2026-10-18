@@ -24,6 +24,7 @@ def _run(ctx: JobContext, params: dict[str, Any], *, undo: bool) -> dict[str, An
                 params["changeset_id"],
                 read_only=ctx.settings.read_only,
                 on_progress=ctx.progress,
+                roots=ctx.settings.library_roots,
             )
         else:
             backup = BackupStore.from_settings(ctx.settings)
@@ -33,6 +34,7 @@ def _run(ctx: JobContext, params: dict[str, Any], *, undo: bool) -> dict[str, An
                 read_only=ctx.settings.read_only,
                 on_progress=ctx.progress,
                 backup=backup,
+                roots=ctx.settings.library_roots,
             )
             if backup:
                 backup.prune()

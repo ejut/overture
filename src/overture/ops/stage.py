@@ -11,6 +11,7 @@ from overture.changes import engine as changes
 from overture.db.tables import Track
 from overture.ops import OpError, OpResult, OpTrack
 from overture.ops.find_replace import find_replace
+from overture.ops.rename import rename_from_tags
 from overture.ops.renumber import renumber
 from overture.ops.templates import change_case, from_filename
 
@@ -21,6 +22,7 @@ OPERATIONS: dict[str, tuple[str, Callable[..., OpResult]]] = {
     "renumber": ("Renumber tracks", renumber),
     "from_filename": ("Tags from file names", from_filename),
     "change_case": ("Change case", change_case),
+    "rename_from_tags": ("Rename files from tags", rename_from_tags),
 }
 
 
@@ -35,7 +37,15 @@ class StagedOp:
     skipped: list[tuple[str, str]] = field(default_factory=list)
 
 
-def load_tracks(engine: Engine, ids: Sequence[int]) -> list[OpTrack]:
+def _root_of(path: str, roots: Sequence[Path]) -> str:
+    for root in roots:
+        resolved = str(root.resolve())
+        if path == resolved or path.startswith(resolved.rstrip("/") + "/"):
+            return resolved
+    return ""
+
+
+def load_tracks(engine: Engine, ids: Sequence[int], roots: Sequence[Path] = ()) -> list[OpTrack]:
     wanted = list(dict.fromkeys(ids))
     if not wanted:
         raise OpError("no tracks selected")
@@ -47,7 +57,10 @@ def load_tracks(engine: Engine, ids: Sequence[int]) -> list[OpTrack]:
             chunk = select(Track.id, Track.path, Track.album_key, Track.tags).where(
                 Track.id.in_(wanted[i : i + 500])
             )
-            rows += [OpTrack(r.id, r.path, r.album_key, r.tags) for r in conn.execute(chunk)]
+            rows += [
+                OpTrack(r.id, r.path, r.album_key, r.tags, _root_of(r.path, roots))
+                for r in conn.execute(chunk)
+            ]
     return sorted(rows, key=lambda t: t.id)
 
 
@@ -61,15 +74,16 @@ def stage_operation(
     if name not in OPERATIONS:
         raise OpError(f"unknown operation {name!r}; choose from {', '.join(OPERATIONS)}")
     title, fn = OPERATIONS[name]
-    tracks = load_tracks(engine, ids)
+    tracks = load_tracks(engine, ids, roots)
     try:
         result = fn(tracks, **params)
     except TypeError as exc:
         raise OpError(f"bad parameters for {name}: {exc}") from exc
-    if not result.patches:
+    if not result.patches and not result.renames:
         reason = f" ({len(result.skipped)} files skipped)" if result.skipped else ""
         raise NothingToDoError(f"{title} would not change anything{reason}")
+    count = len(result.patches) + len(set(result.renames) - {str(p.path) for p in result.patches})
     cs = changes.stage(
-        engine, result.patches, roots, label=f"{title} ({len(result.patches)} tracks)"
+        engine, result.patches, roots, label=f"{title} ({count} tracks)", renames=result.renames
     )
-    return StagedOp(cs, len(result.patches), result.skipped)
+    return StagedOp(cs, count, result.skipped)

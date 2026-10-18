@@ -23,11 +23,13 @@ class OpTrack:
     path: str
     album_key: str
     tags: dict[str, Any]
+    root: str = ""  # the library root the file lives under
 
 
 @dataclass
 class OpResult:
     patches: list[TagPatch] = field(default_factory=list)
+    renames: dict[str, str] = field(default_factory=dict)  # current path -> new path
     skipped: list[tuple[str, str]] = field(default_factory=list)  # (path, why)
 
 

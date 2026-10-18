@@ -9,7 +9,7 @@ what was done and finishes the rest.
 
 import os
 import threading
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
@@ -100,10 +100,20 @@ def _index_key(path: Path) -> str:
 
 
 def stage(
-    engine: Engine, patches: Sequence[TagPatch], roots: Sequence[Path], *, label: str = ""
+    engine: Engine,
+    patches: Sequence[TagPatch],
+    roots: Sequence[Path],
+    *,
+    label: str = "",
+    renames: Mapping[str, str] | None = None,
 ) -> int:
-    """Validate `patches` against the index and store them as a changeset. All or nothing."""
-    if not patches:
+    """Validate `patches` against the index and store them as a changeset. All or nothing.
+
+    `renames` maps a file's current path to the path it should be moved to. A rename is stored
+    as the pseudo-field `path` of the item (new value in `patch`, old in `before`), so it is
+    diffed, conflict-checked and undone like any tag.
+    """
+    if not patches and not renames:
         raise StageError([("", "no patches given")])
 
     errors: list[tuple[str, str]] = []
@@ -124,6 +134,20 @@ def stage(
             errors.append((str(patch.path), "path appears more than once"))
         wanted[key] = changes
 
+    new_paths: dict[str, str] = {}
+    for old, new in (renames or {}).items():
+        key = _index_key(Path(old))
+        try:
+            resolve_in_roots(old, list(roots))
+            resolve_in_roots(new, list(roots))
+        except PathOutsideRootError as exc:
+            errors.append((old, str(exc)))
+            continue
+        if new == key:
+            continue
+        new_paths[key] = str(new)
+        wanted.setdefault(key, {})
+
     with engine.begin() as conn:
         indexed = _lookup(conn, list(wanted))
         items = []
@@ -133,12 +157,16 @@ def stage(
                 continue
             current = indexed[path]
             patch_ = changed_fields(current, changes)
+            after = {f: norm(v) for f, v in patch_.items()}
+            before = {f: norm(current.get(f)) for f in patch_}
+            if path in new_paths:
+                after["path"], before["path"] = new_paths[path], path
             items.append(
                 {
                     "path": path,
-                    "patch": {f: norm(v) for f, v in patch_.items()},
-                    "before": {f: norm(current.get(f)) for f in patch_},
-                    "status": "pending" if patch_ else "unchanged",
+                    "patch": after,
+                    "before": before,
+                    "status": "pending" if after else "unchanged",
                 }
             )
         if errors:
@@ -243,6 +271,7 @@ def _run(
     read_only: bool,
     on_progress: ProgressFn | None,
     backup: BackupStore | None = None,
+    roots: Sequence[Path] = (),
 ) -> RunResult:
     todo = _todo(undo)
     ok_status, conflict_status = ("undone", "undo_conflict") if undo else ("applied", "conflict")
@@ -267,6 +296,7 @@ def _run(
                     source,
                     target,
                     None if undo or backup is None else partial(backup.backup, cs_id),
+                    roots,
                 )
                 if status == "ok":
                     result.done += 1
@@ -288,33 +318,84 @@ def _run(
     return result
 
 
+def _tidy_empty_dirs(start: Path, roots: Sequence[Path]) -> None:
+    """Remove directories emptied by a move, up to (never including) the library root."""
+    resolved_roots = {r.resolve() for r in roots}
+    directory = start
+    while directory.resolve() not in resolved_roots and any(
+        directory.resolve().is_relative_to(r) for r in resolved_roots
+    ):
+        try:
+            directory.rmdir()  # fails (and we stop) as soon as something is still inside
+        except OSError:
+            return
+        directory = directory.parent
+
+
+def _move_file(
+    engine: Engine, path: str, dest: str, roots: Sequence[Path]
+) -> tuple[str, str | None]:
+    """Rename `path` to `dest` (never overwriting) and carry the index row and other changeset
+    items along. Returns (status, error)."""
+    try:
+        if os.path.exists(path):
+            if os.path.lexists(dest) and not os.path.samefile(path, dest):
+                return "conflict", f"target already exists: {dest}"
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            os.rename(path, dest)
+            _tidy_empty_dirs(Path(path).parent, roots)
+        elif not os.path.exists(dest):
+            return "conflict", "file no longer exists"
+        # else: an earlier, interrupted run already moved it
+        with engine.begin() as conn:
+            tracks_repo.rename_path(conn, path, dest)
+            repo.remap_paths(conn, {path: dest})
+            _refresh_index(conn, dest)
+    except OSError as exc:
+        return "failed", str(exc)
+    return "ok", None
+
+
 def _process(
     engine: Engine,
     path: str,
     source: dict[str, Any],
     target: dict[str, Any],
     backup: Callable[[Path], object] | None = None,
+    roots: Sequence[Path] = (),
 ) -> tuple[str, str | None]:
-    """Move one file from `source` to `target` values. Returns (ok|conflict|failed, error)."""
-    if not os.path.exists(path):
+    """Move one file from `source` to `target` values. Returns (ok|conflict|failed, error).
+
+    The pseudo-field `path` is a rename; every other field is a tag. Tags are written first,
+    at the file's current location, then the file is renamed, so an interruption between the
+    two is repaired by simply running the same step again.
+    """
+    tag_source = {k: v for k, v in source.items() if k != "path"}
+    tag_target = {k: v for k, v in target.items() if k != "path"}
+    dest = target.get("path")
+    # A crash after the rename but before the item was marked: the file is already at `dest`.
+    here = dest if dest and not os.path.exists(path) and os.path.exists(dest) else path
+
+    if not os.path.exists(here):
         return "conflict", "file no longer exists"
     try:
-        current = read_tags(Path(path)).model_dump()
+        current = read_tags(Path(here)).model_dump()
     except (TagError, OSError) as exc:
         return "failed", f"cannot read file: {exc}"
 
-    state = conflicts.classify(current, source, target)
+    state = conflicts.classify(current, tag_source, tag_target)
     if state is conflicts.State.CONFLICT:
-        return "conflict", conflicts.describe(current, source)
+        return "conflict", conflicts.describe(current, tag_source)
     try:
-        if state is conflicts.State.CLEAN:
-            if backup is not None:
-                backup(
-                    Path(path)
-                )  # a failed backup stops the write: better skipped than unprotected
-            write_tags(Path(path), _as_patch(path, target))
+        needs_write = state is conflicts.State.CLEAN and bool(tag_target)
+        if backup is not None and (needs_write or here != dest and dest):
+            backup(Path(here))  # a failed backup stops the write: better skipped than unprotected
+        if needs_write:
+            write_tags(Path(here), _as_patch(here, tag_target))
+        if dest and here != dest:
+            return _move_file(engine, here, dest, roots)
         with engine.begin() as conn:
-            _refresh_index(conn, path)
+            _refresh_index(conn, here)
     except (TagError, OSError) as exc:
         return "failed", str(exc)
     return "ok", None
@@ -327,16 +408,29 @@ def apply(
     read_only: bool = False,
     on_progress: ProgressFn | None = None,
     backup: BackupStore | None = None,
+    roots: Sequence[Path] = (),
 ) -> RunResult:
     """Write the staged edits. Safe to call again after a partial run or a crash.
-    With a `backup` store, each file is saved before it is rewritten."""
+    With a `backup` store, each file is saved before it is rewritten. `roots` are the library
+    roots, used to tidy up directories emptied by renames."""
     return _run(
-        engine, cs_id, undo=False, read_only=read_only, on_progress=on_progress, backup=backup
+        engine,
+        cs_id,
+        undo=False,
+        read_only=read_only,
+        on_progress=on_progress,
+        backup=backup,
+        roots=roots,
     )
 
 
 def undo(
-    engine: Engine, cs_id: int, *, read_only: bool = False, on_progress: ProgressFn | None = None
+    engine: Engine,
+    cs_id: int,
+    *,
+    read_only: bool = False,
+    on_progress: ProgressFn | None = None,
+    roots: Sequence[Path] = (),
 ) -> RunResult:
     """Restore the pre-image of every applied item whose file still holds our values."""
-    return _run(engine, cs_id, undo=True, read_only=read_only, on_progress=on_progress)
+    return _run(engine, cs_id, undo=True, read_only=read_only, on_progress=on_progress, roots=roots)

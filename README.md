@@ -18,7 +18,8 @@ any page of any sort order loads in a few milliseconds.
 - **Formats:** FLAC, MP3 (ID3v2.3/2.4), Ogg Vorbis, Opus, M4A. Covers included.
 - **Audit** the library: missing tags, inconsistent artist spellings, albums whose tracks disagree,
   track-number gaps, duplicates, malformed dates, covers. Most findings come with a staged fix.
-- **Batch tools:** find and replace (regex), renumber, tags from file names, change case.
+- **Batch tools:** find and replace (regex), renumber, tags from file names, change case, and
+  renaming/moving files from tags with a template.
 - **MusicBrainz matching** for an album: candidates scored by how well their tracks match yours,
   then stage the ids, titles, dates, numbers... you choose.
 - **Stays in sync:** a filesystem watcher keeps the index current when other tools change files;
@@ -95,5 +96,5 @@ the design decisions. Other docs: [tag schema](docs/tag-schema.md), [Navidrome s
 
 ## Status
 
-Early software written for one self-hosted library. Not built yet: renaming files from tags, AcoustID
+Early software written for one self-hosted library. Not built yet: AcoustID
 fingerprinting, Discogs, WAV/AIFF/WavPack/WMA, two-factor login, single sign-on.

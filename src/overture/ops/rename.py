@@ -1,0 +1,158 @@
+"""Rename (and optionally move) files from their tags using a template.
+
+    {track:02} - {title}                              stays in the file's folder
+    {albumartist|artist|Unknown}/{album} ({year})/{disc:02}-{track:02} {title}
+                                                       moves into folders under the library root
+
+A placeholder is `{name}`, `{a|b|literal}` (first non-empty wins, a name that is not a field is a
+literal) or `{name:02}` (zero-pad numbers to a width). The extension is kept automatically.
+Folders are only built from the template's own slashes; a "/" inside a tag value is replaced, so
+a title can never create directories or escape the library.
+"""
+
+import os
+import re
+import unicodedata
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+from overture.domain.models import TrackTags
+from overture.domain.normalize import effective_album_artist
+from overture.ops import OpError, OpResult, OpTrack
+
+_PLACEHOLDER = re.compile(r"\{([^{}]*)\}")
+_FORBIDDEN = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
+_MAX_COMPONENT_BYTES = 200  # most filesystems cap a name at 255 bytes; leave room for the extension
+
+FIELDS = (
+    "title",
+    "artist",
+    "artists",
+    "album",
+    "albumartist",
+    "year",
+    "date",
+    "genre",
+    "track",
+    "disc",
+    "tracktotal",
+    "disctotal",
+)
+
+
+def _value(name: str, tags: dict[str, Any]) -> str | int | None:
+    t = TrackTags(**tags)
+
+    def first(items: list[str]) -> str | None:
+        return items[0] if items else None
+
+    values: dict[str, str | int | None] = {
+        "title": t.title,
+        "artist": first(t.artists),
+        "artists": ", ".join(t.artists) or None,
+        "album": t.album,
+        "albumartist": effective_album_artist(t) or None,
+        "year": t.date[:4] if t.date else None,
+        "date": t.date,
+        "genre": first(t.genres),
+        "track": t.track_number,
+        "disc": t.disc_number,
+        "tracktotal": t.track_total,
+        "disctotal": t.disc_total,
+    }
+    return values[name]
+
+
+def clean_component(text: str) -> str:
+    """Make `text` safe as one path component on common filesystems."""
+    text = unicodedata.normalize("NFC", _FORBIDDEN.sub("_", text))
+    text = " ".join(text.split()).strip(" .")
+    while len(text.encode()) > _MAX_COMPONENT_BYTES:
+        text = text[:-1]
+    return text.rstrip(" .") or "_"
+
+
+def render(template: str, tags: dict[str, Any]) -> str:
+    """Fill the placeholders of one path component."""
+
+    def fill(match: re.Match[str]) -> str:
+        spec: str = match.group(1)
+        width = 0
+        head, _, tail = spec.rpartition(":")
+        if head and tail.isdigit():
+            spec, width = head, int(tail)
+        alternatives = spec.split("|")
+        for i, alt in enumerate(alternatives):
+            if alt in FIELDS:
+                value = _value(alt, tags)
+                if value not in (None, ""):
+                    return str(value).zfill(width) if isinstance(value, int) else str(value)
+            elif i == len(alternatives) - 1:
+                return alt  # a literal fallback
+        return ""
+
+    return _PLACEHOLDER.sub(fill, template)
+
+
+def validate_template(template: str, *, move: bool) -> list[str]:
+    parts = template.split("/")
+    if not move and len(parts) > 1:
+        raise OpError("the template contains '/': enable moving into folders or remove it")
+    if not template.strip() or any(not p.strip() for p in parts):
+        raise OpError("the template has an empty path component")
+    if any(p.strip() in (".", "..") for p in parts):
+        raise OpError("'.' and '..' are not allowed in the template")
+    for placeholder in _PLACEHOLDER.findall(template):
+        if not placeholder.strip():
+            raise OpError("empty placeholder {}")
+        spec = (
+            placeholder.rpartition(":")[0]
+            if placeholder.rpartition(":")[2].isdigit()
+            else placeholder
+        )
+        for alt in spec.split("|")[:-1]:
+            if alt not in FIELDS:
+                raise OpError(
+                    f"unknown field {alt!r} in {{{placeholder}}}; fields: {', '.join(FIELDS)}"
+                )
+    if "{" not in template:
+        raise OpError("the template needs at least one {placeholder}")
+    return parts
+
+
+def rename_from_tags(
+    tracks: list[OpTrack],
+    *,
+    template: str,
+    move: bool = False,
+    exists: Callable[[str], bool] = os.path.lexists,
+) -> OpResult:
+    parts = validate_template(template, move=move)
+    result = OpResult()
+    claimed: dict[str, str] = {}  # destination -> source that claimed it
+    for t in tracks:
+        src = Path(t.path)
+        names = [clean_component(render(p, t.tags)) for p in parts]
+        names[-1] = clean_component(render(parts[-1], t.tags))[:_MAX_COMPONENT_BYTES] + src.suffix
+        base = Path(t.root) if (move and t.root) else src.parent
+        dest = str(base.joinpath(*names))
+        if dest == t.path:
+            continue
+        if dest in claimed:
+            result.skipped.append((t.path, f"same target as {claimed[dest]}"))
+            continue
+        if exists(dest) and not _same_file(t.path, dest):
+            result.skipped.append((t.path, f"target already exists: {dest}"))
+            continue
+        claimed[dest] = t.path
+        result.renames[t.path] = dest
+    return result
+
+
+def _same_file(a: str, b: str) -> bool:
+    try:
+        # also true for a case-only rename on a case-insensitive filesystem
+        return bool(os.path.samefile(a, b))
+    except OSError:
+        return False

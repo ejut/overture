@@ -35,6 +35,13 @@ def upsert_many(conn: Connection, rows: Sequence[dict[str, Any]]) -> None:
     conn.execute(stmt.on_conflict_do_update(index_elements=["path"], set_=update), list(rows))
 
 
+def rename_path(conn: Connection, old: str, new: str) -> None:
+    """Point the row at `old` at `new`, keeping its id. A stale row already at `new` (a file
+    that was deleted and not yet reconciled) is dropped first."""
+    conn.execute(delete(Track).where(Track.path == new))
+    conn.execute(update(Track).where(Track.path == old).values(path=new))
+
+
 def delete_ids(conn: Connection, ids: Iterable[int]) -> None:
     pending = list(ids)
     for i in range(0, len(pending), _CHUNK):

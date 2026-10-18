@@ -249,6 +249,8 @@ so every operation gets the same preview, conflict check, apply and undo (`GET /
 | `from_filename` | `pattern` such as `{track} - {artist} - {title}` (`{disc}` `{album}` `{album_artist}` `{year}` `{genre}` `{skip}`), `use_folder`; files that do not match are skipped and reported |
 | `change_case` | `fields`, `style` (`title`, `sentence`, `lower`, `upper`) |
 
+| `rename_from_tags` | `template` such as `{albumartist\|artist}/{album} ({year})/{disc:02}-{track:02} {title}`, `move` (folders allowed; paths are relative to the library root, otherwise the file keeps its folder) |
+
 An operation that would change nothing answers HTTP 409; bad parameters (an invalid regex, an unknown
 placeholder) answer 422. At most 20 000 tracks per call. The UI exposes them under "Batch tools" in
 the edit panel. Not built: saved presets, filename templates for *renaming files* from tags.
@@ -269,3 +271,21 @@ same filesystem as the music if you can.
   are pruned at startup and after each apply.
 - CLI: `overture backup list | restore ID [--yes] | prune`. A restore overwrites the current files, audio
   included; run `overture scan` afterwards (or let the watcher notice).
+
+### Renaming files
+
+`rename_from_tags` is the one operation that moves files, so it has extra guardrails:
+
+- A rename is stored on the changeset item as the pseudo-field `path` (new path in `patch`, old in
+  `before`), so it is diffed, conflict-checked, backed up and undone like a tag. Tags are written first, then
+  the file is renamed; an interrupted run is finished by running apply again.
+- Targets are built per path component: a `/` inside a tag value is replaced, `..` is rejected, names are
+  NFC-normalized, stripped of characters that are illegal on common filesystems and capped in length.
+  A target outside the library roots is refused at staging.
+- Existing files are never overwritten: collisions (with a file on disk or between two tracks of the
+  same operation) are skipped and reported at staging, and re-checked at apply time (the item becomes a conflict).
+- The track keeps its database id, staged edits in other changesets follow it, and directories emptied
+  by the move are removed up to (never including) the library root. Files that are not audio
+  (`cover.jpg`, `.cue`) are not moved.
+- **Navidrome** may identify files by path and treat a renamed file as a new track, losing play counts,
+  ratings and playlist entries. Rename before you start listening, or accept the loss.
