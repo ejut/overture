@@ -19,7 +19,11 @@ def list_tracks(
     session: Session = Depends(session_dep),
 ) -> queries.TrackPage:
     return queries.list_tracks(
-        session, cursor=cursor, limit=limit, album_key=album_key, artist_key=artist_key,
+        session,
+        cursor=cursor,
+        limit=limit,
+        album_key=album_key,
+        artist_key=artist_key,
         folder=folder,
     )
 

@@ -55,9 +55,7 @@ class BaseHandler(ABC):
     def _merged_numbers(self, path: Path, changes: dict[str, Any]) -> dict[str, int | None]:
         """Current track/disc numbers with `changes` applied on top."""
         current = self.read(path)
-        return {
-            f: changes[f] if f in changes else getattr(current, f) for f in self.NUMBER_FIELDS
-        }
+        return {f: changes[f] if f in changes else getattr(current, f) for f in self.NUMBER_FIELDS}
 
     def _matches(self, path: Path, field: str, expected: Any, actual: Any) -> bool:
         return (_empty(expected) and _empty(actual)) or expected == actual

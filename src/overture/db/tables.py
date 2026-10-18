@@ -1,7 +1,7 @@
 """Index and state tables. The tracks table is a rebuildable cache of file tags;
-changesets, items and the journal are the only data that cannot be regenerated."""
+changesets and their items (the undo journal) are the only data that cannot be regenerated."""
 
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import JSON, ForeignKey, Index, Integer, String, Text
@@ -34,24 +34,35 @@ class Track(Base):
     folder: Mapped[str] = mapped_column(Text, index=True)
 
 
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
 class Changeset(Base):
+    """A batch of staged tag edits. Items double as the undo journal: each keeps the
+    pre-image of the fields it changes."""
+
     __tablename__ = "changesets"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    created_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+    updated_at: Mapped[datetime] = mapped_column(default=_now)
     label: Mapped[str] = mapped_column(String, default="")
-    status: Mapped[str] = mapped_column(String, default="staged")  # staged|applied|undone|failed
+    status: Mapped[str] = mapped_column(String, default="staged")  # staged|applied|partial|undone
 
 
 class ChangesetItem(Base):
     __tablename__ = "changeset_items"
-    __table_args__ = (Index("ix_items_changeset", "changeset_id"),)
+    __table_args__ = (Index("ix_items_changeset", "changeset_id", "id"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     changeset_id: Mapped[int] = mapped_column(ForeignKey("changesets.id", ondelete="CASCADE"))
     path: Mapped[str] = mapped_column(Text)
+    # Only fields that actually change: patch holds the new values, before the old ones.
+    # None means "no value" (the tag is removed).
     patch: Mapped[dict[str, Any]] = mapped_column(JSON)
-    before: Mapped[dict[str, Any] | None] = mapped_column(JSON, default=None)  # pre-image
+    before: Mapped[dict[str, Any]] = mapped_column(JSON)
+    # pending|unchanged|applied|conflict|failed|undone|undo_conflict
     status: Mapped[str] = mapped_column(String, default="pending")
     error: Mapped[str | None] = mapped_column(Text, default=None)
 

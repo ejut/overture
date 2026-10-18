@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from overture.api.routes import health, library, tracks
+from overture.api.routes import changesets, health, library, tracks
 from overture.db.engine import get_engine
 
 
@@ -15,7 +15,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 def create_app() -> FastAPI:
     app = FastAPI(title="Overture", version="0.1.0", lifespan=lifespan)
-    for router in (health.router, tracks.router, library.router):
+    for router in (health.router, tracks.router, library.router, changesets.router):
         app.include_router(router, prefix="/api")
     return app
 

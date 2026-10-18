@@ -1,3 +1,6 @@
+from datetime import datetime
+from typing import Any
+
 from pydantic import BaseModel, ConfigDict
 
 from overture.domain.models import TrackTags
@@ -38,3 +41,46 @@ class AlbumOut(BaseModel):
 class AlbumPageOut(BaseModel):
     items: list[AlbumOut]
     next_cursor: str | None
+
+
+class PatchIn(BaseModel):
+    path: str
+    set: dict[str, Any] = {}
+    clear: list[str] = []
+
+
+class StageIn(BaseModel):
+    label: str = ""
+    patches: list[PatchIn]
+
+
+class ChangesetOut(BaseModel):
+    id: int
+    label: str
+    status: str
+    created_at: datetime
+    updated_at: datetime
+    counts: dict[str, int] = {}
+
+
+class ChangesetItemOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    path: str
+    status: str
+    error: str | None
+    patch: dict[str, Any]
+    before: dict[str, Any]
+
+
+class ItemPageOut(BaseModel):
+    items: list[ChangesetItemOut]
+    next_after: int | None
+
+
+class RunOut(BaseModel):
+    done: int
+    conflicts: int
+    failed: int
+    status: str

@@ -47,3 +47,43 @@ def test_browse_and_search(client: TestClient, tmp_path: Path) -> None:
     hits = client.get("/api/search", params={"q": "song 3"}).json()
     assert [h["title"] for h in hits] == ["Song 3"]
     assert client.get("/api/tracks", params={"limit": 9999}).status_code == 422
+
+
+def test_changeset_roundtrip(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lib = Library(tmp_path / "music")
+    f = lib.add("A/1.flac", title="One", artists=["Band"], album="LP")
+    monkeypatch.setenv("OVERTURE_LIBRARY_ROOTS", str(lib.root))
+    get_settings.cache_clear()
+    scan(get_engine(), [lib.root])
+
+    bad = client.post("/api/changesets", json={"patches": [{"path": str(f), "set": {"nope": 1}}]})
+    assert bad.status_code == 422 and "unknown field" in bad.json()["detail"][0]["error"]
+
+    r = client.post(
+        "/api/changesets",
+        json={"label": "fix", "patches": [{"path": str(f), "set": {"title": "Uno"}}]},
+    )
+    assert r.status_code == 201
+    cs_id = r.json()["id"]
+    assert r.json()["counts"] == {"pending": 1}
+
+    items = client.get(f"/api/changesets/{cs_id}/items").json()
+    assert items["items"][0]["patch"] == {"title": "Uno"} and items["next_after"] is None
+
+    run = client.post(f"/api/changesets/{cs_id}/apply").json()
+    assert run == {"done": 1, "conflicts": 0, "failed": 0, "status": "applied"}
+    assert client.get("/api/search", params={"q": "uno"}).json()[0]["title"] == "Uno"
+    assert client.post(f"/api/changesets/{cs_id}/apply").status_code == 409
+
+    assert client.post(f"/api/changesets/{cs_id}/undo").json()["status"] == "undone"
+    assert client.get("/api/changesets").json()[0]["status"] == "undone"
+    assert client.get("/api/changesets/999").status_code == 404
+
+    monkeypatch.setenv("OVERTURE_READ_ONLY", "true")
+    get_settings.cache_clear()
+    again = client.post(
+        "/api/changesets", json={"patches": [{"path": str(f), "set": {"title": "X"}}]}
+    ).json()["id"]
+    assert client.post(f"/api/changesets/{again}/apply").status_code == 403
