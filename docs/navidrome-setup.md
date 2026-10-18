@@ -51,3 +51,10 @@ Check it with `POST /api/integrations/navidrome/test`.
 - A failed rescan is logged and reported there; it never fails the apply.
 - A rescan still pending when Overture shuts down is dropped; Navidrome picks the change up
   at its next scheduled scan (`ND_SCANSCHEDULE`).
+
+## Renaming files
+
+Tag edits keep the file where it is, so Navidrome sees the same track with new metadata. **Renaming or moving
+files** (Batch tools → *Rename files from tags*) is different: depending on the Navidrome version, a file at a
+new path can be treated as a new track, and play counts, ratings, stars and playlist entries of the old one
+are lost. If you rely on those, rename before you start listening, or test on a copy first.
