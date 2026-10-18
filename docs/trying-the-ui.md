@@ -35,6 +35,9 @@ rm -rf /tmp/overture-demo              # start over (then run the script again)
 1. **Browse:** the Tracks tab lists everything. Press Scan to index again.
 2. **Search:** type in the search box (`/` focuses it). Matching ignores accents and case, and
    works on prefixes: "bjork" finds Björk.
+   Qualifiers narrow it down: `artist:radiohead`, `year:1990..1999`, `genre:rock`, `has:cover`,
+   `missing:genre`, `-format:mp3` (hover the search box for the full list). *Select all matching* under
+   the list selects every result, across pages, for a batch edit.
 3. **Edit several tracks:** click a track, Shift-click another to select the range
    (Ctrl/⌘-click toggles one), change a field in the right panel, press **Stage**.
    Fields where the selected tracks differ show ‹mixed›; only fields you touch are changed.
