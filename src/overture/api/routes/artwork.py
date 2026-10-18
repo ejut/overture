@@ -11,7 +11,7 @@ from overture.artwork import thumbs
 from overture.artwork.store import MAX_BYTES, ArtworkError, get_store, normalize
 from overture.db.tables import Track
 from overture.tagio.base import TagError
-from overture.tagio.registry import get_handler
+from overture.tagio.registry import read_cover
 
 router = APIRouter(tags=["artwork"], dependencies=[Depends(current_user)])
 
@@ -70,7 +70,7 @@ def _serve_track_cover(request: Request, sha: str, path: Path, size: int | None)
     data = store.get(sha)
     if data is None:  # not seen yet: pull it out of the file and remember it
         try:
-            found = get_handler(path).read_cover(path)
+            found = read_cover(path)
         except (TagError, OSError) as exc:
             raise HTTPException(404, f"cannot read the file: {exc}") from exc
         if found is None:

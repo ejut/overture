@@ -143,3 +143,20 @@ def test_artwork_endpoints_need_login_and_admin_for_upload(
         get_engine().dispose()
         get_settings.cache_clear()
         get_engine.cache_clear()
+
+
+def test_a_corrupt_file_does_not_break_the_cover_endpoint(client: TestClient, lib: Library) -> None:
+    flac = lib.root / "A/1.flac"
+    cs = stage_cover(client, [flac], upload(client, png()))
+    wait_job(client, client.post(f"/api/changesets/{cs}/apply"))
+    track = next(
+        t for t in client.get("/api/tracks").json()["items"] if t["path"].endswith("1.flac")
+    )
+    flac.write_bytes(b"corrupt")
+    # the image is in the blob store (staging put it there), so the cover still serves
+    assert client.get(f"/api/tracks/{track['id']}/art").status_code == 200
+    # a track whose image is *not* stored and whose file is unreadable answers 404, never a 500
+    from overture.artwork.store import get_store
+
+    (get_store().root / track["tags"]["cover"][:2] / track["tags"]["cover"]).unlink()
+    assert client.get(f"/api/tracks/{track['id']}/art", params={"size": 64}).status_code == 404

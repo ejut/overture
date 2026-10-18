@@ -1,9 +1,15 @@
 """Maps file extensions to tag handlers."""
 
+import struct
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
+from mutagen import MutagenError
+
 from overture.domain.models import TagPatch, TrackTags
-from overture.tagio.base import BaseHandler, UnsupportedFormatError
+from overture.domain.schema import PatchError
+from overture.tagio.base import BaseHandler, TagError, UnsupportedFormatError
 from overture.tagio.id3 import ID3Handler
 from overture.tagio.mp4 import MP4Handler
 from overture.tagio.vorbis import OggVorbisHandler, OpusHandler, VorbisHandler
@@ -27,9 +33,29 @@ def get_handler(path: Path) -> BaseHandler:
         raise UnsupportedFormatError(f"unsupported audio format: {path}") from None
 
 
+@contextmanager
+def _as_tag_errors(path: Path) -> Iterator[None]:
+    """Whatever a format library raises for a damaged file becomes a TagError, so callers only
+    have to handle one kind of failure (a corrupt file must never abort a batch)."""
+    try:
+        yield
+    except (TagError, OSError, PatchError):  # PatchError: the caller's input, not a bad file
+        raise
+    except (MutagenError, struct.error, ValueError, KeyError, IndexError, UnicodeError) as exc:
+        raise TagError(f"{path.name}: {type(exc).__name__}: {exc}") from exc
+
+
 def read_tags(path: Path) -> TrackTags:
-    return get_handler(path).read(path)
+    with _as_tag_errors(path):
+        return get_handler(path).read(path)
+
+
+def read_cover(path: Path) -> tuple[bytes, str] | None:
+    """The file's front cover as (bytes, MIME type), if it has one."""
+    with _as_tag_errors(path):
+        return get_handler(path).read_cover(path)
 
 
 def write_tags(path: Path, patch: TagPatch) -> None:
-    get_handler(path).write(path, patch)
+    with _as_tag_errors(path):
+        get_handler(path).write(path, patch)

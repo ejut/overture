@@ -12,7 +12,7 @@ from overture.changes import engine as changes
 from overture.db.tables import Track
 from overture.domain.models import TagPatch
 from overture.tagio.base import TagError
-from overture.tagio.registry import get_handler
+from overture.tagio.registry import read_cover
 
 
 class NoFixError(changes.ChangesetError):
@@ -70,7 +70,7 @@ class _CoverResolver:
                 path = self._source_path(source)
                 if path:
                     try:
-                        found = get_handler(Path(path)).read_cover(Path(path))
+                        found = read_cover(Path(path))
                         data = normalize(found[0]) if found else None
                     except (TagError, OSError, ArtworkError):
                         data = None

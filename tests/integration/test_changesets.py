@@ -202,3 +202,19 @@ def test_progress_callback(engine: Engine, lib: Library) -> None:
     seen: list[tuple[int, int]] = []
     cs.apply(engine, cs_id, on_progress=lambda d, t: seen.append((d, t)))
     assert seen == [(1, 2), (2, 2)]
+
+
+def test_a_corrupt_file_fails_its_item_but_not_the_whole_apply(
+    engine: Engine, lib: Library
+) -> None:
+    f1, f2 = lib.root / "A/1.flac", lib.root / "A/2.mp3"
+    cs_id = stage(engine, lib, patch(f1, title="Uno"), patch(f2, title="Dos"))
+    f1.write_bytes(b"this is not a flac file at all")  # corrupted after staging
+    result = cs.apply(engine, cs_id)
+    assert (result.done, result.failed) == (1, 1)
+    assert read_tags(f2).title == "Dos"
+    (failed,) = cs.preview(engine, cs_id, statuses=["failed"])
+    assert "cannot read file" in failed.error
+    # a retry after repairing the file finishes the job
+    f1.unlink()
+    assert cs.apply(engine, cs_id).conflicts == 1  # gone now: reported as a conflict instead
