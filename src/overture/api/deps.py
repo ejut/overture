@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from overture.config import Settings, get_settings
 from overture.db.engine import get_engine
+from overture.providers.musicbrainz import MusicBrainzClient
 from overture.security import auth
 
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
@@ -48,3 +49,27 @@ def require_admin(user: auth.AuthUser = Depends(current_user)) -> auth.AuthUser:
     if not user.is_admin:
         raise HTTPException(403, "administrator access required")
     return user
+
+
+def musicbrainz_dep(
+    engine: Engine = Depends(engine_dep), settings: Settings = Depends(settings_dep)
+) -> Iterator[MusicBrainzClient]:
+    """A MusicBrainz client with the shared response cache (overridden in tests)."""
+    from datetime import timedelta
+
+    from overture.providers.cache import ResponseCache
+    from overture.providers.enrich import EnrichError, require_identity
+
+    try:
+        require_identity(settings)
+    except EnrichError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    client = MusicBrainzClient(
+        settings.musicbrainz_user_agent,
+        base_url=settings.musicbrainz_base_url,
+        cache=ResponseCache(engine, timedelta(days=settings.musicbrainz_cache_days)),
+    )
+    try:
+        yield client
+    finally:
+        client.close()

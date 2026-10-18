@@ -1,41 +1,12 @@
-import time
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from httpx import Response
 
 from overture.config import get_settings
 from overture.db.engine import get_engine
 from overture.library.scanner import scan
-from tests.conftest import Library
-
-
-@pytest.fixture
-def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
-    monkeypatch.setenv("OVERTURE_DATA_DIR", str(tmp_path / "data"))
-    get_settings.cache_clear()
-    get_engine.cache_clear()
-    from overture.main import create_app
-
-    with TestClient(create_app()) as c:
-        yield c
-    get_engine().dispose()
-    get_settings.cache_clear()
-    get_engine.cache_clear()
-
-
-def wait_job(client: TestClient, response: Response) -> dict:
-    assert response.status_code == 202, response.text
-    job_id = response.json()["id"]
-    deadline = time.monotonic() + 10
-    while time.monotonic() < deadline:
-        job = client.get(f"/api/jobs/{job_id}").json()
-        if job["status"] in ("succeeded", "failed", "cancelled"):
-            assert job["status"] == "succeeded", job
-            return job
-        time.sleep(0.02)
-    raise AssertionError("job did not finish")
+from tests.conftest import Library, wait_job
 
 
 def test_health(client: TestClient) -> None:

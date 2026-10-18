@@ -6,6 +6,7 @@ import { authScreen } from "./auth.js";
 import { changesView } from "./changes.js";
 import { h } from "./dom.js";
 import { editorPanel } from "./editor.js";
+import { matchView } from "./match.js";
 import { jobTracker } from "./jobs.js";
 import { Selection } from "./selection.js";
 import { session } from "./session.js";
@@ -119,6 +120,9 @@ function route() {
   if (name === "changes") {
     view = changesView(id ? Number(id) : null, { toast, jobs });
     main.replaceChildren(view.el);
+  } else if (name === "match") {
+    view = matchView(decodeURIComponent(id ?? ""), { toast });
+    main.replaceChildren(view.el);
   } else if (name === "audit") {
     view = auditView(id ?? null, { toast, jobs });
     main.replaceChildren(view.el);
@@ -137,7 +141,11 @@ function route() {
       toast,
     );
     const chip = albumKey || ids
-      ? h("div", { class: "chips" }, h("button", { title: "Show all tracks", onclick: () => (location.hash = "#/tracks") }, "Clear filter ✕"))
+      ? h("div", { class: "chips" },
+        h("button", { title: "Show all tracks", onclick: () => (location.hash = "#/tracks") }, "Clear filter ✕"),
+        albumKey && session.canWrite
+          ? h("button", { onclick: () => (location.hash = `#/match/${encodeURIComponent(albumKey)}`) }, "Match on MusicBrainz…")
+          : null)
       : null;
     main.replaceChildren(h("div", { class: "pane" }, chip, view.el), editor.el);
   }

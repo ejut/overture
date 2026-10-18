@@ -211,3 +211,27 @@ with no extra machinery. Other pictures (back cover, booklet) are left alone.
 - Upgrading re-reads every file once (migration 0006 zeroes the stored mtimes) to fill in the hashes.
 
 Not built: fetching covers from the web, picking `cover.jpg` from the folder, resizing on embed.
+
+## MusicBrainz enrichment
+
+Interactive and album-scoped: nothing contacts MusicBrainz unless someone opens an album's *Match* page.
+
+1. **Candidates** (`GET /api/enrich/candidates?album_key=`): the album's artist and title (majority
+   vote over its tracks, folder names as a fallback) are searched on MusicBrainz. The four most
+   promising hits (ranked by track-count fit and MusicBrainz's own score) are fetched in full and
+   matched against the local tracks, so the list shows "5/5 tracks matched" instead of bare names.
+2. **Matching** (`providers/matcher.py`): by disc and track number when the titles do not contradict
+   it, then identical titles, then close titles (similarity above 0.85). Every release track is used
+   at most once, and local tracks that match nothing are left alone.
+3. **Stage** (`POST /api/enrich/stage`): the user picks which groups to take: MusicBrainz ids
+   (default), titles, artists, album title, album artist, date, track/disc numbers and totals. The
+   result is an ordinary changeset to review, apply and undo.
+
+Being a good citizen: requests are spaced 1.1 s apart process-wide, a 429/503 is retried once (honouring
+`Retry-After`), and responses are cached in the database for 14 days (`OVERTURE_MUSICBRAINZ_CACHE_DAYS`).
+MusicBrainz requires clients to identify themselves, so lookups are refused until
+`OVERTURE_MUSICBRAINZ_USER_AGENT` contains contact details (`Overture/0.1 (you@yourdomain.example)`).
+Album and artist names are sent to MusicBrainz, which is why this is never done in the background.
+
+Not built: AcoustID fingerprinting, Discogs, genres from MusicBrainz tags, bulk matching of the whole
+library (the provider layer is plain functions, so it would be a job over `find_candidates`).

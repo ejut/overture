@@ -28,7 +28,11 @@ class Settings(BaseSettings):
 
     web_dir: Path = Path("web")  # the UI; served at / when it contains index.html
 
+    # MusicBrainz asks every client to identify itself with contact details, e.g.
+    # "Overture/0.1 (you@example.com)". Lookups are refused until this is set.
     musicbrainz_user_agent: str = "Overture/0.1"
+    musicbrainz_base_url: str = "https://musicbrainz.org/ws/2"
+    musicbrainz_cache_days: int = 14
 
     scan_workers: int = 4
     rescan_debounce_seconds: float = 5.0  # Navidrome rescan after Overture writes

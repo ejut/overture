@@ -1,5 +1,6 @@
 import { api, qs } from "./api.js";
 import { h } from "./dom.js";
+import { session } from "./session.js";
 import { grid } from "./grid.js";
 
 export function albumsView(toast) {
@@ -24,6 +25,12 @@ export function albumsView(toast) {
       { label: "Album artist", width: "26%", cell: (a) => a.album_artist },
       { label: "Tracks", width: "56px", cls: "num", cell: (a) => a.track_count },
       { label: "Folder", cls: "muted", cell: (a) => a.folder },
+      {
+        label: "", width: "70px",
+        cell: (a) => (session.canWrite
+          ? h("button", { onclick: (e) => { e.stopPropagation(); location.hash = `#/match/${encodeURIComponent(a.album_key)}`; } }, "Match")
+          : ""),
+      },
     ],
   });
   g.reload();

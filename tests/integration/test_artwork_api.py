@@ -10,8 +10,7 @@ from overture.config import get_settings
 from overture.db.engine import get_engine
 from overture.library.scanner import scan
 from overture.tagio.registry import get_handler, read_tags
-from tests.conftest import Library
-from tests.integration.test_api import client, wait_job  # noqa: F401  (fixture)
+from tests.conftest import Library, wait_job
 
 
 def png(color: str = "red", size: tuple[int, int] = (300, 200)) -> bytes:
@@ -27,7 +26,7 @@ def upload(c: TestClient, data: bytes) -> str:
 
 
 @pytest.fixture
-def lib(client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Library:  # noqa: F811
+def lib(client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Library:
     library = Library(tmp_path / "music")
     library.add("A/1.flac", title="One", artists=["X"], album="LP", track_number=1)
     library.add("A/2.mp3", title="Two", artists=["X"], album="LP", track_number=2)
@@ -46,7 +45,7 @@ def stage_cover(c: TestClient, paths: list[Path], sha: str | None) -> int:
     return int(r.json()["id"])
 
 
-def test_upload_validation(client: TestClient, lib: Library) -> None:  # noqa: F811
+def test_upload_validation(client: TestClient, lib: Library) -> None:
     sha = upload(client, png())
     assert client.get(f"/api/artwork/{sha}").content == png()
     assert client.get(f"/api/artwork/{sha}").headers["content-type"] == "image/png"
@@ -61,7 +60,7 @@ def test_upload_validation(client: TestClient, lib: Library) -> None:  # noqa: F
     assert client.get("/api/artwork/not-a-sha").status_code == 404
 
 
-def test_stage_requires_an_uploaded_image(client: TestClient, lib: Library) -> None:  # noqa: F811
+def test_stage_requires_an_uploaded_image(client: TestClient, lib: Library) -> None:
     r = client.post(
         "/api/changesets",
         json={"patches": [{"path": str(lib.root / "A/1.flac"), "set": {"cover": "a" * 40}}]},
@@ -69,7 +68,7 @@ def test_stage_requires_an_uploaded_image(client: TestClient, lib: Library) -> N
     assert r.status_code == 422 and "upload it first" in r.json()["detail"][0]["error"]
 
 
-def test_cover_edit_apply_serve_and_undo(client: TestClient, lib: Library) -> None:  # noqa: F811
+def test_cover_edit_apply_serve_and_undo(client: TestClient, lib: Library) -> None:
     flac, mp3, other = lib.root / "A/1.flac", lib.root / "A/2.mp3", lib.root / "B/3.flac"
     red, blue = png("red"), png("blue")
     cs = stage_cover(client, [flac, mp3], upload(client, red))
@@ -120,7 +119,7 @@ def test_cover_edit_apply_serve_and_undo(client: TestClient, lib: Library) -> No
     assert read_tags(other).cover is None
 
 
-def test_track_without_cover_is_404(client: TestClient, lib: Library) -> None:  # noqa: F811
+def test_track_without_cover_is_404(client: TestClient, lib: Library) -> None:
     track = client.get("/api/tracks", params={"limit": 1}).json()["items"][0]
     assert client.get(f"/api/tracks/{track['id']}/art").status_code == 404
     assert client.get("/api/tracks/99999/art").status_code == 404

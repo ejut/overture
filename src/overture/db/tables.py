@@ -150,3 +150,13 @@ class AuditDismissed(Base):
 
     fingerprint: Mapped[str] = mapped_column(String, primary_key=True)
     created_at: Mapped[datetime] = mapped_column(default=_now)
+
+
+class ProviderCache(Base):
+    """Cached responses from metadata providers (MusicBrainz asks clients to be frugal)."""
+
+    __tablename__ = "provider_cache"
+
+    key: Mapped[str] = mapped_column(String, primary_key=True)
+    body: Mapped[dict[str, Any]] = mapped_column(JSON)
+    fetched_at: Mapped[datetime] = mapped_column(default=_now)

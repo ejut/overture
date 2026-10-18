@@ -102,6 +102,8 @@ aside .path { word-break: break-all; color: var(--muted); font-size: 12px; margi
 .new { color: var(--ok); }
 .diff-field { color: var(--muted); }
 .grid td.wrap { white-space: normal; }
+.checks { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 2px 0 6px; }
+.check { white-space: nowrap; }
 .empty { padding: 8px 6px; color: var(--muted); }
 
 @media (max-width: 800px) {

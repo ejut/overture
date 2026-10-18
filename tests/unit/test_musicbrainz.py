@@ -1,0 +1,260 @@
+import json
+from datetime import timedelta
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+from sqlalchemy import Engine
+
+from overture.providers.base import Candidate, ProviderError, Release, ReleaseTrack
+from overture.providers.cache import ResponseCache
+from overture.providers.matcher import LocalTrack, assess, match_tracks, similarity
+from overture.providers.musicbrainz import MusicBrainzClient, lucene_escape
+from overture.providers.ratelimit import RateLimiter
+
+RID = "e8c3ff98-75f0-383f-a7d1-35db67661d89"
+
+SEARCH = {
+    "releases": [
+        {
+            "id": RID,
+            "score": 100,
+            "title": "OK Computer",
+            "date": "1997-06-16",
+            "country": "GB",
+            "track-count": 12,
+            "artist-credit": [{"name": "Radiohead", "artist": {"name": "Radiohead"}}],
+        },
+        {"id": "x", "title": "bad", "track-count": "n/a"},
+    ]
+}
+RELEASE = {
+    "id": RID,
+    "title": "OK Computer",
+    "date": "1997-06-16",
+    "country": "GB",
+    "artist-credit": [{"name": "Radiohead", "artist": {"name": "Radiohead"}}],
+    "media": [
+        {
+            "position": 1,
+            "tracks": [
+                {
+                    "position": 1,
+                    "title": "Airbag",
+                    "length": 284400,
+                    "artist-credit": [{"name": "Radiohead", "artist": {"name": "Radiohead"}}],
+                    "recording": {"id": "rec-1", "title": "Airbag"},
+                },
+                {"position": 2, "title": "Paranoid Android", "recording": {"id": "rec-2"}},
+            ],
+        }
+    ],
+}
+
+
+def transport(seen: list[httpx.Request] | None = None, status: int = 200, body: Any = None):  # type: ignore[no-untyped-def]
+    def handler(request: httpx.Request) -> httpx.Response:
+        if seen is not None:
+            seen.append(request)
+        if status != 200:
+            return httpx.Response(status)
+        payload = (
+            body if body is not None else (RELEASE if "/release/" in request.url.path else SEARCH)
+        )
+        return httpx.Response(200, json=payload)
+
+    return httpx.MockTransport(handler)
+
+
+def client(t: httpx.MockTransport, cache: ResponseCache | None = None) -> MusicBrainzClient:
+    return MusicBrainzClient(
+        "Overture-test/0.1 (t@example.org)",
+        base_url="https://mb.test/ws/2",
+        cache=cache,
+        limiter=RateLimiter(0),
+        transport=t,
+    )
+
+
+def test_search_parses_candidates_and_tolerates_odd_fields() -> None:
+    seen: list[httpx.Request] = []
+    found = client(transport(seen)).search_releases('AC/DC "live"', "Back in Black")
+    q = seen[0].url.params
+    assert q["fmt"] == "json" and q["limit"] == "8"
+    assert 'release:"Back in Black"' in q["query"] and r'artist:"AC\/DC \"live\""' in q["query"]
+    assert seen[0].headers["user-agent"].startswith("Overture-test")
+    good, odd = found
+    assert (good.id, good.artists, good.date, good.track_count, good.score) == (
+        RID,
+        ["Radiohead"],
+        "1997-06-16",
+        12,
+        100,
+    )
+    assert odd.track_count == 0 and odd.artists == []
+
+
+def test_get_release_flattens_media() -> None:
+    release = client(transport()).get_release(RID)
+    assert release.disc_totals == {1: 2} and release.artists == ["Radiohead"]
+    first, second = release.tracks
+    assert (first.disc, first.number, first.title, first.recording_id, first.length_ms) == (
+        1,
+        1,
+        "Airbag",
+        "rec-1",
+        284400,
+    )
+    assert second.artists == [] and second.recording_id == "rec-2"
+
+
+def test_get_release_rejects_non_uuid_ids() -> None:
+    with pytest.raises(ProviderError):
+        client(transport()).get_release("../../etc")
+
+
+@pytest.mark.parametrize(
+    "status,text", [(503, "rate"), (429, "rate"), (404, "does not know"), (500, "500")]
+)
+def test_http_errors_become_provider_errors(status: int, text: str) -> None:
+    with pytest.raises(ProviderError, match=text):
+        client(transport(status=status)).get_release(RID)
+
+
+def test_a_throttled_request_is_retried_once_then_gives_up() -> None:
+    calls: list[int] = []
+    sleeps: list[float] = []
+
+    def flaky(request: httpx.Request) -> httpx.Response:
+        calls.append(1)
+        if len(calls) == 1:
+            return httpx.Response(503, headers={"retry-after": "3"})
+        return httpx.Response(200, json=RELEASE)
+
+    c = MusicBrainzClient(
+        "UA (t@example.org)",
+        limiter=RateLimiter(0),
+        transport=httpx.MockTransport(flaky),
+        sleep=sleeps.append,
+    )
+    assert c.get_release(RID).title == "OK Computer"
+    assert len(calls) == 2 and sleeps == [3.0]
+
+    calls.clear()
+    always = httpx.MockTransport(lambda r: (calls.append(1), httpx.Response(503))[1])
+    c2 = MusicBrainzClient(
+        "UA (t@example.org)", limiter=RateLimiter(0), transport=always, sleep=sleeps.append
+    )
+    with pytest.raises(ProviderError, match="rate"):
+        c2.get_release(RID)
+    assert len(calls) == 2 and sleeps[-1] == 2.0
+
+
+def test_network_and_json_failures_do_not_leak_details() -> None:
+    def boom(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("secret detail", request=request)
+
+    with pytest.raises(ProviderError) as exc:
+        client(httpx.MockTransport(boom)).get_release(RID)
+    assert "secret" not in str(exc.value)
+    garbled = httpx.MockTransport(lambda r: httpx.Response(200, content=b"<html>"))
+    with pytest.raises(ProviderError, match="unreadable"):
+        client(garbled).get_release(RID)
+
+
+def test_responses_are_cached(engine: Engine) -> None:
+    seen: list[httpx.Request] = []
+    c = client(transport(seen), ResponseCache(engine, timedelta(days=1)))
+    c.get_release(RID)
+    c.get_release(RID)
+    c.search_releases("a", "b")
+    c.search_releases("a", "b")
+    assert len(seen) == 2
+    expired = client(transport(seen), ResponseCache(engine, timedelta(seconds=-1)))
+    expired.get_release(RID)
+    assert len(seen) == 3
+
+
+def test_rate_limiter_spaces_calls() -> None:
+    import time
+
+    limiter = RateLimiter(0.15)
+    start = time.monotonic()
+    for _ in range(3):
+        limiter.wait()
+    assert time.monotonic() - start >= 0.28
+
+
+def test_lucene_escape() -> None:
+    assert lucene_escape('a"b\\c+d') == 'a\\"b\\\\c\\+d'
+
+
+def release(*titles: str, discs: int = 1) -> Release:
+    tracks = []
+    per_disc = len(titles) // discs
+    for i, title in enumerate(titles):
+        tracks.append(
+            ReleaseTrack(
+                disc=i // per_disc + 1,
+                number=i % per_disc + 1,
+                title=title,
+                artists=["A"],
+                recording_id=f"r{i}",
+            )
+        )
+    return Release(
+        "rel", "LP", ["A"], "2000", None, tracks, {d + 1: per_disc for d in range(discs)}
+    )
+
+
+def test_similarity() -> None:
+    assert similarity("Crème Brûlée", "creme brulee") == 1.0
+    assert (
+        similarity("", "x") == 0.0 and 0.8 < similarity("Paranoid Android", "Paranoid Androyd") < 1
+    )
+
+
+def test_matcher_by_position_title_and_fuzzy() -> None:
+    rel = release("Airbag", "Paranoid Android", "Lucky")
+    by_position = [LocalTrack(1, "Airbag", 1, None), LocalTrack(2, "Paranoid Android", 2, None)]
+    assert {k: v.title for k, v in match_tracks(by_position, rel).items()} == {
+        1: "Airbag",
+        2: "Paranoid Android",
+    }
+
+    wrong_numbers = [
+        LocalTrack(1, "Lucky", 1, None),
+        LocalTrack(2, "airbag", 3, None),
+    ]  # numbers disagree
+    assert {k: v.title for k, v in match_tracks(wrong_numbers, rel).items()} == {
+        1: "Lucky",
+        2: "Airbag",
+    }
+
+    typo = [LocalTrack(7, "Paranoid Androyd", None, None)]
+    assert match_tracks(typo, rel)[7].title == "Paranoid Android"
+    assert match_tracks([LocalTrack(9, "Something Else", None, None)], rel) == {}
+
+
+def test_matcher_never_reuses_a_release_track_and_handles_discs() -> None:
+    rel = release("a1", "a2", "b1", "b2", discs=2)
+    local = [LocalTrack(1, "b1", 1, 2), LocalTrack(2, "a1", 1, 1), LocalTrack(3, "a1", 1, 1)]
+    matched = match_tracks(local, rel)
+    assert matched[1].title == "b1" and matched[2].title == "a1" and 3 not in matched
+
+
+def test_assess_prefers_fully_matched_releases() -> None:
+    local = [LocalTrack(i, t, i + 1, None) for i, t in enumerate(["Airbag", "Paranoid Android"])]
+    good = Candidate("g", "OK Computer", [], None, None, 2, 90)
+    bad = Candidate("b", "OK Computer", [], None, None, 27, 100)
+    a_good = assess(local, good, release("Airbag", "Paranoid Android"))
+    a_bad = assess(local, bad, release(*[f"t{i}" for i in range(27)]))
+    assert a_good.matched == 2 and a_bad.matched == 0 and a_good.score > a_bad.score
+    assert assess(local, good, None).count_equal and not assess(local, bad, None).count_equal
+
+
+def test_cache_file_is_json_serialisable(engine: Engine, tmp_path: Path) -> None:
+    cache = ResponseCache(engine, timedelta(days=1))
+    cache.put("k", {"a": [1, {"b": None}]})
+    assert json.dumps(cache.get("k")) == '{"a": [1, {"b": null}]}'
