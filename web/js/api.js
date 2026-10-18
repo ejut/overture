@@ -16,7 +16,8 @@ function formatDetail(detail) {
 export async function api(path, { method = "GET", body } = {}) {
   const res = await fetch(`/api${path}`, {
     method,
-    headers: body ? { "content-type": "application/json" } : {},
+    // The custom header is what protects state-changing calls from cross-site requests.
+    headers: { "x-overture-client": "1", ...(body ? { "content-type": "application/json" } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   if (!res.ok) {
@@ -24,6 +25,8 @@ export async function api(path, { method = "GET", body } = {}) {
     try {
       detail = (await res.json()).detail ?? detail;
     } catch { /* not JSON */ }
+    // A 401 anywhere else means the session ended: let the app show the login screen.
+    if (res.status === 401 && !path.startsWith("/auth/")) window.dispatchEvent(new Event("overture:unauthorized"));
     throw new ApiError(res.status, detail);
   }
   return res.status === 204 ? null : res.json();

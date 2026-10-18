@@ -1,16 +1,21 @@
 import { api } from "./api.js";
+import { accountView } from "./account.js";
 import { albumsView } from "./albums.js";
+import { authScreen } from "./auth.js";
 import { changesView } from "./changes.js";
 import { h } from "./dom.js";
 import { editorPanel } from "./editor.js";
 import { jobTracker } from "./jobs.js";
 import { Selection } from "./selection.js";
+import { session } from "./session.js";
 import { tracksView } from "./tracks.js";
 
 const main = document.getElementById("main");
 const statusBar = document.getElementById("status");
 const search = document.getElementById("q");
 const tabs = document.getElementById("tabs");
+const scanButton = document.getElementById("scan");
+const userBox = document.getElementById("user");
 const selection = new Selection();
 
 let toastTimer;
@@ -37,6 +42,61 @@ const editor = editorPanel(selection, {
 });
 
 let view = null;
+let started = false;
+
+// ---- authentication -------------------------------------------------------
+
+async function boot() {
+  try {
+    const status = await api("/auth/status");
+    session.authEnabled = status.auth_enabled;
+    if (status.setup_required || !status.user) return showAuth(status);
+    signedIn(status.user);
+  } catch (err) {
+    main.replaceChildren(h("div", { class: "empty" }, `Cannot reach the server: ${err.message}`));
+  }
+}
+
+function showAuth(status) {
+  document.body.dataset.mode = "auth";
+  view?.destroy?.();
+  view = null;
+  jobs.stop();
+  selection.clear();
+  main.replaceChildren(authScreen(status, signedIn));
+}
+
+function signedIn(user) {
+  session.user = user;
+  document.body.dataset.mode = "app";
+  scanButton.style.display = session.canWrite ? "" : "none";
+  userBox.replaceChildren(
+    h("a", { href: "#/account", title: "Account", style: "color:inherit" }, `${user.username}${session.canWrite ? "" : " (viewer)"}`),
+  );
+  selection.clear();
+  editor.rerender?.();
+  jobs.start();
+  if (!started) {
+    started = true;
+    window.addEventListener("hashchange", route);
+  }
+  route();
+}
+
+async function signOut() {
+  try {
+    await api("/auth/logout", { method: "POST" });
+  } catch { /* the cookie is cleared either way */ }
+  location.hash = "#/tracks";
+  boot();
+}
+
+// A request failed with 401: the session ended (expired, password changed, user removed).
+window.addEventListener("overture:unauthorized", () => {
+  if (document.body.dataset.mode === "app") boot();
+});
+
+// ---- routing --------------------------------------------------------------
 
 function parse() {
   const [path, query = ""] = location.hash.replace(/^#/, "").split("?");
@@ -45,32 +105,36 @@ function parse() {
 }
 
 function route() {
+  if (document.body.dataset.mode !== "app") return;
   const { name, id, params } = parse();
   view?.destroy?.();
   const q = name === "tracks" ? params.get("q") : null;
   search.value = q ?? "";
   tabs.replaceChildren(
-    ...[["tracks", "Tracks"], ["albums", "Albums"], ["changes", "Changes"]].map(([key, label]) =>
+    ...[["tracks", "Tracks"], ["albums", "Albums"], ["changes", "Changes"], ["account", "Account"]].map(([key, label]) =>
       h("a", { href: `#/${key}`, class: key === name ? "active" : "" }, label)),
   );
 
   if (name === "changes") {
     view = changesView(id ? Number(id) : null, { toast, jobs });
     main.replaceChildren(view.el);
-    return;
-  }
-  if (name === "albums") {
+  } else if (name === "albums") {
     view = albumsView(toast);
     main.replaceChildren(view.el);
-    return;
+  } else if (name === "account") {
+    view = accountView({ toast, onSignOut: signOut });
+    main.replaceChildren(view.el);
+  } else {
+    const albumKey = params.get("album");
+    view = tracksView({ albumKey, q }, selection, toast);
+    const chip = albumKey
+      ? h("div", { class: "chips" }, h("button", { title: "Show all tracks", onclick: () => (location.hash = "#/tracks") }, "Album filter ✕"))
+      : null;
+    main.replaceChildren(h("div", { class: "pane" }, chip, view.el), editor.el);
   }
-  const albumKey = params.get("album");
-  view = tracksView({ albumKey, q }, selection, toast);
-  const chip = albumKey
-    ? h("div", { class: "chips" }, h("button", { title: "Show all tracks", onclick: () => (location.hash = "#/tracks") }, "Album filter ✕"))
-    : null;
-  main.replaceChildren(h("div", { class: "pane" }, chip, view.el), editor.el);
 }
+
+// ---- header controls ------------------------------------------------------
 
 let searchTimer;
 search.addEventListener("input", () => {
@@ -81,7 +145,7 @@ search.addEventListener("input", () => {
   }, 250);
 });
 
-document.getElementById("scan").addEventListener("click", async () => {
+scanButton.addEventListener("click", async () => {
   try {
     jobs.track(await api("/jobs/scan", { method: "POST" }));
   } catch (err) {
@@ -90,7 +154,8 @@ document.getElementById("scan").addEventListener("click", async () => {
 });
 
 document.addEventListener("keydown", (e) => {
-  const typing = e.target instanceof HTMLInputElement;
+  if (document.body.dataset.mode !== "app") return;
+  const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement;
   if (e.key === "Escape") (typing ? e.target.blur() : selection.clear());
   else if (!typing && (e.metaKey || e.ctrlKey) && e.key === "a" && view?.selectAll) {
     e.preventDefault();
@@ -101,6 +166,4 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-window.addEventListener("hashchange", route);
-route();
-jobs.start();
+boot();

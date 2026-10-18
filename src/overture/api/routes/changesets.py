@@ -4,7 +4,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import Engine
 
-from overture.api.deps import engine_dep, settings_dep
+from overture.api.deps import current_user, engine_dep, require_admin, settings_dep
 from overture.api.schemas import (
     ChangesetOut,
     ItemPageOut,
@@ -16,7 +16,7 @@ from overture.config import Settings
 from overture.domain.models import TagPatch
 from overture.jobs import queue
 
-router = APIRouter(prefix="/changesets", tags=["changesets"])
+router = APIRouter(prefix="/changesets", tags=["changesets"], dependencies=[Depends(current_user)])
 
 _STATUS = {
     changes.NotFoundError: 404,
@@ -36,7 +36,9 @@ def _out(s: changes.Summary) -> ChangesetOut:
     return ChangesetOut(**s.__dict__)
 
 
-@router.post("", response_model=ChangesetOut, status_code=201)
+@router.post(
+    "", dependencies=[Depends(require_admin)], response_model=ChangesetOut, status_code=201
+)
 def stage(
     body: StageIn, engine: Engine = Depends(engine_dep), settings: Settings = Depends(settings_dep)
 ) -> ChangesetOut:
@@ -92,7 +94,9 @@ def _enqueue(cs_id: int, kind: str, *, undo: bool, engine: Engine, settings: Set
     return JobOut(**job)
 
 
-@router.post("/{cs_id}/apply", response_model=JobOut, status_code=202)
+@router.post(
+    "/{cs_id}/apply", dependencies=[Depends(require_admin)], response_model=JobOut, status_code=202
+)
 def apply(
     cs_id: int, engine: Engine = Depends(engine_dep), settings: Settings = Depends(settings_dep)
 ) -> JobOut:
@@ -100,14 +104,16 @@ def apply(
     return _enqueue(cs_id, "apply_changeset", undo=False, engine=engine, settings=settings)
 
 
-@router.post("/{cs_id}/undo", response_model=JobOut, status_code=202)
+@router.post(
+    "/{cs_id}/undo", dependencies=[Depends(require_admin)], response_model=JobOut, status_code=202
+)
 def undo(
     cs_id: int, engine: Engine = Depends(engine_dep), settings: Settings = Depends(settings_dep)
 ) -> JobOut:
     return _enqueue(cs_id, "undo_changeset", undo=True, engine=engine, settings=settings)
 
 
-@router.delete("/{cs_id}", status_code=204)
+@router.delete("/{cs_id}", dependencies=[Depends(require_admin)], status_code=204)
 def discard(cs_id: int, engine: Engine = Depends(engine_dep)) -> None:
     try:
         changes.discard(engine, cs_id)

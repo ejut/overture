@@ -128,3 +128,36 @@ Renaming 10k files costs about 3 s (mostly FTS trigger updates), versus 1.3 s fo
 
 Migrations: batch mode rebuilds a table and drops its triggers, so `0002` uses plain
 `ALTER TABLE ADD COLUMN`; do the same for `tracks`, or recreate the FTS triggers.
+
+## Authentication
+
+Local accounts, on by default (`OVERTURE_AUTH_ENABLED=false` hands control to a reverse proxy or
+a trusted network; the server then logs a warning and treats everyone as an administrator).
+
+- **Users** (`users` table): case-folded username, scrypt-hashed password (stdlib, no extra
+  dependency; parameters are stored per hash so they can be raised later), role `admin` or `viewer`.
+  Passwords: 8 to 256 characters, not equal to the username.
+- **Sessions**: a random 256-bit token in an `HttpOnly`, `SameSite=Lax` cookie (`Secure` over HTTPS);
+  only its SHA-256 is stored, so a leaked database cannot be replayed. Expiry slides (30 days by
+  default, `OVERTURE_SESSION_DAYS`). Logout, a password change (other sessions only) and an admin's
+  password reset or user deletion revoke sessions.
+- **Roles**: every `/api` route except `/api/health` and `/api/auth/*` needs a session. Reads work
+  for both roles; anything that writes (stage, apply, undo, discard, scan, cancel, Navidrome calls,
+  user management) needs `admin`. The last administrator cannot be demoted or deleted.
+- **CSRF**: besides `SameSite=Lax`, state-changing requests must carry an `X-Overture-Client`
+  header, which a cross-site page cannot add without a CORS preflight (never granted).
+- **Brute force**: five failed logins for one (client address, username) lock that pair for five
+  minutes (HTTP 429, `Retry-After`); unknown usernames cost the same time as wrong passwords and
+  return the same error. The counter is in memory, so it resets on restart.
+- **First run**: with no users, the server prints a one-time *setup code* in its log; the UI's
+  setup screen needs it to create the first administrator, so a stranger reaching a fresh instance
+  cannot claim it. Alternatives: `OVERTURE_ADMIN_USER`/`OVERTURE_ADMIN_PASSWORD`, or the CLI.
+- **CLI** (works while the server is down, and is the recovery path for a lost admin password):
+  `overture user list | add NAME [--admin] | passwd NAME | delete NAME` (`--password-stdin` for scripts).
+- **Headers**: `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin` and a CSP restricting
+  everything to the same origin.
+
+Not included: HTTPS (terminate TLS in a reverse proxy; set `--proxy-headers`/`--forwarded-allow-ips`
+on uvicorn if it is not on localhost), password-reset email, 2FA, OIDC/SSO, per-user audit trail,
+Navidrome-delegated login. Each session is identified only by its cookie, so anyone who can read
+the cookie (for example over plain HTTP on an untrusted network) can act as that user.

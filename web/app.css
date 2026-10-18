@@ -102,3 +102,16 @@ aside .path { word-break: break-all; color: var(--muted); font-size: 12px; margi
   .brand { display: none; }
   .cs-list { width: 140px; }
 }
+
+/* sign-in / setup */
+body[data-mode="auth"] header, body[data-mode="auth"] footer { display: none; }
+.auth-wrap { flex: 1; display: flex; align-items: center; justify-content: center; }
+.auth-box { width: 300px; display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--head); }
+.auth-box h3 { margin: 0; }
+.stack { display: flex; flex-direction: column; gap: 2px; color: var(--muted); }
+.stack input { color: var(--fg); }
+.pad { padding: 4px 6px; }
+.pad h3 { margin: 8px 0 4px; }
+form.inline { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 4px 0; }
+.userbox { display: inline-flex; gap: 4px; align-items: center; color: var(--muted); }
+body.viewer .needs-admin { display: none !important; }

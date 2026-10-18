@@ -1,6 +1,7 @@
 import { api } from "./api.js";
 import { h } from "./dom.js";
-import { FIELDS, commonValue, buildPatches, formatValue } from "./logic.js";
+import { session } from "./session.js";
+import { FIELDS, commonValue, buildPatches } from "./logic.js";
 
 /** Side panel: edit the selected tracks and stage the result as a changeset. */
 export function editorPanel(selection, { onStaged, toast }) {
@@ -14,6 +15,10 @@ export function editorPanel(selection, { onStaged, toast }) {
     if (key !== lastKey) edits = {};
     lastKey = key;
 
+    if (!session.canWrite) {
+      el.replaceChildren(h("div", { class: "muted" }, "Read-only account: ask an administrator for edit access."));
+      return;
+    }
     if (!tracks.length) {
       el.replaceChildren(h("div", { class: "muted" }, "Select tracks to edit them. Shift-click selects a range, Ctrl/⌘-click adds."));
       return;
@@ -85,5 +90,5 @@ export function editorPanel(selection, { onStaged, toast }) {
 
   selection.on(render);
   render();
-  return { el, formatValue };
+  return { el, rerender: render };
 }

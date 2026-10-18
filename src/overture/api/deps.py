@@ -1,14 +1,23 @@
 from collections.abc import Iterator
 
+from fastapi import Depends, HTTPException, Request
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
 from overture.config import Settings, get_settings
 from overture.db.engine import get_engine
+from overture.security import auth
+
+SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+CSRF_HEADER = "x-overture-client"
 
 
 def settings_dep() -> Settings:
     return get_settings()
+
+
+def engine_dep() -> Engine:
+    return get_engine()
 
 
 def session_dep() -> Iterator[Session]:
@@ -16,5 +25,26 @@ def session_dep() -> Iterator[Session]:
         yield session
 
 
-def engine_dep() -> Engine:
-    return get_engine()
+def current_user(
+    request: Request,
+    engine: Engine = Depends(engine_dep),
+    settings: Settings = Depends(settings_dep),
+) -> auth.AuthUser:
+    """The signed-in user, or 401. With authentication disabled everyone is a local admin."""
+    if not settings.auth_enabled:
+        return auth.LOCAL_ADMIN
+    token = request.cookies.get(auth.COOKIE)
+    user = auth.user_for_token(engine, token, settings.session_days) if token else None
+    if user is None:
+        raise HTTPException(401, "not authenticated")
+    # Cookies ride along on cross-site requests; a custom header cannot, without a CORS
+    # preflight that we never grant. SameSite=Lax on the cookie is the first line of defence.
+    if request.method not in SAFE_METHODS and CSRF_HEADER not in request.headers:
+        raise HTTPException(403, f"missing {CSRF_HEADER} header")
+    return user
+
+
+def require_admin(user: auth.AuthUser = Depends(current_user)) -> auth.AuthUser:
+    if not user.is_admin:
+        raise HTTPException(403, "administrator access required")
+    return user

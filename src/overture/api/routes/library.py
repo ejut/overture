@@ -1,11 +1,11 @@
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from overture.api.deps import session_dep
+from overture.api.deps import current_user, session_dep
 from overture.api.schemas import AlbumPageOut
 from overture.library import queries
 
-router = APIRouter(tags=["library"])
+router = APIRouter(tags=["library"], dependencies=[Depends(current_user)])
 
 
 @router.get("/albums", response_model=AlbumPageOut)

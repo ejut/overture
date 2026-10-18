@@ -1,25 +1,67 @@
-from collections.abc import AsyncIterator
+import logging
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Response
 from fastapi.staticfiles import StaticFiles
 
-from overture.api.routes import changesets, health, integrations, jobs, library, tracks
+from overture.api.routes import (
+    auth,
+    changesets,
+    health,
+    integrations,
+    jobs,
+    library,
+    tracks,
+    users,
+)
 from overture.config import get_settings
 from overture.db.engine import get_engine
 from overture.integrations.navidrome import RescanNotifier
 from overture.jobs.tasks import HANDLERS
 from overture.jobs.workers import Worker
 from overture.library.watcher import start_watching
+from overture.security import auth as security_auth
+from overture.security.throttle import LoginThrottle
+
+log = logging.getLogger("overture.auth")
+
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "same-origin",
+    "Content-Security-Policy": (
+        "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+        "frame-ancestors 'none'"
+    ),
+}
+
+
+def _prepare_auth(app: FastAPI) -> None:
+    """Create the configured admin, or print a one-time setup code for the first-run page."""
+    settings = get_settings()
+    app.state.setup_code = None
+    if not settings.auth_enabled:
+        log.warning("authentication is DISABLED: anyone who can reach this port can edit files")
+        return
+    engine = get_engine()
+    if security_auth.bootstrap_admin(engine, settings):
+        log.warning("created administrator %r from OVERTURE_ADMIN_USER", settings.admin_user)
+    if not security_auth.has_users(engine):
+        app.state.setup_code = security_auth.make_setup_code()
+        log.warning(
+            "no users yet. Open the web UI and create the administrator with setup code: %s "
+            "(or run `overture user add NAME --admin`)",
+            app.state.setup_code,
+        )
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    _prepare_auth(app)  # get_engine() also creates the database
     notifier = RescanNotifier(get_settings)
     app.state.navidrome = notifier
-    worker = Worker(  # get_engine() also creates the database
-        get_engine(), get_settings, HANDLERS, on_files_changed=notifier.request
-    )
+    worker = Worker(get_engine(), get_settings, HANDLERS, on_files_changed=notifier.request)
     worker.start()
     watcher = start_watching(get_engine(), get_settings())
     try:
@@ -33,8 +75,21 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 def create_app() -> FastAPI:
     app = FastAPI(title="Overture", version="0.1.0", lifespan=lifespan)
+    app.state.login_throttle = LoginThrottle()
+
+    @app.middleware("http")
+    async def security_headers(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        response = await call_next(request)
+        for name, value in SECURITY_HEADERS.items():
+            response.headers.setdefault(name, value)
+        return response
+
     for router in (
         health.router,
+        auth.router,
+        users.router,
         tracks.router,
         library.router,
         changesets.router,

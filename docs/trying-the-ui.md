@@ -18,7 +18,8 @@ If `.venv` is missing: `pyenv install -s && python -m venv .venv`, then the two 
 scripts/demo.sh
 ```
 
-Open <http://localhost:8000/>.
+Open <http://localhost:8000/> and sign in as **demo** / **demo-password** (an administrator;
+the script creates it through `OVERTURE_ADMIN_USER`/`OVERTURE_ADMIN_PASSWORD`).
 
 The script creates 14 tagged FLAC and MP3 files (Radiohead, Björk, Miles Davis) under
 `/tmp/overture-demo/music`, keeps the database in `/tmp/overture-demo/data`, and starts the
@@ -49,7 +50,10 @@ rm -rf /tmp/overture-demo              # start over (then run the script again)
 
    Applying now marks that file as a conflict and leaves it untouched. Within a few seconds the
    filesystem watcher also updates the index with the outside edit.
-7. **Moves:** rename an album folder in Finder, then look at Tracks. The tracks keep their
+7. **Accounts:** open the Account tab, add a *viewer*, sign out and sign in as them: they can
+   browse and search but the edit panel, Scan, Apply and Undo are gone (and the API refuses
+   them with 403). Changing a password signs that user out everywhere else.
+8. **Moves:** rename an album folder in Finder, then look at Tracks. The tracks keep their
    identity, and any staged changeset follows them.
 
 ## Using your own music
@@ -65,7 +69,10 @@ indexed so far. Set `OVERTURE_READ_ONLY=true` to make every write fail safely. N
 settings (`OVERTURE_NAVIDROME_*`) are optional and not needed for the UI; see
 `navidrome-setup.md`.
 
-There is no login yet: keep the port on localhost or a trusted LAN.
+Authentication is on. On the first start with no users the server log prints a one-time
+**setup code**; open the UI and use it to create the administrator. Or skip that screen by setting
+`OVERTURE_ADMIN_USER` and `OVERTURE_ADMIN_PASSWORD`, or run `overture user add NAME --admin`.
+See `architecture.md` (Authentication) for roles and the security model.
 
 ## Troubleshooting
 

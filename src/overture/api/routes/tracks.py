@@ -1,12 +1,12 @@
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from overture.api.deps import session_dep
+from overture.api.deps import current_user, session_dep
 from overture.api.schemas import TrackOut, TrackPageOut
 from overture.db.tables import Track
 from overture.library import queries
 
-router = APIRouter(tags=["tracks"])
+router = APIRouter(tags=["tracks"], dependencies=[Depends(current_user)])
 
 
 @router.get("/tracks", response_model=TrackPageOut)

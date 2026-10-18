@@ -5,8 +5,10 @@ import { h } from "./dom.js";
 export function jobTracker(indicator, { onDone, toast }) {
   let known = new Map(); // id -> last seen job
   let timer = null;
+  let stopped = false;
 
   async function poll() {
+    if (stopped) return;
     let active = [];
     try {
       active = await api("/jobs?active=true");
@@ -45,9 +47,19 @@ export function jobTracker(indicator, { onDone, toast }) {
   }
 
   return {
-    start: poll,
+    start() {
+      stopped = false;
+      return poll();
+    },
+    stop() {
+      stopped = true;
+      clearTimeout(timer);
+      known.clear();
+      render([]);
+    },
     /** Follow a job we just started, even if it finishes before the next poll sees it. */
     track(job) {
+      stopped = false;
       known.set(job.id, job);
       clearTimeout(timer);
       return poll();

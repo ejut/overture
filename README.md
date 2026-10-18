@@ -33,6 +33,6 @@ scripts/demo.sh            # seeds /tmp/overture-demo/music (14 tagged FLAC/MP3 
 # open http://localhost:8000/
 ```
 
-Step-by-step instructions and things to try: `docs/trying-the-ui.md`.
+Sign in as `demo` / `demo-password`. Step-by-step instructions and things to try: `docs/trying-the-ui.md`.
 Everything lives under the demo directory; delete it to start over. To use your own music instead,
 set `OVERTURE_LIBRARY_ROOTS` (point it at a **copy** while experimenting) and `OVERTURE_DATA_DIR`.

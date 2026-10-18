@@ -19,6 +19,13 @@ def _no_watcher(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("OVERTURE_WATCH_ENABLED", "false")
 
 
+@pytest.fixture(autouse=True)
+def _auth_off_and_fast_hashing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tests run without a login unless they opt in, and with cheap password hashes."""
+    monkeypatch.setenv("OVERTURE_AUTH_ENABLED", "false")
+    monkeypatch.setattr("overture.security.passwords.SCRYPT_N", 2**4)
+
+
 @pytest.fixture
 def flac_file(tmp_path: Path) -> Path:
     return Path(shutil.copy(FIXTURES / "silent.flac", tmp_path / "song.flac"))

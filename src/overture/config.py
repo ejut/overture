@@ -19,6 +19,13 @@ class Settings(BaseSettings):
     navidrome_user: str | None = None
     navidrome_password: str | None = None
 
+    # Authentication. Disable only behind a reverse proxy or on a trusted network.
+    auth_enabled: bool = True
+    session_days: int = 30
+    cookie_secure: bool | None = None  # None: Secure when the request arrived over HTTPS
+    admin_user: str | None = None  # optional: create this admin on first start
+    admin_password: str | None = None
+
     web_dir: Path = Path("web")  # the UI; served at / when it contains index.html
 
     musicbrainz_user_agent: str = "Overture/0.1"

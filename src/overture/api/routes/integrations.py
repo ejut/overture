@@ -3,11 +3,13 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
-from overture.api.deps import settings_dep
+from overture.api.deps import current_user, require_admin, settings_dep
 from overture.config import Settings
 from overture.integrations.navidrome import NavidromeClient, NavidromeError, RescanNotifier
 
-router = APIRouter(prefix="/integrations/navidrome", tags=["integrations"])
+router = APIRouter(
+    prefix="/integrations/navidrome", tags=["integrations"], dependencies=[Depends(current_user)]
+)
 
 
 class RescanOut(BaseModel):
@@ -37,7 +39,7 @@ def status(request: Request, settings: Settings = Depends(settings_dep)) -> Navi
     )
 
 
-@router.post("/test")
+@router.post("/test", dependencies=[Depends(require_admin)])
 def test_connection(settings: Settings = Depends(settings_dep)) -> dict[str, bool]:
     """Check the URL and credentials with a Subsonic `ping`."""
     client = NavidromeClient.from_settings(settings)
@@ -52,7 +54,7 @@ def test_connection(settings: Settings = Depends(settings_dep)) -> dict[str, boo
     return {"ok": True}
 
 
-@router.post("/rescan", response_model=RescanOut)
+@router.post("/rescan", dependencies=[Depends(require_admin)], response_model=RescanOut)
 def rescan(request: Request, settings: Settings = Depends(settings_dep)) -> RescanOut:
     """Ask Navidrome to rescan right now, skipping the debounce."""
     if NavidromeClient.from_settings(settings) is None:

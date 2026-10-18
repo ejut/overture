@@ -1,5 +1,6 @@
 import { api, qs } from "./api.js";
 import { h } from "./dom.js";
+import { session } from "./session.js";
 import { baseName, dirName, describeValue } from "./logic.js";
 
 const PAGE = 100;
@@ -94,9 +95,9 @@ export function changesView(selectedId, { toast, jobs }) {
       h("span", { class: `badge s-${cs.status}` }, cs.status),
       h("span", { class: "muted" }, Object.entries(c).map(([k, v]) => `${v} ${k}`).join(", ")),
       h("span", { class: "spacer" }),
-      open_ ? h("button", { class: "primary", onclick: run("apply") }, "Apply") : null,
-      undoable ? h("button", { onclick: run("undo") }, "Undo") : null,
-      cs.status === "staged" && !undoable ? h("button", { class: "danger", onclick: discard }, "Discard") : null,
+      session.canWrite && open_ ? h("button", { class: "primary", onclick: run("apply") }, "Apply") : null,
+      session.canWrite && undoable ? h("button", { onclick: run("undo") }, "Undo") : null,
+      session.canWrite && cs.status === "staged" && !undoable ? h("button", { class: "danger", onclick: discard }, "Discard") : null,
     );
   }
 
