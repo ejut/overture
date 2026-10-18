@@ -50,6 +50,7 @@ def list_tracks(
     album_key: str | None = None,
     artist_key: str | None = None,
     folder: str | None = None,
+    ids: list[int] | None = None,
 ) -> TrackPage:
     limit = _clamp(limit)
     stmt = select(Track).order_by(Track.path).limit(limit + 1)
@@ -61,6 +62,8 @@ def list_tracks(
         stmt = stmt.where(Track.artist_key == artist_key)
     if folder is not None:
         stmt = stmt.where(Track.folder == folder)
+    if ids is not None:
+        stmt = stmt.where(Track.id.in_(ids[:MAX_LIMIT]))
     rows = list(session.scalars(stmt))
     more = len(rows) > limit
     rows = rows[:limit]

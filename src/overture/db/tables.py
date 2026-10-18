@@ -119,3 +119,27 @@ class Session(Base):
     created_at: Mapped[datetime] = mapped_column(default=_now)
     last_seen: Mapped[datetime] = mapped_column(default=_now)
     expires_at: Mapped[datetime] = mapped_column()
+
+
+class AuditFinding(Base):
+    """Problems found by the last audit run; replaced wholesale on each run."""
+
+    __tablename__ = "audit_findings"
+    __table_args__ = (Index("ix_findings_check", "check_name", "id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    check_name: Mapped[str] = mapped_column(String)
+    severity: Mapped[str] = mapped_column(String)
+    message: Mapped[str] = mapped_column(Text)
+    fingerprint: Mapped[str] = mapped_column(String, index=True)
+    track_ids: Mapped[list[int]] = mapped_column(JSON)
+    fix: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, default=None)
+
+
+class AuditDismissed(Base):
+    """Findings the user chose to ignore, by fingerprint, so they stay dismissed across runs."""
+
+    __tablename__ = "audit_dismissed"
+
+    fingerprint: Mapped[str] = mapped_column(String, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(default=_now)

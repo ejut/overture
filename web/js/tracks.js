@@ -5,7 +5,7 @@ import { extension, rangeBetween, trackLabel } from "./logic.js";
 const SEARCH_LIMIT = 500;
 
 /** Track table for the whole library, one album, or search results. */
-export function tracksView({ albumKey, q }, selection, toast) {
+export function tracksView({ albumKey, q, ids }, selection, toast) {
   let anchor = null;
 
   const g = grid({
@@ -18,7 +18,7 @@ export function tracksView({ albumKey, q }, selection, toast) {
         const items = await api(`/search${qs({ q, limit: SEARCH_LIMIT })}`);
         return { items, next: null };
       }
-      const page = await api(`/tracks${qs({ cursor, limit: 200, album_key: albumKey })}`);
+      const page = await api(`/tracks${qs({ cursor, limit: 200, album_key: albumKey, ids })}`);
       return { items: page.items, next: page.next_cursor };
     },
     onRow: (track, index, e) => {

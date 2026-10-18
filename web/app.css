@@ -89,6 +89,9 @@ aside .path { word-break: break-all; color: var(--muted); font-size: 12px; margi
 .s-applied, .s-succeeded { color: var(--ok); }
 .s-conflict, .s-failed, .s-undo_conflict { color: var(--bad); }
 .s-partial, .s-pending, .s-staged { color: var(--warn); }
+.sev-error { color: var(--bad); }
+.sev-warning { color: var(--warn); }
+.sev-info { color: var(--muted); }
 .old { color: var(--bad); }
 .new { color: var(--ok); }
 .diff-field { color: var(--muted); }

@@ -1,0 +1,247 @@
+from pathlib import Path
+
+import pytest
+from sqlalchemy import Engine, select
+
+from overture.audit.runner import run_audit
+from overture.changes import engine as cs
+from overture.db.repositories import audit as repo
+from overture.db.tables import AuditFinding, Track
+from overture.library.scanner import scan
+from overture.tagio.registry import read_tags
+from tests.conftest import Library
+
+
+def findings(engine: Engine, check: str | None = None) -> list[dict]:  # type: ignore[type-arg]
+    with engine.connect() as conn:
+        rows = conn.execute(select(AuditFinding).order_by(AuditFinding.id)).all()
+    return [dict(r._mapping) for r in rows if check is None or r.check_name == check]
+
+
+def pad(path: Path, **fields: str) -> None:
+    """Write raw Vorbis comments, bypassing the validation that would strip the whitespace."""
+    from mutagen.flac import FLAC
+
+    f = FLAC(path)
+    for k, v in fields.items():
+        f[k] = v
+    f.save()
+
+
+def audit(engine: Engine, lib: Library) -> None:
+    scan(engine, [lib.root])
+    run_audit(engine)
+
+
+def album(lib: Library, name: str, n: int, **common: object) -> list[Path]:
+    return [
+        lib.add(f"{name}/{i:02d}.flac", title=f"T{i}", track_number=i, album=name, **common)
+        for i in range(1, n + 1)
+    ]
+
+
+def test_clean_library_has_no_blocking_findings(engine: Engine, library: Library) -> None:
+    album(library, "LP", 3, artists=["Band"], album_artists=["Band"], date="2001", genres=["Rock"])
+    audit(engine, library)
+    assert findings(engine) == []
+
+
+def test_missing_tags(engine: Engine, library: Library) -> None:
+    library.add("bare.flac")
+    library.add(
+        "ok.flac", title="x", artists=["a"], album="l", track_number=1, date="2000", genres=["g"]
+    )
+    audit(engine, library)
+    names = sorted(f["check_name"] for f in findings(engine))
+    assert names == [
+        "missing_album",
+        "missing_artist",
+        "missing_date",
+        "missing_genre",
+        "missing_title",
+        "missing_track_number",
+    ]
+    errors = {f["check_name"] for f in findings(engine) if f["severity"] == "error"}
+    assert errors == {"missing_title", "missing_artist"}
+
+
+def test_whitespace_finding_and_fix_roundtrip(engine: Engine, library: Library) -> None:
+    f = library.add(
+        "a.flac",
+        title="  Hello   World ",
+        artists=[" Band "],
+        album="LP",
+        track_number=1,
+        date="2000",
+        genres=["G"],
+    )
+    audit(engine, library)
+    (finding,) = findings(engine, "whitespace")
+    assert "title" in finding["message"] and finding["fix"][0]["set"]["title"] == "Hello World"
+    cs_id = _stage(engine, library, finding["id"])
+    assert cs.apply(engine, cs_id).status == "applied"
+    tags = read_tags(f)
+    assert (tags.title, tags.artists) == ("Hello World", ["Band"])
+    run_audit(engine)
+    assert findings(engine, "whitespace") == []
+
+
+def _stage(engine: Engine, lib: Library, finding_id: int) -> int:
+    from overture.audit.fixes import stage_fixes
+
+    with engine.connect() as conn:
+        row = repo.get(conn, finding_id)
+    return stage_fixes(engine, [row], [lib.root], label="fix")
+
+
+def test_artist_spelling_uses_the_majority_spelling(engine: Engine, library: Library) -> None:
+    for i in range(3):
+        library.add(
+            f"a/{i}.flac", title=f"t{i}", artists=["Beyoncé"], album="A", track_number=i + 1
+        )
+    odd = library.add("a/9.flac", title="t9", artists=["Beyonce"], album="A", track_number=9)
+    audit(engine, library)
+    (finding,) = findings(engine, "artist_spelling")
+    assert "'Beyoncé' (3)" in finding["message"] and len(finding["fix"]) == 1
+    cs.apply(engine, _stage(engine, library, finding["id"]))
+    assert read_tags(odd).artists == ["Beyoncé"]
+
+
+def test_a_tie_gets_a_finding_but_no_automatic_fix(engine: Engine, library: Library) -> None:
+    library.add("a.flac", title="a", artists=["Bjork"], album="A", track_number=1)
+    library.add("b.flac", title="b", artists=["Björk"], album="A", track_number=2)
+    audit(engine, library)
+    (finding,) = findings(engine, "artist_spelling")
+    assert finding["fix"] is None
+
+
+def test_album_consistency_flags_outliers(engine: Engine, library: Library) -> None:
+    paths = album(
+        library, "LP", 4, artists=["Band"], album_artists=["Band"], date="1999", genres=["g"]
+    )
+    from overture.domain.models import TagPatch
+    from overture.tagio.registry import write_tags
+
+    write_tags(paths[3], TagPatch(path=paths[3], set={"date": "2005"}))
+    audit(engine, library)
+    (finding,) = findings(engine, "album_consistency")
+    assert "date varies" in finding["message"] and len(finding["track_ids"]) == 1
+    cs.apply(engine, _stage(engine, library, finding["id"]))
+    assert read_tags(paths[3]).date == "1999"
+
+
+def test_track_number_problems(engine: Engine, library: Library) -> None:
+    common = {
+        "album": "LP",
+        "artists": ["B"],
+        "album_artists": ["B"],
+        "date": "2000",
+        "genres": ["g"],
+    }
+    library.add("1.flac", title="a", track_number=1, track_total=4, **common)
+    library.add("2.flac", title="b", track_number=1, track_total=4, **common)  # duplicate number
+    library.add("4.flac", title="d", track_number=6, track_total=4, **common)  # gap + over total
+    audit(engine, library)
+    msgs = [f["message"] for f in findings(engine, "track_numbers")]
+    assert any("appears 2 times" in m for m in msgs)
+    assert any("missing track" in m for m in msgs)
+    assert any("exceeds total 4" in m for m in msgs)
+
+
+def test_duplicates(engine: Engine, library: Library) -> None:
+    for name in ("a/1.flac", "b/1 copy.flac"):
+        library.add(
+            name,
+            title="Same Song",
+            artists=["X"],
+            album="LP",
+            track_number=1,
+            album_artists=["X"],
+            date="2000",
+            genres=["g"],
+        )
+    audit(engine, library)
+    (finding,) = findings(engine, "duplicates")
+    assert len(finding["track_ids"]) == 2 and "2 copies" in finding["message"]
+
+
+def test_invalid_date_is_detected_and_fixed_when_unambiguous(engine: Engine) -> None:
+    from overture.audit.checks import Row
+    from overture.audit.checks.dates import InvalidDate, suggest
+
+    assert suggest("2019/5/1") == "2019-05-01" and suggest("2019.05") == "2019-05"
+    assert suggest("2019-13-01") is None and suggest("spring 2019") is None
+    check = InvalidDate()
+    row = lambda d: Row(1, "/p", "/", "k", "a", {"date": d})  # noqa: E731
+    (f,) = check.observe(row("2019/5/1"))
+    assert f.fix and f.fix[0]["set"] == {"date": "2019-05-01"}
+    (g,) = check.observe(row("whenever"))
+    assert g.fix is None
+    assert list(check.observe(row("2019-05-01"))) == [] and list(check.observe(row(None))) == []  # type: ignore[arg-type]
+
+
+def test_dismissals_survive_a_rerun_and_can_be_restored(engine: Engine, library: Library) -> None:
+    library.add("bare.flac")
+    audit(engine, library)
+    first = findings(engine, "missing_date")[0]
+    with engine.begin() as conn:
+        repo.dismiss(conn, first["fingerprint"])
+    run_audit(engine)
+    with engine.connect() as conn:
+        open_ = {(c, s): n for c, s, n in repo.counts(conn)}
+        assert ("missing_date", "info") not in open_ and repo.dismissed_count(conn) == 1
+        assert [
+            r.id
+            for r in repo.list_page(
+                conn, check="missing_date", severity=None, dismissed=True, after_id=0, limit=10
+            )
+        ]
+    with engine.begin() as conn:
+        repo.restore(conn, first["fingerprint"])
+    with engine.connect() as conn:
+        assert ("missing_date", "info") in {(c, s) for c, s, _ in repo.counts(conn)}
+
+
+def test_audit_follows_moved_files_via_stable_track_ids(engine: Engine, library: Library) -> None:
+    p = library.add("a/bare.flac")
+    audit(engine, library)
+    before = [f["fingerprint"] for f in findings(engine)]
+    p.rename(library.root / "a/renamed.flac")
+    audit(engine, library)
+    assert [f["fingerprint"] for f in findings(engine)] == before
+
+
+def test_progress_and_counts(engine: Engine, library: Library) -> None:
+    for i in range(3):
+        library.add(f"{i}.flac")
+    scan(engine, [library.root])
+    seen: list[tuple[int, int]] = []
+    result = run_audit(engine, on_progress=lambda d, t: seen.append((d, t)))
+    assert result.tracks == 3 and result.by_check["missing_title"] == 3 and seen[-1] == (3, 3)
+    assert result.findings == sum(result.by_check.values())
+
+
+def test_bulk_stage_all_fixable_findings_of_a_check(engine: Engine, library: Library) -> None:
+    from overture.audit.fixes import NoFixError, stage_fixes
+
+    for i in range(3):
+        p = library.add(f"{i}.flac", title=f"T{i}", artists=["a"], album="l", track_number=i + 1)
+        pad(p, title=f"T  {i}")
+    audit(engine, library)
+    with engine.connect() as conn:
+        rows = repo.fixable_for_check(conn, "whitespace", None, 100)
+    assert len(rows) == 3
+    cs_id = stage_fixes(engine, rows, [library.root], label="all")
+    assert cs.summary(engine, cs_id).counts == {"pending": 3}
+    with engine.connect() as conn:
+        none = repo.fixable_for_check(conn, "missing_title", None, 10)
+    with pytest.raises(NoFixError):
+        stage_fixes(engine, none, [library.root], label="x")
+
+
+def test_track_ids_in_findings_match_the_index(engine: Engine, library: Library) -> None:
+    library.add("bare.flac")
+    audit(engine, library)
+    with engine.connect() as conn:
+        ids = {i for (i,) in conn.execute(select(Track.id))}
+    assert all(set(f["track_ids"]) <= ids for f in findings(engine))

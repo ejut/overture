@@ -161,3 +161,28 @@ Not included: HTTPS (terminate TLS in a reverse proxy; set `--proxy-headers`/`--
 on uvicorn if it is not on localhost), password-reset email, 2FA, OIDC/SSO, per-user audit trail,
 Navidrome-delegated login. Each session is identified only by its cookie, so anyone who can read
 the cookie (for example over plain HTTP on an untrusted network) can act as that user.
+
+## Audit
+
+`POST /api/audit/run` queues an `audit` job: a single read-only pass over the index in which every
+check sees each track once (`audit/checks/`, wired up in `audit/runner.py`). Findings replace those
+of the previous run (one short write at the end, so the database is never locked for long) and are
+browsed per check in the Audit tab.
+
+| Check | What it flags | Fix |
+|---|---|---|
+| `missing_title/artist/album/track_number/date/genre` | Basic tags absent | none |
+| `whitespace` | Repeated spaces or tabs inside a value | collapse |
+| `invalid_date` | Not `YYYY`, `YYYY-MM` or `YYYY-MM-DD` | for simple separators (`2019/5/1`) |
+| `artist_spelling` | One artist spelled several ways (case, accents, punctuation) | most common spelling, if it has a clear majority |
+| `album_consistency` | Tracks of one album with different date, title or album artist | most common value, if clear |
+| `track_numbers` | Duplicate numbers, gaps, number above total, disagreeing totals | none |
+| `duplicates` | Same artist, title and album on several files | none |
+
+A fix is never written directly: "Stage fix" (or "Stage all fixes" for a check) creates an ordinary
+changeset to review, apply and undo. Findings carry a stable fingerprint built from track ids (which
+survive renames, see move detection), so a dismissal persists across runs and can be restored.
+Findings reflect the index at the time of the run; re-run after large edits. `GET /api/tracks?ids=`
+backs the "Tracks" link on each finding.
+
+Adding a check: subclass `Check`, yield `Finding`s from `observe`/`finish`, register it in `all_checks()`.

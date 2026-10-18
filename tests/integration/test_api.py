@@ -185,3 +185,64 @@ def test_repo_web_ui_references_existing_files() -> None:
     for module in (web / "js").glob("*.js"):
         for imp in re.findall(r'from "\./([^"]+)"', module.read_text()):
             assert (web / "js" / imp).is_file(), f"{module.name} imports {imp}"
+
+
+def test_audit_endpoints(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lib = Library(tmp_path / "music")
+    padded = lib.add(
+        "a.flac",
+        title="Padded",
+        artists=["A"],
+        album="LP",
+        track_number=1,
+        date="2000",
+        genres=["g"],
+    )
+    from mutagen.flac import FLAC
+
+    raw = FLAC(padded)
+    raw["title"] = "Pad  ded"  # the tag writer would refuse this, so write the raw comment
+    raw.save()
+    lib.add("bare.flac")
+    monkeypatch.setenv("OVERTURE_LIBRARY_ROOTS", str(lib.root))
+    get_settings.cache_clear()
+    scan(get_engine(), [lib.root])
+
+    assert client.get("/api/audit/summary").json()["last_run"] is None
+    wait_job(client, client.post("/api/audit/run"))
+    summary = client.get("/api/audit/summary").json()
+    by_name = {c["name"]: c for c in summary["checks"]}
+    assert by_name["missing_title"]["total"] == 1 and by_name["whitespace"]["fixable"] is True
+    assert summary["last_run"] is not None
+
+    page = client.get("/api/audit/findings", params={"check": "whitespace"}).json()
+    (finding,) = page["items"]
+    assert finding["fixable"] and page["next_after"] is None
+    tracks = client.get(
+        "/api/tracks", params={"ids": ",".join(map(str, finding["track_ids"]))}
+    ).json()
+    assert [t["path"] for t in tracks["items"]] == [str(lib.root.resolve() / "a.flac")]
+
+    cs = client.post(f"/api/audit/findings/{finding['id']}/stage")
+    assert cs.status_code == 201 and cs.json()["counts"] == {"pending": 1}
+    nofix = client.get("/api/audit/findings", params={"check": "missing_title"}).json()["items"][0]
+    assert client.post(f"/api/audit/findings/{nofix['id']}/stage").status_code == 409
+    assert client.post("/api/audit/stage", json={"check": "whitespace"}).status_code == 201
+
+    assert client.post(f"/api/audit/findings/{nofix['id']}/dismiss").status_code == 204
+    assert client.get("/api/audit/summary").json()["dismissed"] == 1
+    assert (
+        client.get("/api/audit/findings", params={"check": "missing_title"}).json()["items"] == []
+    )
+    assert (
+        len(
+            client.get(
+                "/api/audit/findings", params={"check": "missing_title", "dismissed": True}
+            ).json()["items"]
+        )
+        == 1
+    )
+    assert client.post(f"/api/audit/findings/{nofix['id']}/restore").status_code == 204
+    assert client.post("/api/audit/findings/9999/dismiss").status_code == 404

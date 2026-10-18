@@ -1,6 +1,7 @@
 import { api } from "./api.js";
 import { accountView } from "./account.js";
 import { albumsView } from "./albums.js";
+import { auditView } from "./audit.js";
 import { authScreen } from "./auth.js";
 import { changesView } from "./changes.js";
 import { h } from "./dom.js";
@@ -111,12 +112,15 @@ function route() {
   const q = name === "tracks" ? params.get("q") : null;
   search.value = q ?? "";
   tabs.replaceChildren(
-    ...[["tracks", "Tracks"], ["albums", "Albums"], ["changes", "Changes"], ["account", "Account"]].map(([key, label]) =>
+    ...[["tracks", "Tracks"], ["albums", "Albums"], ["changes", "Changes"], ["audit", "Audit"], ["account", "Account"]].map(([key, label]) =>
       h("a", { href: `#/${key}`, class: key === name ? "active" : "" }, label)),
   );
 
   if (name === "changes") {
     view = changesView(id ? Number(id) : null, { toast, jobs });
+    main.replaceChildren(view.el);
+  } else if (name === "audit") {
+    view = auditView(id ?? null, { toast, jobs });
     main.replaceChildren(view.el);
   } else if (name === "albums") {
     view = albumsView(toast);
@@ -126,9 +130,10 @@ function route() {
     main.replaceChildren(view.el);
   } else {
     const albumKey = params.get("album");
-    view = tracksView({ albumKey, q }, selection, toast);
-    const chip = albumKey
-      ? h("div", { class: "chips" }, h("button", { title: "Show all tracks", onclick: () => (location.hash = "#/tracks") }, "Album filter ✕"))
+    const ids = params.get("ids");
+    view = tracksView({ albumKey, q, ids }, selection, toast);
+    const chip = albumKey || ids
+      ? h("div", { class: "chips" }, h("button", { title: "Show all tracks", onclick: () => (location.hash = "#/tracks") }, "Clear filter ✕"))
       : null;
     main.replaceChildren(h("div", { class: "pane" }, chip, view.el), editor.el);
   }
