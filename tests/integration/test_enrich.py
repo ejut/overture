@@ -199,3 +199,149 @@ def test_musicbrainz_needs_contact_details(
     assert (
         status["configured"] and "ids" in status["fields"] and status["default_fields"] == ["ids"]
     )
+
+
+# ---- bulk suggestions ------------------------------------------------------------------------
+from overture.providers import bulk  # noqa: E402
+
+
+def make_client() -> MusicBrainzClient:
+    return MusicBrainzClient(
+        "Overture-test/0.1 (me@example.org)",
+        base_url="https://mb.test/ws/2",
+        limiter=RateLimiter(0),
+        transport=httpx.MockTransport(handler),
+    )
+
+
+def test_bulk_lookup_creates_a_suggestion_only_for_confident_matches(
+    client: TestClient, lib: Library
+) -> None:
+    # a second album with nothing like it on "MusicBrainz", and a two-track EP below the minimum
+    for i in range(3):
+        lib.add(
+            f"Other/Obscure/{i}.flac",
+            title=f"Unknowable {i}",
+            artists=["Nobody"],
+            album="Obscure",
+            track_number=i + 1,
+        )
+    for i in range(2):
+        lib.add(f"Ep/{i}.flac", title=f"Ep {i}", artists=["Short"], album="EP", track_number=i + 1)
+    scan(get_engine(), [lib.root])
+    assert len(bulk.albums_to_look_up(get_engine())) == 2  # OK Computer and Obscure, not the EP
+
+    progress: list[tuple[int, int]] = []
+    result = bulk.suggest_albums(
+        get_engine(), make_client(), on_progress=lambda d, t: progress.append((d, t))
+    )
+    assert (result.albums, result.suggested) == (2, 1) and result.unclear + result.not_found == 1
+    assert progress[-1] == (2, 2)
+
+    page = client.get("/api/enrich/suggestions").json()
+    (s,) = page["items"]
+    assert (s["release_id"], s["album"]) == (GOOD, "OK Computer") and page["counts"] == {"open": 1}
+    # the matched album is not looked up again; the unclear one is (cheaply, from the cache)
+    assert bulk.albums_to_look_up(get_engine()) == ["nobody|obscure"]
+
+
+def test_accepting_stages_one_changeset_and_rejecting_hides_a_suggestion(
+    client: TestClient, lib: Library
+) -> None:
+    bulk.suggest_albums(get_engine(), make_client())
+    (s,) = client.get("/api/enrich/suggestions").json()["items"]
+    r = client.post("/api/enrich/suggestions/accept", json={"ids": [s["id"]]})
+    assert r.status_code == 201, r.text
+    cs = r.json()["changeset"]["id"]
+    wait_job(client, client.post(f"/api/changesets/{cs}/apply"))
+    assert read_tags(lib.root / "Radiohead/OK/01.flac").musicbrainz_albumid == GOOD
+    assert client.get("/api/enrich/suggestions").json()["items"] == []
+    assert client.get("/api/enrich/suggestions", params={"status": "accepted"}).json()[
+        "counts"
+    ] == {"accepted": 1}
+    assert (
+        client.post("/api/enrich/suggestions/accept", json={"ids": [s["id"]]}).status_code == 404
+    )  # already used
+    assert client.get("/api/enrich/suggestions", params={"status": "bogus"}).status_code == 422
+
+
+def test_reject(client: TestClient, lib: Library) -> None:
+    bulk.suggest_albums(get_engine(), make_client())
+    (s,) = client.get("/api/enrich/suggestions").json()["items"]
+    assert client.post("/api/enrich/suggestions/reject", json={"ids": [s["id"]]}).status_code == 204
+    assert client.get("/api/enrich/suggestions").json()["items"] == []
+    assert bulk.albums_to_look_up(get_engine()) == []  # a rejection is remembered
+
+
+def test_ambiguous_matches_are_not_suggested(
+    client: TestClient, lib: Library, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def twins(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/release"):
+            hits = [
+                {
+                    "id": i,
+                    "score": 100,
+                    "title": "OK Computer",
+                    "track-count": 3,
+                    "artist-credit": [{"artist": {"name": "Radiohead"}}],
+                }
+                for i in (GOOD, BIG)
+            ]
+            return httpx.Response(200, json={"releases": hits})
+        return httpx.Response(
+            200, json=release_json(GOOD if GOOD in request.url.path else BIG, TITLES)
+        )
+
+    twin_client = MusicBrainzClient(
+        "UA (me@example.org)",
+        base_url="https://mb.test/ws/2",
+        limiter=RateLimiter(0),
+        transport=httpx.MockTransport(twins),
+    )
+    result = bulk.suggest_albums(get_engine(), twin_client)
+    assert (result.suggested, result.unclear) == (0, 1)  # two identical candidates: no clear winner
+
+
+def test_rate_limit_stops_the_job_but_keeps_earlier_results(
+    client: TestClient, lib: Library
+) -> None:
+    from overture.providers.base import ProviderError
+
+    for i in range(3):
+        lib.add(
+            f"Zed/Z/{i}.flac",
+            title=f"Zed {i}",
+            artists=["Zed"],
+            album="Zed Album",
+            track_number=i + 1,
+        )
+    scan(get_engine(), [lib.root])
+    calls = {"n": 0}
+
+    def flaky(request: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        if "Zed" in str(request.url):
+            return httpx.Response(503)
+        return handler(request)
+
+    limited = MusicBrainzClient(
+        "UA (me@example.org)",
+        base_url="https://mb.test/ws/2",
+        limiter=RateLimiter(0),
+        transport=httpx.MockTransport(flaky),
+        sleep=lambda s: None,
+    )
+    with pytest.raises(ProviderError, match="rate"):
+        bulk.suggest_albums(get_engine(), limited)
+    assert len(client.get("/api/enrich/suggestions").json()["items"]) == 1  # OK Computer was kept
+
+
+def test_suggest_endpoint_queues_a_job_and_needs_contact_details(
+    client: TestClient, lib: Library, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    r = client.post("/api/enrich/suggest")
+    assert r.status_code == 202 and r.json()["kind"] == "suggest_matches"
+    monkeypatch.setenv("OVERTURE_MUSICBRAINZ_USER_AGENT", "Overture/0.1")
+    get_settings.cache_clear()
+    assert client.post("/api/enrich/suggest").status_code == 409

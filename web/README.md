@@ -14,6 +14,7 @@ repo root is all you need; the Docker image copies it as is.
 | `js/changes.js` | Review the diff, apply, undo, discard |
 | `js/overview.js` | Library overview: totals, formats, decades, genres, what is missing |
 | `js/jobs-view.js` | Jobs tab: recent jobs, results, errors, unreadable files, cancel |
+| `js/suggestions.js` | Matches tab: review and accept bulk MusicBrainz suggestions |
 | `js/jobs.js` | Polls active jobs; progress in the header, result in the status bar |
 | `js/logic.js` | Pure helpers, unit-tested: `node --test web/test` |
 

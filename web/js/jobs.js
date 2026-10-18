@@ -72,6 +72,7 @@ export function describe(job) {
   const name = job.kind.replace("_", " ");
   if (job.status === "failed") return `${name} failed: ${job.error}`;
   if (job.status === "cancelled") return `${name} cancelled`;
+  if (job.kind === "suggest_matches") return `matching: ${r.suggested} suggestions from ${r.albums} albums (${r.unclear} unclear, ${r.not_found} not found)`;
   if (job.kind === "audit") return `audit: ${r.findings} findings in ${r.tracks} tracks`;
   if (job.kind === "scan" || job.kind === "reconcile") {
     return `${name}: ${r.added} added, ${r.updated} updated, ${r.removed} removed, ${r.moved} moved`;

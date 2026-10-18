@@ -160,3 +160,22 @@ class ProviderCache(Base):
     key: Mapped[str] = mapped_column(String, primary_key=True)
     body: Mapped[dict[str, Any]] = mapped_column(JSON)
     fetched_at: Mapped[datetime] = mapped_column(default=_now)
+
+
+class EnrichSuggestion(Base):
+    """A MusicBrainz release that confidently matches a whole local album (found by a bulk
+    lookup job), waiting for a person to accept or reject it."""
+
+    __tablename__ = "enrich_suggestions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    album_key: Mapped[str] = mapped_column(String, unique=True)
+    album: Mapped[str] = mapped_column(Text)  # the local album's title, for display
+    release_id: Mapped[str] = mapped_column(String)
+    release_title: Mapped[str] = mapped_column(Text)
+    release_artists: Mapped[list[str]] = mapped_column(JSON)
+    release_date: Mapped[str | None] = mapped_column(String, default=None)
+    track_count: Mapped[int] = mapped_column()
+    fit: Mapped[float] = mapped_column()
+    status: Mapped[str] = mapped_column(String, default="open")  # open|rejected|accepted
+    created_at: Mapped[datetime] = mapped_column(default=_now)

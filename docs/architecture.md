@@ -326,3 +326,18 @@ plus qualifiers, all combined with AND (`library/search.py`):
 A query with only qualifiers lists matches by path. Misused filters (`year:abc`, `format:xyz`, an unknown
 `has:` name) answer HTTP 422 with a message; an unknown `word:` prefix is just text. Every value is a
 bound SQL parameter or a sanitized FTS5 expression, never interpolated.
+
+### Bulk matching (suggestions)
+
+`POST /api/enrich/suggest` (UI: Matches tab, *Find matches*) queues a background job that looks up every
+album with a title, at least three tracks and no MusicBrainz release id on any track. An album becomes a
+*suggestion* only when the best release is **a perfect fit**: every local track matches, the track count
+is equal, the fit score is at least 0.9 and it beats the runner-up by at least 0.05. Everything else is
+left alone. Nothing is written to files: suggestions are reviewed in the UI and *Accept selected* stages
+**one** changeset (release and recording ids by default), which is applied, diffed and undone like any
+other. Rejected suggestions are remembered.
+
+The job is slow on purpose (the 1.1 s request spacing applies, and each album costs a search plus up to two
+release lookups), cancellable from the Jobs tab, resumable (albums that already have a suggestion are
+skipped; responses are cached for 14 days) and stops with an error if MusicBrainz starts rate limiting,
+keeping what it found.

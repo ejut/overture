@@ -79,7 +79,7 @@ def _guess(rows: Sequence[Any]) -> tuple[str, str]:
 
 
 def find_candidates(
-    engine: Engine, client: MusicBrainzClient, album_key: str
+    engine: Engine, client: MusicBrainzClient, album_key: str, *, detail: int = DETAIL_LIMIT
 ) -> list[ScoredCandidate]:
     rows = _album_tracks(engine, album_key)
     local = _local(rows)
@@ -89,7 +89,7 @@ def find_candidates(
     ranked = sorted(candidates, key=lambda c: -assess(local, c, None).score)
     out: list[ScoredCandidate] = []
     for i, cand in enumerate(ranked):
-        if i < DETAIL_LIMIT:
+        if i < detail:
             cand.release = client.get_release(cand.id)
         a = assess(local, cand, cand.release)
         out.append(ScoredCandidate(cand, a.matched, a.total, cand.release is not None, a.score))
@@ -130,19 +130,15 @@ class StagedMatch:
     unmatched: int
 
 
-def stage_match(
+def _album_patches(
     engine: Engine,
     client: MusicBrainzClient,
-    roots: Sequence[Path],
     album_key: str,
     release_id: str,
     fields: Sequence[str],
-) -> StagedMatch:
-    unknown = set(fields) - set(FIELD_GROUPS)
-    if unknown:
-        raise EnrichError(f"unknown field group(s): {', '.join(sorted(unknown))}")
-    if not fields:
-        raise EnrichError("choose at least one thing to take from the release")
+) -> tuple[list[TagPatch], Release, int]:
+    """Patches that bring one local album in line with a release, the release, and how many of
+    the album's tracks could not be matched (those are left alone)."""
     rows = _album_tracks(engine, album_key)
     try:
         release = client.get_release(release_id)
@@ -157,7 +153,51 @@ def stage_match(
         values = _patch_for(row, release, remote, fields)
         if values:
             patches.append(TagPatch(path=Path(os.fspath(row.path)), set=values))
+    return patches, release, len(rows) - len(patches)
+
+
+def _check_fields(fields: Sequence[str]) -> None:
+    unknown = set(fields) - set(FIELD_GROUPS)
+    if unknown:
+        raise EnrichError(f"unknown field group(s): {', '.join(sorted(unknown))}")
+    if not fields:
+        raise EnrichError("choose at least one thing to take from the release")
+
+
+def stage_match(
+    engine: Engine,
+    client: MusicBrainzClient,
+    roots: Sequence[Path],
+    album_key: str,
+    release_id: str,
+    fields: Sequence[str],
+) -> StagedMatch:
+    _check_fields(fields)
+    patches, release, unmatched = _album_patches(engine, client, album_key, release_id, fields)
     if not patches:
         raise EnrichError("none of the tracks could be matched to that release")
     cs_id = changes.stage(engine, patches, roots, label=f"MusicBrainz: {release.title}")
-    return StagedMatch(cs_id, len(patches), len(rows) - len(patches))
+    return StagedMatch(cs_id, len(patches), unmatched)
+
+
+def stage_matches(
+    engine: Engine,
+    client: MusicBrainzClient,
+    roots: Sequence[Path],
+    matches: Sequence[tuple[str, str]],
+    fields: Sequence[str],
+) -> StagedMatch:
+    """Several albums at once, as one changeset. `matches` is [(album_key, release_id)]."""
+    _check_fields(fields)
+    patches: list[TagPatch] = []
+    unmatched = 0
+    for album_key, release_id in matches:
+        album_patches, _, missed = _album_patches(engine, client, album_key, release_id, fields)
+        patches += album_patches
+        unmatched += missed
+    if not patches:
+        raise EnrichError("none of the tracks could be matched")
+    cs_id = changes.stage(
+        engine, patches, roots, label=f"MusicBrainz: {len(matches)} albums (accepted suggestions)"
+    )
+    return StagedMatch(cs_id, len(patches), unmatched)

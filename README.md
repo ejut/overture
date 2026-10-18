@@ -22,7 +22,8 @@ any page of any sort order loads in a few milliseconds.
 - **Batch tools:** find and replace (regex), renumber, tags from file names, change case, and
   renaming/moving files from tags with a template.
 - **MusicBrainz matching** for an album: candidates scored by how well their tracks match yours,
-  then stage the ids, titles, dates, numbers... you choose.
+  then stage the ids, titles, dates, numbers... you choose. A background job can also find confident
+  matches for albums that have no release id yet, for you to accept in bulk.
 - **Stays in sync:** a filesystem watcher keeps the index current when other tools change files;
   moved and renamed files keep their identity (and any staged edits).
 - **Accounts:** local users with admin and viewer roles, first-run setup code, CSRF and brute-force

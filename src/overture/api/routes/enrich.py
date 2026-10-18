@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy import Engine
 
@@ -9,9 +9,11 @@ from overture.api.deps import (
     require_admin,
     settings_dep,
 )
-from overture.api.schemas import ChangesetOut
+from overture.api.schemas import ChangesetOut, JobOut
 from overture.changes import engine as changes
 from overture.config import Settings
+from overture.db.repositories import suggestions as suggestions_repo
+from overture.jobs import queue
 from overture.providers import enrich
 from overture.providers.base import ProviderError
 from overture.providers.musicbrainz import MusicBrainzClient
@@ -120,6 +122,115 @@ def stage(
         raise HTTPException(409, str(exc)) from exc
     except ProviderError as exc:
         raise HTTPException(502, str(exc)) from exc
+    return StageOut(
+        changeset=ChangesetOut(**summary.__dict__),
+        matched=staged.matched,
+        unmatched=staged.unmatched,
+    )
+
+
+class SuggestionOut(BaseModel):
+    id: int
+    album_key: str
+    album: str
+    release_id: str
+    release_title: str
+    release_artists: list[str]
+    release_date: str | None
+    track_count: int
+    fit: float
+
+
+class SuggestionPage(BaseModel):
+    items: list[SuggestionOut]
+    next_after: int | None
+    counts: dict[str, int]
+
+
+class AcceptIn(BaseModel):
+    ids: list[int]
+    fields: list[str] = list(enrich.DEFAULT_FIELDS)
+
+
+@router.post(
+    "/suggest", response_model=JobOut, status_code=202, dependencies=[Depends(require_admin)]
+)
+def suggest(
+    engine: Engine = Depends(engine_dep), settings: Settings = Depends(settings_dep)
+) -> JobOut:
+    """Start a background lookup of confident MusicBrainz matches for albums without a release id.
+
+    Slow (about a second per request, a few requests per album) and resumable; nothing is written
+    to your files: matches become suggestions to accept or reject."""
+    try:
+        enrich.require_identity(settings)
+    except enrich.EnrichError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    job, _ = queue.enqueue(engine, "suggest_matches")
+    return JobOut(**job)
+
+
+@router.get("/suggestions", response_model=SuggestionPage)
+def suggestions(
+    status: str = Query("open", pattern="^(open|rejected|accepted)$"),
+    after: int = 0,
+    limit: int = Query(100, ge=1, le=500),
+    engine: Engine = Depends(engine_dep),
+) -> SuggestionPage:
+    """Suggested matches, keyset-paginated by `after` (the id of the last row seen)."""
+    with engine.connect() as conn:
+        rows = suggestions_repo.list_page(conn, status=status, after_id=after, limit=limit)
+        counts = suggestions_repo.counts(conn)
+    return SuggestionPage(
+        items=[
+            SuggestionOut(**{k: r._mapping[k] for k in SuggestionOut.model_fields}) for r in rows
+        ],
+        next_after=rows[-1].id if len(rows) == limit else None,
+        counts=counts,
+    )
+
+
+@router.post("/suggestions/reject", status_code=204, dependencies=[Depends(require_admin)])
+def reject(body: AcceptIn, engine: Engine = Depends(engine_dep)) -> None:
+    """Mark suggestions as rejected; they are not offered again."""
+    with engine.begin() as conn:
+        suggestions_repo.set_status(conn, body.ids, "rejected")
+
+
+@router.post(
+    "/suggestions/accept",
+    response_model=StageOut,
+    status_code=201,
+    dependencies=[Depends(require_admin)],
+)
+def accept(
+    body: AcceptIn,
+    engine: Engine = Depends(engine_dep),
+    settings: Settings = Depends(settings_dep),
+    client: MusicBrainzClient = Depends(musicbrainz_dep),
+) -> StageOut:
+    """Stage the chosen suggestions as ONE changeset (ids by default); mark them accepted."""
+    with engine.connect() as conn:
+        rows = suggestions_repo.get_many(conn, body.ids)
+    if not rows:
+        raise HTTPException(404, "none of those suggestions is open")
+    try:
+        staged = enrich.stage_matches(
+            engine,
+            client,
+            settings.library_roots,
+            [(r.album_key, r.release_id) for r in rows],
+            body.fields,
+        )
+        summary = changes.summary(engine, staged.changeset_id)
+    except changes.StageError as exc:
+        raise HTTPException(422, [{"path": p, "error": e} for p, e in exc.errors]) from exc
+    except enrich.EnrichError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except ProviderError as exc:
+        raise HTTPException(502, str(exc)) from exc
+    with engine.begin() as conn:
+        suggestions_repo.set_status(conn, [r.id for r in rows], "accepted")
     return StageOut(
         changeset=ChangesetOut(**summary.__dict__),
         matched=staged.matched,

@@ -38,6 +38,10 @@ cookie from `POST /api/auth/login`.
 | GET | `/api/enrich/candidates` | user | Releases that might be this album, best fit first. Contacts MusicBrainz (cached). |
 | POST | `/api/enrich/stage` | admin | Stage the chosen release's data for the album's matched tracks as a changeset. |
 | GET | `/api/enrich/status` | user | Whether MusicBrainz lookups are configured, and which field groups can be taken. |
+| POST | `/api/enrich/suggest` | admin | Start a background lookup of confident MusicBrainz matches for albums without a release id. |
+| GET | `/api/enrich/suggestions` | user | Suggested matches, keyset-paginated by `after` (the id of the last row seen). |
+| POST | `/api/enrich/suggestions/accept` | admin | Stage the chosen suggestions as ONE changeset (ids by default); mark them accepted. |
+| POST | `/api/enrich/suggestions/reject` | admin | Mark suggestions as rejected; they are not offered again. |
 | GET | `/api/health` | public | Liveness check (also reports read-only mode). |
 | GET | `/api/integrations/navidrome` | user | Whether Navidrome is configured, a pending rescan, and the last rescan result. |
 | POST | `/api/integrations/navidrome/rescan` | admin | Ask Navidrome to rescan right now, skipping the debounce. |
