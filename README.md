@@ -24,3 +24,14 @@ node --test web/test                   # UI logic tests (no npm install needed)
 ```
 
 See `docs/architecture.md` for the module breakdown.
+
+## Try the UI with a demo library
+
+```sh
+source .venv/bin/activate
+scripts/demo.sh            # seeds /tmp/overture-demo/music (14 tagged FLAC/MP3 files) and serves it
+# open http://localhost:8000/
+```
+
+Everything lives under the demo directory; delete it to start over. To use your own music instead,
+set `OVERTURE_LIBRARY_ROOTS` (point it at a **copy** while experimenting) and `OVERTURE_DATA_DIR`.
