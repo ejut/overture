@@ -280,3 +280,14 @@ def test_cover_checks(engine: Engine, library: Library) -> None:
     assert "1 with none" in mismatch["message"]
     assert len(mismatch["track_ids"]) == 4
     assert len(findings(engine, "missing_cover")) == 1
+
+
+def test_genre_spelling_uses_the_majority_spelling(engine: Engine, library: Library) -> None:
+    for i in range(3):
+        library.add(f"g/{i}.flac", title=f"t{i}", artists=["A"], album="L", genres=["Hip-Hop"])
+    odd = library.add("g/9.flac", title="t9", artists=["A"], album="L", genres=["Hip Hop", "Rock"])
+    audit(engine, library)
+    (finding,) = findings(engine, "genre_spelling")
+    assert finding["message"].startswith("Genre spelled 2 ways")
+    cs.apply(engine, _stage(engine, library, finding["id"]))
+    assert read_tags(odd).genres == ["Hip-Hop", "Rock"]

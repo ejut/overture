@@ -11,7 +11,7 @@ from overture.audit.checks.artwork import CoverMismatch, MissingCover
 from overture.audit.checks.dates import InvalidDate
 from overture.audit.checks.duplicates import Duplicates
 from overture.audit.checks.missing import missing_checks
-from overture.audit.checks.names import ArtistSpelling
+from overture.audit.checks.names import ArtistSpelling, GenreSpelling
 from overture.audit.checks.whitespace import Whitespace
 from overture.db.repositories import audit as repo
 from overture.db.tables import Track
@@ -28,6 +28,7 @@ def all_checks() -> list[Check]:
         CoverMismatch(),
         InvalidDate(),
         ArtistSpelling(),
+        GenreSpelling(),
         AlbumConsistency(),
         TrackNumbers(),
         Duplicates(),

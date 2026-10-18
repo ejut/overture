@@ -178,6 +178,7 @@ browsed per check in the Audit tab.
 | `whitespace` | Repeated spaces or tabs inside a value | collapse |
 | `invalid_date` | Not `YYYY`, `YYYY-MM` or `YYYY-MM-DD` | for simple separators (`2019/5/1`) |
 | `artist_spelling` | One artist spelled several ways (case, accents, punctuation) | most common spelling, if it has a clear majority |
+| `genre_spelling` | One genre spelled several ways (`Hip-Hop` / `Hip Hop`) | most common spelling, if it has a clear majority |
 | `album_consistency` | Tracks of one album with different date, title or album artist | most common value, if clear |
 | `track_numbers` | Duplicate numbers, gaps, number above total, disagreeing totals | none |
 | `duplicates` | Same artist, title and album on several files | none |

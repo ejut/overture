@@ -1,4 +1,4 @@
-"""One artist, several spellings ("Beyoncé" / "Beyonce" / "BEYONCÉ")."""
+"""One name, several spellings: "Beyoncé" / "Beyonce" / "BEYONCÉ", "Hip-Hop" / "Hip Hop"."""
 
 from collections import defaultdict
 from collections.abc import Iterable
@@ -6,12 +6,12 @@ from collections.abc import Iterable
 from overture.audit.checks import Check, Finding, Row, majority
 from overture.domain.normalize import normalize_key
 
-_FIELDS = ("artists", "album_artists")
 
+class _Spelling(Check):
+    """Values of the given list fields that differ only by case, accents or punctuation."""
 
-class ArtistSpelling(Check):
-    name = "artist_spelling"
-    title = "Inconsistent artist names"
+    fields: tuple[str, ...] = ()
+    noun = "Name"
     description = (
         "Names that differ only by case, accents or punctuation. Fix: use the most common spelling."
     )
@@ -25,7 +25,7 @@ class ArtistSpelling(Check):
         self._lists: dict[tuple[int, str], list[str]] = {}
 
     def observe(self, row: Row) -> Iterable[Finding]:
-        for fld in _FIELDS:
+        for fld in self.fields:
             names = row.tags.get(fld) or []
             for name in names:
                 key = normalize_key(name)
@@ -56,10 +56,32 @@ class ArtistSpelling(Check):
             yield Finding(
                 self.name,
                 "warning",
-                f"Spelled {len(spellings)} ways: {summary}",
-                f"artist_spelling:{key}",
+                f"{self.noun} spelled {len(spellings)} ways: {summary}",
+                f"{self.name}:{key}",
                 sorted(changes) if clear else ids,
                 [{"track_id": t, "set": s, "clear": []} for t, s in sorted(changes.items())]
                 if clear
                 else None,
             )
+
+
+class ArtistSpelling(_Spelling):
+    name = "artist_spelling"
+    title = "Inconsistent artist names"
+    description = (
+        "Artist names that differ only by case, accents or punctuation. "
+        "Fix: use the most common spelling."
+    )
+    fields = ("artists", "album_artists")
+    noun = "Artist"
+
+
+class GenreSpelling(_Spelling):
+    name = "genre_spelling"
+    title = "Inconsistent genres"
+    description = (
+        "Genres that differ only by case or punctuation (Hip-Hop / Hip Hop). "
+        "Fix: use the most common spelling."
+    )
+    fields = ("genres",)
+    noun = "Genre"
