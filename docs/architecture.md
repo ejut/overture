@@ -35,9 +35,9 @@ Flow: edit / batch rule / enrichment -> TagPatch -> Changeset (staged) -> previe
   ties are exact, and text sorts are case-insensitive and index-backed (migration 0005). A cursor
   only works with the sort that produced it (HTTP 422 otherwise). Album identity: MusicBrainz release id, else
   album artist + album title, else the folder (`domain/normalize.py`).
-- Measured on a synthetic library of tiny files: 100k tracks first scan 8.6s, no-change
-  rescan 1.0s, full paging 0.8s, search 16ms. Real files with large embedded art will be
-  slower on first scan (I/O bound); rescans stay cheap.
+- Measured on a synthetic library of 50 000 tiny files (`pytest -m perf -s`): first scan 5 s, no-change
+  rescan 0.5 s, a page of any sort order 1-4 ms even 500 pages deep, search 7 ms, a full audit 2.3 s.
+  Real files with large embedded art will be slower on first scan (I/O bound); rescans stay cheap.
 
 ## Changesets
 
@@ -57,7 +57,8 @@ values (`patch`) and the old ones (`before`). Items are the undo journal.
 
 ## Jobs
 
-Long work (scans, applies, undos) runs as persistent jobs in the `jobs` table.
+Long work runs as persistent jobs in the `jobs` table. Kinds: `scan` (optionally `full`), `reconcile`
+(watcher), `apply_changeset`, `undo_changeset`, `audit`, `suggest_matches`.
 
 - **Queue:** `queue.enqueue` coalesces an identical queued/running job (same kind and params),
   so clicking "scan" twice yields one scan.
@@ -76,8 +77,11 @@ Long work (scans, applies, undos) runs as persistent jobs in the `jobs` table.
 Alembic, with scripts inside the package (`src/overture/db/migrations/versions`) so installed
 copies and the Docker image carry them. `init_db` runs `upgrade head` at startup.
 
-- Change `db/tables.py`, then `alembic revision --autogenerate -m "..."` and review the script
-  (SQLite needs batch mode for most ALTERs; `env.py` enables it).
+- Change `db/tables.py`, then `alembic revision --autogenerate -m "..."` and review the script.
+  SQLite needs batch mode for most ALTERs, but **a batch operation rebuilds the table and drops the FTS
+  triggers attached to `tracks`**: use plain `op.add_column` / `op.create_index` there (new tables are fine).
+  Adding a tag field also needs a data migration zeroing `tracks.mtime_ns` (see 0006, 0008) so the next
+  scan re-reads every file. The `*_ci` expression indexes are ignored by autogenerate (it cannot reflect them).
 - `tests/integration/test_migrations.py` fails if the models and the migrations disagree.
 - FTS5 objects are created by hand-written statements in the baseline migration; autogenerate
   ignores `tracks_fts*`. A future FTS change is a new migration, never an edit of 0001.
