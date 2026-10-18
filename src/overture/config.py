@@ -1,14 +1,16 @@
 from functools import lru_cache
 from pathlib import Path
+from typing import Annotated
 
 from pydantic import field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="OVERTURE_", env_file=".env", extra="ignore")
 
-    library_roots: list[Path] = [Path("/music")]
+    # NoDecode: the env value is comma-separated, not JSON (see _split_roots).
+    library_roots: Annotated[list[Path], NoDecode] = [Path("/music")]
     data_dir: Path = Path("data")
     read_only: bool = False
     backup_dir: Path | None = None

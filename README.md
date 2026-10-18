@@ -17,8 +17,9 @@ pyenv install -s   # reads .python-version (3.14.8)
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 cp .env.example .env
-uvicorn overture.main:app --reload
-pytest
+overture scan                          # index OVERTURE_LIBRARY_ROOTS (incremental)
+uvicorn overture.main:app --reload     # API: /api/tracks, /api/albums, /api/search
+pytest                                 # pytest -m perf -s for the large-library benchmark
 ```
 
 See `docs/architecture.md` for the module breakdown.

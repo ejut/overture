@@ -20,6 +20,15 @@ class Track(Base):
     mtime_ns: Mapped[int] = mapped_column()
     size: Mapped[int] = mapped_column()
     tags: Mapped[dict[str, Any]] = mapped_column(JSON)
+
+    # Derived from tags at index time (see library.scanner.track_row); used for
+    # display, FTS and grouping. album_artist falls back to the first track artist.
+    title: Mapped[str] = mapped_column(Text, default="")
+    artist: Mapped[str] = mapped_column(Text, default="")
+    album: Mapped[str] = mapped_column(Text, default="")
+    album_artist: Mapped[str] = mapped_column(Text, default="")
+    track_number: Mapped[int | None] = mapped_column(default=None)
+    disc_number: Mapped[int | None] = mapped_column(default=None)
     artist_key: Mapped[str] = mapped_column(String, index=True)
     album_key: Mapped[str] = mapped_column(String, index=True)
     folder: Mapped[str] = mapped_column(Text, index=True)

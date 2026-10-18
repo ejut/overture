@@ -1,7 +1,14 @@
 import shutil
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from sqlalchemy import Engine
+
+from overture.config import Settings
+from overture.db.engine import init_db, make_engine
+from overture.domain.models import TagPatch
+from overture.tagio.registry import write_tags
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -14,3 +21,32 @@ def flac_file(tmp_path: Path) -> Path:
 @pytest.fixture
 def mp3_file(tmp_path: Path) -> Path:
     return Path(shutil.copy(FIXTURES / "silent.mp3", tmp_path / "song.mp3"))
+
+
+@pytest.fixture
+def engine(tmp_path: Path) -> Iterator[Engine]:
+    eng = make_engine(Settings(data_dir=tmp_path / "data"))
+    init_db(eng)
+    yield eng
+    eng.dispose()
+
+
+class Library:
+    """A throwaway music library on disk."""
+
+    def __init__(self, root: Path) -> None:
+        self.root = root
+        root.mkdir()
+
+    def add(self, rel: str, **tags: object) -> Path:
+        path = self.root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(FIXTURES / f"silent{path.suffix}", path)
+        if tags:
+            write_tags(path, TagPatch(path=path, set=tags))
+        return path
+
+
+@pytest.fixture
+def library(tmp_path: Path) -> Library:
+    return Library(tmp_path / "music")

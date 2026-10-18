@@ -1,6 +1,10 @@
+from functools import lru_cache
+
 from sqlalchemy import Engine, create_engine, event
 
-from overture.config import Settings
+from overture.config import Settings, get_settings
+from overture.db.fts import FTS_DDL
+from overture.db.tables import Base
 
 
 def make_engine(settings: Settings) -> Engine:
@@ -15,4 +19,20 @@ def make_engine(settings: Settings) -> Engine:
         cur.execute("PRAGMA foreign_keys=ON")
         cur.close()
 
+    return engine
+
+
+def init_db(engine: Engine) -> None:
+    """Create tables and FTS objects if missing. Dev convenience; schema changes
+    will move to Alembic migrations."""
+    Base.metadata.create_all(engine)
+    with engine.begin() as conn:
+        for ddl in FTS_DDL:
+            conn.exec_driver_sql(ddl)
+
+
+@lru_cache
+def get_engine() -> Engine:
+    engine = make_engine(get_settings())
+    init_db(engine)
     return engine
