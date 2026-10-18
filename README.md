@@ -7,6 +7,8 @@ the tags in the files, then asks Navidrome to rescan. It never touches Navidrome
 Built for big libraries: a 50 000-track library scans in about 5 s, rescans in half a second, and
 any page of any sort order loads in a few milliseconds.
 
+![The track list with several tracks selected and the edit panel](docs/img/tracks.png)
+
 ## What it does
 
 - **Browse and search** the whole library: virtualized table, sortable columns, accent-insensitive
@@ -28,6 +30,13 @@ any page of any sort order loads in a few milliseconds.
   moved and renamed files keep their identity (and any staged edits).
 - **Accounts:** local users with admin and viewer roles, first-run setup code, CSRF and brute-force
   protection.
+
+Every edit, whatever its source, is reviewed as a changeset before anything is written, and the audit turns
+library problems into one-click staged fixes:
+
+![A staged changeset showing old and new values per file](docs/img/changeset.png)
+
+![The audit: inconsistent artist names with a suggested fix](docs/img/audit.png)
 
 ## Install
 

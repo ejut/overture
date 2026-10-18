@@ -112,7 +112,7 @@ export function editorPanel(selection, { onStaged, toast }) {
         tracks.length === 1 ? h("div", { class: "path" }, tracks[0].path) : null,
         coverBlock(),
         ...rows,
-        h("div", { class: "row" }, stage, h("button", { onclick: () => selection.clear() }, "Deselect")),
+        h("div", { class: "row sticky" }, stage, h("button", { onclick: () => selection.clear() }, "Deselect")),
         errorBox,
         toolsSection(tracks, { toast }),
       ].filter(Boolean),
