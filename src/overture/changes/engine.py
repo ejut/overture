@@ -204,6 +204,23 @@ def _refresh_index(conn: Connection, path: str) -> None:
     tracks_repo.upsert_many(conn, [track_row(path, st.st_mtime_ns, st.st_size, tags)])
 
 
+def _todo(undo: bool) -> tuple[str, ...]:
+    return ("applied", "undo_conflict") if undo else ("pending", "conflict", "failed")
+
+
+def preflight(engine: Engine, cs_id: int, *, undo: bool, read_only: bool) -> int:
+    """Check that an apply/undo can run and return how many items it would process.
+    Raises the same errors the run itself would, so callers can reject early."""
+    if read_only:
+        raise ReadOnlyError("Overture is in read-only mode")
+    with engine.connect() as conn:
+        _require(conn, cs_id)
+        total = sum(repo.counts(conn, cs_id).get(s, 0) for s in _todo(undo))
+    if total == 0:
+        raise StateError("nothing to " + ("undo" if undo else "apply"))
+    return total
+
+
 def _run(
     engine: Engine,
     cs_id: int,
@@ -212,17 +229,11 @@ def _run(
     read_only: bool,
     on_progress: ProgressFn | None,
 ) -> RunResult:
-    if read_only:
-        raise ReadOnlyError("Overture is in read-only mode")
-    todo = ("applied", "undo_conflict") if undo else ("pending", "conflict", "failed")
+    todo = _todo(undo)
     ok_status, conflict_status = ("undone", "undo_conflict") if undo else ("applied", "conflict")
 
     with _WRITE_LOCK:
-        with engine.connect() as conn:
-            _require(conn, cs_id)
-            total = sum(repo.counts(conn, cs_id).get(s, 0) for s in todo)
-        if total == 0:
-            raise StateError("nothing to " + ("undo" if undo else "apply"))
+        total = preflight(engine, cs_id, undo=undo, read_only=read_only)
 
         result = RunResult()
         processed = 0

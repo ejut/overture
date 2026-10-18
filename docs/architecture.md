@@ -49,5 +49,21 @@ values (`patch`) and the old ones (`before`). Items are the undo journal.
   untouched. Items commit individually, so apply is resumable and conflicts can be retried.
 - **Undo:** the same check in reverse; a file edited since apply is `undo_conflict` and left alone.
 - Changeset status is derived from item counts: `staged`, `applied`, `partial`, `undone`.
-- Applies and undos run under one process-wide lock. They currently run inside the request;
-  the job system will move them to the background with `on_progress`.
+- `POST .../apply` and `.../undo` validate (read-only, nothing to do) and then queue a job
+  (202); applies and undos also run under a process-wide lock.
+
+## Jobs
+
+Long work (scans, applies, undos) runs as persistent jobs in the `jobs` table.
+
+- **Queue:** `queue.enqueue` coalesces an identical queued/running job (same kind and params),
+  so clicking "scan" twice yields one scan.
+- **Worker:** one thread, started in the app lifespan, runs jobs one at a time in id order.
+  Serial execution is intentional: scans, applies and undos share files and the index.
+- **Progress:** tasks call `ctx.progress(done, total)`; writes are throttled to ~4/s.
+  `GET /api/jobs/{id}` polls, `GET /api/jobs/{id}/events` streams SSE.
+- **Cancel:** `POST /api/jobs/{id}/cancel`. Queued jobs cancel immediately; running jobs stop at
+  their next progress report. Scans keep what they indexed; applies keep what they wrote
+  (resumable, see Changesets).
+- **Restart:** jobs left `running` are requeued (tasks are idempotent), and failed after 3 attempts.
+- Endpoints: `POST /api/jobs/scan`, `GET /api/jobs[?active=true]`.

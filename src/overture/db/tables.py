@@ -68,12 +68,23 @@ class ChangesetItem(Base):
 
 
 class Job(Base):
+    """Background work. Persistent so progress survives page reloads and interrupted jobs
+    can be resumed after a restart."""
+
     __tablename__ = "jobs"
+    __table_args__ = (Index("ix_jobs_status", "status", "id"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     kind: Mapped[str] = mapped_column(String)
+    # queued|running|succeeded|failed|cancelled
     status: Mapped[str] = mapped_column(String, default="queued")
     progress: Mapped[int] = mapped_column(Integer, default=0)
     total: Mapped[int] = mapped_column(Integer, default=0)
     params: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    result: Mapped[dict[str, Any] | None] = mapped_column(JSON, default=None)
     error: Mapped[str | None] = mapped_column(Text, default=None)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    cancel_requested: Mapped[bool] = mapped_column(default=False)
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+    started_at: Mapped[datetime | None] = mapped_column(default=None)
+    finished_at: Mapped[datetime | None] = mapped_column(default=None)

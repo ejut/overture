@@ -1,1 +1,56 @@
-"""API routes: jobs."""
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import StreamingResponse
+from sqlalchemy import Engine
+
+from overture.api.deps import engine_dep
+from overture.api.schemas import JobOut
+from overture.jobs import progress, queue
+
+router = APIRouter(prefix="/jobs", tags=["jobs"])
+
+
+@router.post("/scan", response_model=JobOut, status_code=202)
+def start_scan(engine: Engine = Depends(engine_dep)) -> JobOut:
+    """Queue an incremental scan. If one is already queued or running, that job is returned."""
+    job, _ = queue.enqueue(engine, "scan")
+    return JobOut(**job)
+
+
+@router.get("", response_model=list[JobOut])
+def list_jobs(
+    before_id: int | None = None,
+    limit: int = Query(50, ge=1, le=200),
+    active: bool = False,
+    engine: Engine = Depends(engine_dep),
+) -> list[JobOut]:
+    jobs = queue.list_jobs(engine, before_id=before_id, limit=limit, active_only=active)
+    return [JobOut(**j) for j in jobs]
+
+
+@router.get("/{job_id}", response_model=JobOut)
+def get_job(job_id: int, engine: Engine = Depends(engine_dep)) -> JobOut:
+    job = queue.get(engine, job_id)
+    if job is None:
+        raise HTTPException(404, f"job {job_id} does not exist")
+    return JobOut(**job)
+
+
+@router.post("/{job_id}/cancel", response_model=JobOut)
+def cancel_job(job_id: int, engine: Engine = Depends(engine_dep)) -> JobOut:
+    """Cancel a queued job now, or ask a running one to stop at its next progress report."""
+    job = queue.cancel(engine, job_id)
+    if job is None:
+        raise HTTPException(404, f"job {job_id} does not exist")
+    return JobOut(**job)
+
+
+@router.get("/{job_id}/events")
+def job_events(job_id: int, engine: Engine = Depends(engine_dep)) -> StreamingResponse:
+    """Server-sent events: one `job` event per change in status or progress."""
+    if queue.get(engine, job_id) is None:
+        raise HTTPException(404, f"job {job_id} does not exist")
+    return StreamingResponse(
+        progress.events(engine, job_id),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )

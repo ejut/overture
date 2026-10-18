@@ -79,8 +79,16 @@ class ItemPageOut(BaseModel):
     next_after: int | None
 
 
-class RunOut(BaseModel):
-    done: int
-    conflicts: int
-    failed: int
+class JobOut(BaseModel):
+    id: int
+    kind: str
     status: str
+    progress: int
+    total: int
+    params: dict[str, Any]
+    result: dict[str, Any] | None
+    error: str | None
+    cancel_requested: bool
+    created_at: datetime
+    started_at: datetime | None
+    finished_at: datetime | None

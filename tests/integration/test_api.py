@@ -1,7 +1,9 @@
+import time
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from httpx import Response
 
 from overture.config import get_settings
 from overture.db.engine import get_engine
@@ -21,6 +23,19 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     get_engine().dispose()
     get_settings.cache_clear()
     get_engine.cache_clear()
+
+
+def wait_job(client: TestClient, response: Response) -> dict:
+    assert response.status_code == 202, response.text
+    job_id = response.json()["id"]
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        job = client.get(f"/api/jobs/{job_id}").json()
+        if job["status"] in ("succeeded", "failed", "cancelled"):
+            assert job["status"] == "succeeded", job
+            return job
+        time.sleep(0.02)
+    raise AssertionError("job did not finish")
 
 
 def test_health(client: TestClient) -> None:
@@ -72,12 +87,13 @@ def test_changeset_roundtrip(
     items = client.get(f"/api/changesets/{cs_id}/items").json()
     assert items["items"][0]["patch"] == {"title": "Uno"} and items["next_after"] is None
 
-    run = client.post(f"/api/changesets/{cs_id}/apply").json()
-    assert run == {"done": 1, "conflicts": 0, "failed": 0, "status": "applied"}
+    job = wait_job(client, client.post(f"/api/changesets/{cs_id}/apply"))
+    assert job["result"] == {"done": 1, "conflicts": 0, "failed": 0, "status": "applied"}
     assert client.get("/api/search", params={"q": "uno"}).json()[0]["title"] == "Uno"
     assert client.post(f"/api/changesets/{cs_id}/apply").status_code == 409
 
-    assert client.post(f"/api/changesets/{cs_id}/undo").json()["status"] == "undone"
+    wait_job(client, client.post(f"/api/changesets/{cs_id}/undo"))
+    assert client.get(f"/api/changesets/{cs_id}").json()["status"] == "undone"
     assert client.get("/api/changesets").json()[0]["status"] == "undone"
     assert client.get("/api/changesets/999").status_code == 404
 
@@ -87,3 +103,26 @@ def test_changeset_roundtrip(
         "/api/changesets", json={"patches": [{"path": str(f), "set": {"title": "X"}}]}
     ).json()["id"]
     assert client.post(f"/api/changesets/{again}/apply").status_code == 403
+
+
+def test_scan_job_with_progress_stream(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lib = Library(tmp_path / "music")
+    for i in range(3):
+        lib.add(f"A/{i}.flac", title=f"S{i}")
+    monkeypatch.setenv("OVERTURE_LIBRARY_ROOTS", str(lib.root))
+    get_settings.cache_clear()
+
+    first = client.post("/api/jobs/scan")
+    job = wait_job(client, first)
+    assert job["result"]["added"] == 3 and job["progress"] == job["total"] == 3
+    assert len(client.get("/api/tracks").json()["items"]) == 3
+
+    with client.stream("GET", f"/api/jobs/{job['id']}/events") as stream:
+        body = "".join(stream.iter_text())
+    assert body.startswith("event: job\ndata: ") and '"status": "succeeded"' in body
+
+    assert client.get("/api/jobs", params={"active": True}).json() == []
+    assert client.get("/api/jobs/999").status_code == 404
+    assert client.get("/api/jobs/999/events").status_code == 404
