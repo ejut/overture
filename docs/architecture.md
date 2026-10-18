@@ -67,3 +67,17 @@ Long work (scans, applies, undos) runs as persistent jobs in the `jobs` table.
   (resumable, see Changesets).
 - **Restart:** jobs left `running` are requeued (tasks are idempotent), and failed after 3 attempts.
 - Endpoints: `POST /api/jobs/scan`, `GET /api/jobs[?active=true]`.
+
+## Schema migrations
+
+Alembic, with scripts inside the package (`src/overture/db/migrations/versions`) so installed
+copies and the Docker image carry them. `init_db` runs `upgrade head` at startup.
+
+- Change `db/tables.py`, then `alembic revision --autogenerate -m "..."` and review the script
+  (SQLite needs batch mode for most ALTERs; `env.py` enables it).
+- `tests/integration/test_migrations.py` fails if the models and the migrations disagree.
+- FTS5 objects are created by hand-written statements in the baseline migration; autogenerate
+  ignores `tracks_fts*`. A future FTS change is a new migration, never an edit of 0001.
+- A database created by the pre-migration bootstrap is stamped if its schema is current,
+  otherwise startup refuses with instructions to delete it (the index rebuilds on scan;
+  changesets would be lost, so back up first if they matter).
