@@ -19,6 +19,7 @@ from overture.api.routes import (
     tracks,
     users,
 )
+from overture.changes.backup import BackupStore
 from overture.config import get_settings
 from overture.db.engine import get_engine
 from overture.integrations.navidrome import RescanNotifier
@@ -65,6 +66,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     _prepare_auth(app)  # get_engine() also creates the database
     notifier = RescanNotifier(get_settings)
     app.state.navidrome = notifier
+    backups = BackupStore.from_settings(get_settings())
+    if backups:
+        backups.prune()
     worker = Worker(get_engine(), get_settings, HANDLERS, on_files_changed=notifier.request)
     worker.start()
     watcher = start_watching(get_engine(), get_settings())

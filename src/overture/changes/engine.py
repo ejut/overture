@@ -11,6 +11,7 @@ import os
 import threading
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +19,7 @@ from sqlalchemy import Connection, Engine, select
 
 from overture.artwork.store import get_store
 from overture.changes import conflicts
+from overture.changes.backup import BackupStore
 from overture.changes.diff import changed_fields, norm
 from overture.db.repositories import changesets as repo
 from overture.db.repositories import tracks as tracks_repo
@@ -240,6 +242,7 @@ def _run(
     undo: bool,
     read_only: bool,
     on_progress: ProgressFn | None,
+    backup: BackupStore | None = None,
 ) -> RunResult:
     todo = _todo(undo)
     ok_status, conflict_status = ("undone", "undo_conflict") if undo else ("applied", "conflict")
@@ -258,7 +261,13 @@ def _run(
             for item in page:
                 after_id = item.id
                 source, target = (item.patch, item.before) if undo else (item.before, item.patch)
-                status, error = _process(engine, item.path, source, target)
+                status, error = _process(
+                    engine,
+                    item.path,
+                    source,
+                    target,
+                    None if undo or backup is None else partial(backup.backup, cs_id),
+                )
                 if status == "ok":
                     result.done += 1
                     status = ok_status
@@ -280,7 +289,11 @@ def _run(
 
 
 def _process(
-    engine: Engine, path: str, source: dict[str, Any], target: dict[str, Any]
+    engine: Engine,
+    path: str,
+    source: dict[str, Any],
+    target: dict[str, Any],
+    backup: Callable[[Path], object] | None = None,
 ) -> tuple[str, str | None]:
     """Move one file from `source` to `target` values. Returns (ok|conflict|failed, error)."""
     if not os.path.exists(path):
@@ -295,6 +308,10 @@ def _process(
         return "conflict", conflicts.describe(current, source)
     try:
         if state is conflicts.State.CLEAN:
+            if backup is not None:
+                backup(
+                    Path(path)
+                )  # a failed backup stops the write: better skipped than unprotected
             write_tags(Path(path), _as_patch(path, target))
         with engine.begin() as conn:
             _refresh_index(conn, path)
@@ -304,10 +321,18 @@ def _process(
 
 
 def apply(
-    engine: Engine, cs_id: int, *, read_only: bool = False, on_progress: ProgressFn | None = None
+    engine: Engine,
+    cs_id: int,
+    *,
+    read_only: bool = False,
+    on_progress: ProgressFn | None = None,
+    backup: BackupStore | None = None,
 ) -> RunResult:
-    """Write the staged edits. Safe to call again after a partial run or a crash."""
-    return _run(engine, cs_id, undo=False, read_only=read_only, on_progress=on_progress)
+    """Write the staged edits. Safe to call again after a partial run or a crash.
+    With a `backup` store, each file is saved before it is rewritten."""
+    return _run(
+        engine, cs_id, undo=False, read_only=read_only, on_progress=on_progress, backup=backup
+    )
 
 
 def undo(

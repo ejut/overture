@@ -1,11 +1,13 @@
-"""Command-line entry point: `overture scan`, `overture user ...`."""
+"""Command-line entry point: `overture scan`, `overture user ...`, `overture backup ...`."""
 
 import argparse
 import getpass
 import sys
+from datetime import datetime
 
 from sqlalchemy import Engine
 
+from overture.changes.backup import BackupError, BackupStore
 from overture.config import get_settings
 from overture.db.engine import get_engine
 from overture.library.scanner import ScanError, scan
@@ -80,6 +82,38 @@ def _user(args: argparse.Namespace) -> int:
     return 0
 
 
+def _backup(args: argparse.Namespace) -> int:
+    settings = get_settings()
+    store = BackupStore.from_settings(settings)
+    if store is None:
+        print("backups are off: set OVERTURE_BACKUP_DIR", file=sys.stderr)
+        return 1
+    try:
+        if args.action == "list":
+            for info in store.entries():
+                when = datetime.fromtimestamp(info.newest).strftime("%Y-%m-%d %H:%M")
+                size = f"{info.bytes // 1024} KiB"
+                print(f"changeset {info.changeset_id}\t{info.files} files\t{size}\t{when}")
+        elif args.action == "prune":
+            print(f"removed {store.prune()} old changeset backup(s)")
+        elif args.action == "restore":
+            if (
+                not args.yes
+                and input(
+                    f"Overwrite the files of changeset {args.changeset} with their backups? [y/N] "
+                ).lower()
+                != "y"
+            ):
+                print("cancelled")
+                return 1
+            restored = store.restore(args.changeset)
+            print(f"restored {len(restored)} file(s); run `overture scan` to refresh the index")
+    except BackupError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="overture")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -101,6 +135,15 @@ def main(argv: list[str] | None = None) -> int:
     for p in (add, passwd):
         p.add_argument("--password-stdin", action="store_true", help="read the password from stdin")
     user_cmd.set_defaults(run=_user)
+
+    backup_cmd = sub.add_parser("backup", help="inspect and restore pre-write file backups")
+    b_actions = backup_cmd.add_subparsers(dest="action", required=True)
+    b_actions.add_parser("list", help="list backed-up changesets")
+    b_actions.add_parser("prune", help="delete backups older than OVERTURE_BACKUP_KEEP_DAYS")
+    restore = b_actions.add_parser("restore", help="put a changeset's original files back")
+    restore.add_argument("changeset", type=int)
+    restore.add_argument("--yes", action="store_true", help="do not ask for confirmation")
+    backup_cmd.set_defaults(run=_backup)
 
     args = parser.parse_args(argv)
     return int(args.run(args))

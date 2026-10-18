@@ -3,6 +3,7 @@
 from typing import Any
 
 from overture.changes import engine as changes
+from overture.changes.backup import BackupStore
 from overture.jobs.workers import JobContext
 
 
@@ -16,16 +17,26 @@ def _result(run: changes.RunResult) -> dict[str, Any]:
 
 
 def _run(ctx: JobContext, params: dict[str, Any], *, undo: bool) -> dict[str, Any]:
-    action = changes.undo if undo else changes.apply
     try:
-        return _result(
-            action(
+        if undo:
+            run = changes.undo(
                 ctx.engine,
                 params["changeset_id"],
                 read_only=ctx.settings.read_only,
                 on_progress=ctx.progress,
             )
-        )
+        else:
+            backup = BackupStore.from_settings(ctx.settings)
+            run = changes.apply(
+                ctx.engine,
+                params["changeset_id"],
+                read_only=ctx.settings.read_only,
+                on_progress=ctx.progress,
+                backup=backup,
+            )
+            if backup:
+                backup.prune()
+        return _result(run)
     finally:
         # Also after a cancel or failure: some files may already have been written.
         ctx.files_changed()

@@ -252,3 +252,20 @@ so every operation gets the same preview, conflict check, apply and undo (`GET /
 An operation that would change nothing answers HTTP 409; bad parameters (an invalid regex, an unknown
 placeholder) answer 422. At most 20 000 tracks per call. The UI exposes them under "Batch tools" in
 the edit panel. Not built: saved presets, filename templates for *renaming files* from tags.
+
+## Backups
+
+Undo restores tags; a backup restores the whole file, for the case where a bug or a failing disk ever
+damages one. Set `OVERTURE_BACKUP_DIR` and every apply saves each file just before rewriting it
+(`changes/backup.py`). Writes replace a file by renaming a fresh copy over it, so the original inode
+lives on as long as something links to it: the backup is a **hard link** where the filesystem allows
+(instant, no extra copy until the file is rewritten), otherwise a copy. Keep the backup directory on the
+same filesystem as the music if you can.
+
+- Layout: `<backup_dir>/cs000012/<library root name>/<relative path>` plus `manifest.jsonl`.
+- The first backup of a file in a changeset wins, so retrying an apply never overwrites the true original.
+- If a backup cannot be made, that file is *not* written (the item fails and can be retried).
+- Undo does not make backups. Backups older than `OVERTURE_BACKUP_KEEP_DAYS` (default 30, 0 = forever)
+  are pruned at startup and after each apply.
+- CLI: `overture backup list | restore ID [--yes] | prune`. A restore overwrites the current files, audio
+  included; run `overture scan` afterwards (or let the watcher notice).

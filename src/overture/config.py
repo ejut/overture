@@ -13,7 +13,9 @@ class Settings(BaseSettings):
     library_roots: Annotated[list[Path], NoDecode] = [Path("/music")]
     data_dir: Path = Path("data")
     read_only: bool = False
+    # Hard-link (or copy) each file here just before it is rewritten; see changes/backup.py.
     backup_dir: Path | None = None
+    backup_keep_days: int = 30  # 0 keeps backups forever
 
     navidrome_url: str | None = None
     navidrome_user: str | None = None
