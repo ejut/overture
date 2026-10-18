@@ -8,7 +8,9 @@ from overture.db import migrate
 
 def make_engine(settings: Settings) -> Engine:
     settings.data_dir.mkdir(parents=True, exist_ok=True)
-    engine = create_engine(f"sqlite:///{settings.db_path}")
+    # SQLite allows one writer at a time; wait (instead of failing) while another job commits,
+    # for example the end of a large audit.
+    engine = create_engine(f"sqlite:///{settings.db_path}", connect_args={"timeout": 30})
 
     @event.listens_for(engine, "connect")
     def _pragmas(dbapi_conn, _record) -> None:  # type: ignore[no-untyped-def]

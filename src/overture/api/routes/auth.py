@@ -113,6 +113,7 @@ def login(
     engine: Engine = Depends(engine_dep),
     settings: Settings = Depends(settings_dep),
 ) -> UserOut:
+    """Sign in; sets the session cookie. Failed attempts are throttled (HTTP 429)."""
     if not settings.auth_enabled:
         raise HTTPException(409, "authentication is disabled")
     throttle: LoginThrottle = request.app.state.login_throttle
@@ -131,6 +132,7 @@ def login(
 
 @router.post("/logout", status_code=204)
 def logout(request: Request, response: Response, engine: Engine = Depends(engine_dep)) -> None:
+    """End the current session."""
     token = request.cookies.get(auth.COOKIE)
     if token:
         auth.end_session(engine, token)
@@ -139,6 +141,7 @@ def logout(request: Request, response: Response, engine: Engine = Depends(engine
 
 @router.get("/me", response_model=UserOut)
 def me(user: auth.AuthUser = Depends(current_user)) -> UserOut:
+    """The signed-in user."""
     return _out(user)
 
 

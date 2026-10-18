@@ -23,12 +23,14 @@ def list_jobs(
     active: bool = False,
     engine: Engine = Depends(engine_dep),
 ) -> list[JobOut]:
+    """Background jobs, newest first (`active=true` for queued and running ones)."""
     jobs = queue.list_jobs(engine, before_id=before_id, limit=limit, active_only=active)
     return [JobOut(**j) for j in jobs]
 
 
 @router.get("/{job_id}", response_model=JobOut)
 def get_job(job_id: int, engine: Engine = Depends(engine_dep)) -> JobOut:
+    """One job with its progress, result and error."""
     job = queue.get(engine, job_id)
     if job is None:
         raise HTTPException(404, f"job {job_id} does not exist")

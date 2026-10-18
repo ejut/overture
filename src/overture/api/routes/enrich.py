@@ -54,6 +54,7 @@ class EnrichStatus(BaseModel):
 
 @router.get("/status", response_model=EnrichStatus)
 def status(settings: Settings = Depends(settings_dep)) -> EnrichStatus:
+    """Whether MusicBrainz lookups are configured, and which field groups can be taken."""
     try:
         enrich.require_identity(settings)
         message = None

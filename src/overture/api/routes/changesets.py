@@ -42,6 +42,8 @@ def _out(s: changes.Summary) -> ChangesetOut:
 def stage(
     body: StageIn, engine: Engine = Depends(engine_dep), settings: Settings = Depends(settings_dep)
 ) -> ChangesetOut:
+    """Validate tag patches against the index and store them as a changeset. All or nothing (HTTP
+    422 lists every rejected patch)."""
     patches = [TagPatch(path=Path(p.path), set=p.set, clear=p.clear) for p in body.patches]
     try:
         cs_id = changes.stage(engine, patches, settings.library_roots, label=body.label)
@@ -56,11 +58,13 @@ def list_changesets(
     limit: int = Query(50, ge=1, le=200),
     engine: Engine = Depends(engine_dep),
 ) -> list[ChangesetOut]:
+    """Changesets, newest first, with per-status item counts."""
     return [_out(s) for s in changes.list_changesets(engine, before_id=before_id, limit=limit)]
 
 
 @router.get("/{cs_id}", response_model=ChangesetOut)
 def get_changeset(cs_id: int, engine: Engine = Depends(engine_dep)) -> ChangesetOut:
+    """One changeset with its status and item counts."""
     try:
         return _out(changes.summary(engine, cs_id))
     except changes.ChangesetError as exc:
@@ -75,6 +79,8 @@ def items(
     status: list[str] = Query(default=[]),
     engine: Engine = Depends(engine_dep),
 ) -> ItemPageOut:
+    """The changeset's items (old and new values per file), keyset-paginated by `after`; filter
+    with `status`."""
     try:
         rows = changes.preview(engine, cs_id, after_id=after, limit=limit, statuses=status)
     except changes.ChangesetError as exc:
@@ -110,11 +116,13 @@ def apply(
 def undo(
     cs_id: int, engine: Engine = Depends(engine_dep), settings: Settings = Depends(settings_dep)
 ) -> JobOut:
+    """Queue the undo of every applied item; follow it at /api/jobs/{id}."""
     return _enqueue(cs_id, "undo_changeset", undo=True, engine=engine, settings=settings)
 
 
 @router.delete("/{cs_id}", dependencies=[Depends(require_admin)], status_code=204)
 def discard(cs_id: int, engine: Engine = Depends(engine_dep)) -> None:
+    """Delete a changeset that has not written anything."""
     try:
         changes.discard(engine, cs_id)
     except changes.ChangesetError as exc:

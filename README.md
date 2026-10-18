@@ -92,7 +92,7 @@ node --test web/test      # UI logic tests (no npm install needed)
 
 Schema changes need an Alembic migration (`alembic revision --autogenerate -m "..."`); see the notes in
 [docs/architecture.md](docs/architecture.md), which also covers every module, the security model and
-the design decisions. Other docs: [tag schema](docs/tag-schema.md), [Navidrome setup](docs/navidrome-setup.md).
+the design decisions. Other docs: [HTTP API](docs/api.md), [tag schema](docs/tag-schema.md), [Navidrome setup](docs/navidrome-setup.md).
 
 ## Status
 

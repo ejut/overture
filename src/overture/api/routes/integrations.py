@@ -30,6 +30,7 @@ def _notifier(request: Request) -> RescanNotifier:
 
 @router.get("", response_model=NavidromeStatus)
 def status(request: Request, settings: Settings = Depends(settings_dep)) -> NavidromeStatus:
+    """Whether Navidrome is configured, a pending rescan, and the last rescan result."""
     notifier = _notifier(request)
     last = notifier.last
     return NavidromeStatus(

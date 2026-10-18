@@ -21,6 +21,8 @@ def list_tracks(
     ids: str | None = Query(None, description="comma-separated track ids (max 500)"),
     session: Session = Depends(session_dep),
 ) -> queries.TrackPage:
+    """Tracks, keyset-paginated; filter by album, artist, folder or ids, sort by path, title,
+    artist, album, album artist or track."""
     try:
         return queries.list_tracks(
             session,
@@ -45,4 +47,6 @@ def search(
     limit: int = Query(50, ge=1, le=queries.MAX_LIMIT),
     session: Session = Depends(session_dep),
 ) -> list[Track]:
+    """Full-text search over title, artist, album and path (prefix and accent-insensitive), best
+    match first."""
     return queries.search_tracks(session, q, limit=limit)

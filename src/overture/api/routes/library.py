@@ -15,4 +15,6 @@ def list_albums(
     artist_key: str | None = None,
     session: Session = Depends(session_dep),
 ) -> queries.AlbumPage:
+    """Albums, grouped by album identity, with track counts and a cover flag (keyset-paginated by
+    `cursor`)."""
     return queries.list_albums(session, cursor=cursor, limit=limit, artist_key=artist_key)

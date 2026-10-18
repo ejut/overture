@@ -77,6 +77,7 @@ def _stage(engine: Engine, settings: Settings, rows: list[Any], label: str) -> C
 
 @router.get("/summary", response_model=AuditSummary)
 def summary(engine: Engine = Depends(engine_dep)) -> AuditSummary:
+    """Open findings per check and severity, how many are dismissed, and when the audit last ran."""
     with engine.connect() as conn:
         counts = repo.counts(conn)
         dismissed = repo.dismissed_count(conn)
@@ -114,6 +115,8 @@ def findings(
     limit: int = Query(100, ge=1, le=500),
     engine: Engine = Depends(engine_dep),
 ) -> FindingPage:
+    """Findings of the last audit, filterable by check and severity (`dismissed=true` lists the
+    dismissed ones)."""
     with engine.connect() as conn:
         rows = repo.list_page(
             conn, check=check, severity=severity, dismissed=dismissed, after_id=after, limit=limit
@@ -135,6 +138,7 @@ def _get(engine: Engine, finding_id: int) -> Any:
     "/findings/{finding_id}/dismiss", status_code=204, dependencies=[Depends(require_admin)]
 )
 def dismiss(finding_id: int, engine: Engine = Depends(engine_dep)) -> None:
+    """Hide a finding; it stays hidden across audit runs."""
     row = _get(engine, finding_id)
     with engine.begin() as conn:
         repo.dismiss(conn, row.fingerprint)
@@ -144,6 +148,7 @@ def dismiss(finding_id: int, engine: Engine = Depends(engine_dep)) -> None:
     "/findings/{finding_id}/restore", status_code=204, dependencies=[Depends(require_admin)]
 )
 def restore(finding_id: int, engine: Engine = Depends(engine_dep)) -> None:
+    """Show a dismissed finding again."""
     row = _get(engine, finding_id)
     with engine.begin() as conn:
         repo.restore(conn, row.fingerprint)
