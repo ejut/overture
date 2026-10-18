@@ -40,6 +40,18 @@ class ScanResult:
     errors: list[tuple[str, str]] = field(default_factory=list)
 
 
+def _is_utf8(path: str) -> bool:
+    try:
+        path.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
+def _printable(path: str) -> str:
+    return path.encode("utf-8", "backslashreplace").decode("utf-8")
+
+
 def walk_audio(root: Path, errors: list[tuple[str, str]]) -> Iterator[tuple[str, FileInfo]]:
     """Yield (path, FileInfo) for supported files under `root`.
 
@@ -64,11 +76,19 @@ def walk_audio(root: Path, errors: list[tuple[str, str]]) -> Iterator[tuple[str,
         for entry in entries:
             if entry.name.startswith("."):
                 continue
+            if not _is_utf8(entry.path):
+                # Linux allows any bytes in a name; SQLite and JSON do not. Report, never crash.
+                errors.append((_printable(entry.path), "file name is not valid UTF-8"))
+                continue
             try:
                 if entry.is_dir():
                     stack.append(entry.path)
                 elif os.path.splitext(entry.name)[1].lower() in SUPPORTED_EXTENSIONS:
-                    yield entry.path, file_info(entry.stat())
+                    st = entry.stat()
+                    if st.st_size == 0:
+                        errors.append((entry.path, "empty file"))
+                        continue
+                    yield entry.path, file_info(st)
             except OSError as exc:
                 errors.append((entry.path, str(exc)))
 
