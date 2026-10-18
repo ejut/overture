@@ -10,7 +10,8 @@ any page of any sort order loads in a few milliseconds.
 ## What it does
 
 - **Browse and search** the whole library: virtualized table, sortable columns, accent-insensitive
-  prefix search, albums view with covers.
+  prefix search with qualifiers (`artist:`, `year:1990..1999`, `genre:`, `has:cover`, `missing:genre`...),
+  albums view with covers.
 - **Edit safely.** Every edit (by hand, batch tool, audit fix or MusicBrainz match) is staged as a
   *changeset*: review a before/after diff, apply it in the background, undo it later. Files that
   changed behind Overture's back are reported as conflicts, never overwritten. Writes are atomic

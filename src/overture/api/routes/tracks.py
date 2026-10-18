@@ -49,4 +49,7 @@ def search(
 ) -> list[Track]:
     """Full-text search over title, artist, album and path (prefix and accent-insensitive), best
     match first."""
-    return queries.search_tracks(session, q, limit=limit)
+    try:
+        return queries.search_tracks(session, q, limit=limit)
+    except queries.SearchError as exc:
+        raise HTTPException(422, str(exc)) from exc

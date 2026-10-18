@@ -10,11 +10,11 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import ColumnElement, collate, column, func, select, table, text, tuple_
+from sqlalchemy import ColumnElement, collate, column, func, select, table, tuple_
 from sqlalchemy.orm import Session
 
-from overture.db.fts import match_expression
 from overture.db.tables import Track
+from overture.library import search
 
 MAX_LIMIT = 500
 
@@ -154,16 +154,15 @@ def list_albums(
     return AlbumPage(rows, rows[-1].album_key if more else None)
 
 
+class SearchError(ValueError):
+    """The query used a filter incorrectly (message is safe to show)."""
+
+
 def search_tracks(session: Session, query: str, *, limit: int = 50) -> list[Track]:
-    """Prefix full-text search over title, artist, album and path, best match first."""
-    match = match_expression(query)
-    if match is None:
+    """Search; see library.search for the query language. Plain words rank by relevance."""
+    parsed = search.parse(query)
+    if parsed.errors:
+        raise SearchError("; ".join(parsed.errors))
+    if parsed.fts is None and not parsed.filters:
         return []
-    stmt = (
-        select(Track)
-        .join(_fts, _fts.c.rowid == Track.id)
-        .where(text("tracks_fts MATCH :m").bindparams(m=match))
-        .order_by(_fts.c.rank)
-        .limit(_clamp(limit))
-    )
-    return list(session.scalars(stmt))
+    return list(session.scalars(search.search_statement(parsed, _clamp(limit))))

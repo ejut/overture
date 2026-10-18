@@ -28,7 +28,8 @@ Flow: edit / batch rule / enrichment -> TagPatch -> Changeset (staged) -> previe
 - Safety: a scan refuses (changing nothing) if a root is missing or an indexed root now holds
   no audio (unmounted volume); rows under a directory that errored during the walk are never
   deleted; unreadable files are reported, not fatal.
-- Search is FTS5 (prefix, accent-insensitive) kept in sync by triggers. Lists use keyset
+- Search is FTS5 (prefix, accent-insensitive) kept in sync by triggers, with a small query language
+  (see below). Lists use keyset
   pagination (`cursor` is opaque). `GET /api/tracks` sorts by `path`, `title`, `artist`, `album`,
   `album_artist` or `track` (`dir=asc|desc`); the cursor carries the sort values plus the row id, so
   ties are exact, and text sorts are case-insensitive and index-backed (migration 0005). A cursor
@@ -300,3 +301,21 @@ same filesystem as the music if you can.
 `GET /api/stats` (UI: Overview tab, the landing page) returns totals (tracks, albums, artists, bytes), a
 breakdown by format and decade, the top genres and, per tag, how many tracks lack it (each count links to
 the Audit tab). It scans the index with JSON functions, so the result is cached for 30 seconds.
+
+## Search language
+
+`GET /api/search?q=` accepts plain words (prefix-matched over title, artist, album and path, ranked)
+plus qualifiers, all combined with AND (`library/search.py`):
+
+| Qualifier | Meaning |
+|---|---|
+| `artist:` `album:` `title:` `albumartist:` `path:` | match one column; quote phrases: `album:"ok computer"` |
+| `year:1997`, `year:1990..1999` | release year (from `date`) |
+| `genre:rock` | genre contains the text (case-insensitive) |
+| `format:flac` (or `ext:`) | file format |
+| `has:cover`, `missing:genre` | tag present / absent (`cover`, `genre`, `date`, `album`, `title`, `artist`, `albumartist`, `mbid`, `composer`, `comment`, `compilation`) |
+| `-genre:rock`, `-has:cover`, `-format:mp3` | negate a filter (not available on text columns) |
+
+A query with only qualifiers lists matches by path. Misused filters (`year:abc`, `format:xyz`, an unknown
+`has:` name) answer HTTP 422 with a message; an unknown `word:` prefix is just text. Every value is a
+bound SQL parameter or a sanitized FTS5 expression, never interpolated.
