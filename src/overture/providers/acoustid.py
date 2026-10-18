@@ -1,0 +1,1 @@
+"""AcoustID fingerprint provider."""

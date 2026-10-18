@@ -1,0 +1,10 @@
+services:
+  overture:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file: .env
+    volumes:
+      - /path/to/music:/music        # same library Navidrome serves
+      - ./data:/data
+    # user: "1000:1000"              # match the owner of your music files

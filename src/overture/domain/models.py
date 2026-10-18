@@ -1,0 +1,30 @@
+"""Canonical Track, Album, Artist and TagPatch types."""
+
+from pathlib import Path
+
+from pydantic import BaseModel, Field
+
+
+class TrackTags(BaseModel):
+    """Format-independent tag set. Multi-valued fields are lists."""
+
+    title: str | None = None
+    artists: list[str] = Field(default_factory=list)
+    album: str | None = None
+    album_artists: list[str] = Field(default_factory=list)
+    genres: list[str] = Field(default_factory=list)
+    track_number: int | None = None
+    track_total: int | None = None
+    disc_number: int | None = None
+    disc_total: int | None = None
+    date: str | None = None  # ISO 8601 partial: YYYY, YYYY-MM or YYYY-MM-DD
+    musicbrainz_recordingid: str | None = None
+    musicbrainz_albumid: str | None = None
+
+
+class TagPatch(BaseModel):
+    """Changes to apply to one file. Only fields in `set` are touched."""
+
+    path: Path
+    set: dict[str, object] = Field(default_factory=dict)
+    clear: list[str] = Field(default_factory=list)

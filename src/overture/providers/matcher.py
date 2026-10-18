@@ -1,0 +1,1 @@
+"""Album-level candidate scoring."""
