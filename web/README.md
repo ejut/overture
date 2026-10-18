@@ -20,6 +20,6 @@ repo root is all you need; the Docker image copies it as is.
 
 Tag values come from files, so every value is inserted as text (`js/dom.js`), never as HTML.
 
-Shortcuts: `/` focus search, `Esc` deselect, `Ctrl/⌘-A` select all loaded rows. "Select all matching" under the list loads every remaining page (up to 20 000 tracks, the limit of one batch operation) and selects them.
+Shortcuts: `/` focus search, `Esc` deselect, `Ctrl/⌘-A` select all loaded rows, arrow keys / Page Up / Page Down / Home / End move the selection (Shift extends it), Space toggles the current row. "Select all matching" under the list loads every remaining page (up to 20 000 tracks, the limit of one batch operation) and selects them.
 Sorting: click the #, Title, Artist or Album header (not available for search results, which are ranked).
 Rows must be one line each: the grid assumes a uniform row height. Not built yet: jumping to an arbitrary position in a very long list (keyset cursors only go forward).

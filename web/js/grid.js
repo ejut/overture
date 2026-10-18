@@ -150,6 +150,17 @@ export function grid({ columns, fetch, onRow, checkbox = false, isSelected = () 
     });
   });
 
+  /** Scroll just enough to bring row `index` into view (works with the virtualized window). */
+  function scrollToIndex(index) {
+    if (!rowH) return;
+    const headH = thead.offsetHeight;
+    const top = headH + index * rowH;
+    if (top - headH < el.scrollTop) el.scrollTop = top - headH;
+    else if (top + rowH > el.scrollTop + el.clientHeight) el.scrollTop = top + rowH - el.clientHeight;
+    paint();
+    maybeLoadMore();
+  }
+
   /** Fetch pages until everything (or `max` rows) is loaded; resolves with the row count. */
   async function loadAll(max, onProgress) {
     const mine = generation;
@@ -167,6 +178,8 @@ export function grid({ columns, fetch, onRow, checkbox = false, isSelected = () 
     el,
     rows: () => rows,
     loadAll,
+    scrollToIndex,
+    pageSize: () => Math.max(1, Math.floor(el.clientHeight / (rowH || 22)) - 1),
     reload() {
       generation++;
       rows = [];

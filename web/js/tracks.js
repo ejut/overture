@@ -45,6 +45,7 @@ export function tracksView({ albumKey, q, ids, sort = "path", dir = "asc" }, sel
         selection.replace([track]);
       }
       anchor = index;
+      active = index;
     },
     columns: [
       { label: "#", width: "40px", cls: "num", sort: "track", cell: trackLabel },
@@ -57,12 +58,41 @@ export function tracksView({ albumKey, q, ids, sort = "path", dir = "asc" }, sel
     ],
   });
 
+  // Keyboard: arrows move the selection (Shift extends it), Space toggles the current row.
+  let active = null;
+  const onKey = (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
+    const rows = g.rows();
+    if (!rows.length) return;
+    const last = rows.length - 1;
+    const step = { ArrowDown: 1, ArrowUp: -1, PageDown: g.pageSize(), PageUp: -g.pageSize() }[e.key];
+    let next = null;
+    if (step !== undefined) next = Math.max(0, Math.min(last, (active ?? (step > 0 ? -1 : last + 1)) + step));
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = last;
+    else if (e.key === " " && active != null) {
+      e.preventDefault();
+      selection.toggle(rows[active]);
+      return;
+    } else return;
+    e.preventDefault();
+    if (e.shiftKey && anchor != null) selection.replace(rangeBetween(anchor, next).map((i) => rows[i]));
+    else {
+      selection.replace([rows[next]]);
+      anchor = next;
+    }
+    active = next;
+    g.scrollToIndex(next);
+  };
+  document.addEventListener("keydown", onKey);
+
   const off = selection.on(() => g.refreshSelection());
   g.reload();
   return {
     el: g.el,
     reload: () => g.reload(),
     selectAll: () => selection.add(g.rows()),
-    destroy: () => { off(); g.destroy(); },
+    destroy: () => { off(); document.removeEventListener("keydown", onKey); g.destroy(); },
   };
 }
