@@ -2,6 +2,7 @@
 changesets, items and the journal are the only data that cannot be regenerated."""
 
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import JSON, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -18,7 +19,7 @@ class Track(Base):
     path: Mapped[str] = mapped_column(Text, unique=True)
     mtime_ns: Mapped[int] = mapped_column()
     size: Mapped[int] = mapped_column()
-    tags: Mapped[dict] = mapped_column(JSON)
+    tags: Mapped[dict[str, Any]] = mapped_column(JSON)
     artist_key: Mapped[str] = mapped_column(String, index=True)
     album_key: Mapped[str] = mapped_column(String, index=True)
     folder: Mapped[str] = mapped_column(Text, index=True)
@@ -40,8 +41,8 @@ class ChangesetItem(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     changeset_id: Mapped[int] = mapped_column(ForeignKey("changesets.id", ondelete="CASCADE"))
     path: Mapped[str] = mapped_column(Text)
-    patch: Mapped[dict] = mapped_column(JSON)
-    before: Mapped[dict | None] = mapped_column(JSON, default=None)  # pre-image, set on apply
+    patch: Mapped[dict[str, Any]] = mapped_column(JSON)
+    before: Mapped[dict[str, Any] | None] = mapped_column(JSON, default=None)  # pre-image
     status: Mapped[str] = mapped_column(String, default="pending")
     error: Mapped[str | None] = mapped_column(Text, default=None)
 
@@ -54,5 +55,5 @@ class Job(Base):
     status: Mapped[str] = mapped_column(String, default="queued")
     progress: Mapped[int] = mapped_column(Integer, default=0)
     total: Mapped[int] = mapped_column(Integer, default=0)
-    params: Mapped[dict] = mapped_column(JSON, default=dict)
+    params: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     error: Mapped[str | None] = mapped_column(Text, default=None)

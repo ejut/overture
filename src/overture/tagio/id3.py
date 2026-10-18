@@ -1,1 +1,136 @@
 """ID3v2 handler (MP3)."""
+
+from pathlib import Path
+from typing import Any, ClassVar
+
+from mutagen.id3 import (
+    ID3,
+    TALB,
+    TCON,
+    TDRC,
+    TIT2,
+    TPE1,
+    TPE2,
+    TPOS,
+    TRCK,
+    TXXX,
+    UFID,
+    ID3NoHeaderError,
+)
+
+from overture.domain.models import TrackTags
+from overture.tagio._util import parse_pair
+from overture.tagio.base import BaseHandler, TagWriteError
+
+_MB_OWNER = "http://musicbrainz.org"
+_MB_ALBUM_DESC = "MusicBrainz Album Id"
+
+_TEXT_FRAMES = {
+    "title": TIT2,
+    "artists": TPE1,
+    "album": TALB,
+    "album_artists": TPE2,
+    "genres": TCON,
+    "date": TDRC,
+}
+
+
+def _load(path: Path) -> ID3:
+    try:
+        return ID3(path)
+    except ID3NoHeaderError:
+        return ID3()
+
+
+def _texts(frame: Any) -> list[str]:
+    return [t for t in (str(x).strip() for x in frame.text) if t]
+
+
+class ID3Handler(BaseHandler):
+    """Writes ID3v2.4, or v2.3 if that is what the file already has.
+
+    v2.3 has no multi-value separator, so multiple artists/genres are joined with "/"
+    on save and read back as one string; that is a limitation of the format.
+    """
+
+    extensions: ClassVar[tuple[str, ...]] = (".mp3",)
+
+    def read(self, path: Path) -> TrackTags:
+        tags = _load(path)
+        data: dict[str, Any] = {}
+
+        for field, frame_cls in _TEXT_FRAMES.items():
+            frame = tags.get(frame_cls.__name__)
+            if frame is None:
+                continue
+            values = _texts(frame)
+            if field == "genres":
+                values = [g for g in frame.genres if g.strip()]
+            if field in ("title", "album", "date"):
+                data[field] = values[0] if values else None
+            else:
+                data[field] = values
+
+        for field, key in (("track", "TRCK"), ("disc", "TPOS")):
+            frame = tags.get(key)
+            number, total = parse_pair(str(frame.text[0]) if frame and frame.text else None)
+            data[f"{field}_number"] = number
+            data[f"{field}_total"] = total
+
+        ufid = tags.get(f"UFID:{_MB_OWNER}")
+        if ufid is not None:
+            data["musicbrainz_recordingid"] = ufid.data.decode("ascii", "ignore").strip() or None
+        album_id = tags.get(f"TXXX:{_MB_ALBUM_DESC}")
+        if album_id is not None:
+            data["musicbrainz_albumid"] = next(iter(_texts(album_id)), None)
+
+        return TrackTags(**data)
+
+    def _apply(self, path: Path, changes: dict[str, Any]) -> None:
+        tags = _load(path)
+        # New tags get 2.4 (UTF-8, real multi-value); existing 2.3 files stay 2.3.
+        version = 3 if tags.version[1] == 3 else 4
+        encoding = 1 if version == 3 else 3  # v2.3 has no UTF-8; use UTF-16
+
+        for field, value in changes.items():
+            if field in BaseHandler.NUMBER_FIELDS:
+                continue
+            if field in _TEXT_FRAMES:
+                frame_cls = _TEXT_FRAMES[field]
+                tags.delall(frame_cls.__name__)
+                if value is not None:
+                    text = value if isinstance(value, list) else [value]
+                    tags.add(frame_cls(encoding=encoding, text=text))
+            elif field == "musicbrainz_recordingid":
+                tags.delall(f"UFID:{_MB_OWNER}")
+                if value is not None:
+                    tags.add(UFID(owner=_MB_OWNER, data=value.encode("ascii")))
+            elif field == "musicbrainz_albumid":
+                tags.delall(f"TXXX:{_MB_ALBUM_DESC}")
+                if value is not None:
+                    tags.add(TXXX(encoding=encoding, desc=_MB_ALBUM_DESC, text=[value]))
+
+        if any(f in changes for f in BaseHandler.NUMBER_FIELDS):
+            numbers = self._merged_numbers(path, changes)
+            for number, total, frame_cls in (
+                ("track_number", "track_total", TRCK),
+                ("disc_number", "disc_total", TPOS),
+            ):
+                tags.delall(frame_cls.__name__)
+                if numbers[number] is None and numbers[total] is not None:
+                    raise TagWriteError(f"ID3 cannot store {total} without {number}")
+                if numbers[number] is not None:
+                    label = str(numbers[number])
+                    if numbers[total] is not None:
+                        label += f"/{numbers[total]}"
+                    tags.add(frame_cls(encoding=encoding, text=[label]))
+
+        tags.save(path, v2_version=version)
+
+    def _matches(self, path: Path, field: str, expected: Any, actual: Any) -> bool:
+        if super()._matches(path, field, expected, actual):
+            return True
+        # v2.3 joins multiple values with "/" on save.
+        if isinstance(expected, list) and isinstance(actual, list) and _load(path).version[1] == 3:
+            return "/".join(expected) == "/".join(actual)
+        return False

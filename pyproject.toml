@@ -35,7 +35,13 @@ src = ["src", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+ignore = ["B008"]  # FastAPI Depends() defaults
 
 [tool.mypy]
 strict = true
 files = ["src"]
+
+[[tool.mypy.overrides]]
+# mutagen ships no type hints
+module = "overture.tagio.*"
+disallow_untyped_calls = false
