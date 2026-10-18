@@ -28,7 +28,6 @@ Flow: edit / batch rule / enrichment -> TagPatch -> Changeset (staged) -> previe
 - Safety: a scan refuses (changing nothing) if a root is missing or an indexed root now holds
   no audio (unmounted volume); rows under a directory that errored during the walk are never
   deleted; unreadable files are reported, not fatal.
-- Not yet handled: detecting moves/renames (they appear as remove + add).
 - Search is FTS5 (prefix, accent-insensitive) kept in sync by triggers. Lists use keyset
   pagination (`cursor` is an opaque string). Album identity: MusicBrainz release id, else
   album artist + album title, else the folder (`domain/normalize.py`).
