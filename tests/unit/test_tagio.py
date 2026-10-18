@@ -26,7 +26,7 @@ FULL = {
 }
 
 
-@pytest.fixture(params=["flac_file", "mp3_file"])
+@pytest.fixture(params=["flac_file", "mp3_file", "ogg_file", "opus_file", "m4a_file"])
 def audio(request: pytest.FixtureRequest) -> Path:
     return request.getfixturevalue(request.param)
 

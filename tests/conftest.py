@@ -49,6 +49,21 @@ def mp3_file(tmp_path: Path) -> Path:
 
 
 @pytest.fixture
+def ogg_file(tmp_path: Path) -> Path:
+    return Path(shutil.copy(FIXTURES / "silent.ogg", tmp_path / "song.ogg"))
+
+
+@pytest.fixture
+def opus_file(tmp_path: Path) -> Path:
+    return Path(shutil.copy(FIXTURES / "silent.opus", tmp_path / "song.opus"))
+
+
+@pytest.fixture
+def m4a_file(tmp_path: Path) -> Path:
+    return Path(shutil.copy(FIXTURES / "silent.m4a", tmp_path / "song.m4a"))
+
+
+@pytest.fixture
 def engine(tmp_path: Path) -> Iterator[Engine]:
     eng = make_engine(Settings(data_dir=tmp_path / "data"))
     init_db(eng)

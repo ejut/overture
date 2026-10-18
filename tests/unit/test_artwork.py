@@ -23,9 +23,9 @@ def put(data: bytes) -> str:
     return get_store().put_validated(data).sha
 
 
-@pytest.fixture(params=["flac", "mp3"])
-def audio(request: pytest.FixtureRequest, flac_file: Path, mp3_file: Path) -> Path:
-    return flac_file if request.param == "flac" else mp3_file
+@pytest.fixture(params=["flac_file", "mp3_file", "ogg_file", "opus_file", "m4a_file"])
+def audio(request: pytest.FixtureRequest) -> Path:
+    return Path(request.getfixturevalue(request.param))
 
 
 def test_embed_read_replace_and_clear_cover(audio: Path) -> None:
