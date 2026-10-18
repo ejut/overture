@@ -82,4 +82,27 @@ def test_scale(engine: Engine, tmp_path: Path) -> None:
         hits = queries.search_tracks(s, "album 99 track")
         print(f"search: {len(hits)} hits in {(time.perf_counter() - t0) * 1000:.0f}ms")
 
+    # Sorted listings: first page, a page deep in the list, and a full walk, per sort order.
+    with Session(engine) as s:
+        for sort in ("title", "artist", "album"):
+            t0 = time.perf_counter()
+            first_page = queries.list_tracks(s, limit=100, sort=sort)
+            first_ms = (time.perf_counter() - t0) * 1000
+            cursor, deep_ms, n = first_page.next_cursor, 0.0, 1
+            while cursor is not None and n < 500:
+                t0 = time.perf_counter()
+                page = queries.list_tracks(s, cursor=cursor, limit=100, sort=sort)
+                deep_ms = (time.perf_counter() - t0) * 1000
+                cursor = page.next_cursor
+                n += 1
+            print(f"sort {sort}: first page {first_ms:.0f}ms, page {n} {deep_ms:.0f}ms")
+
+    from overture.audit.runner import run_audit
+
+    t0 = time.perf_counter()
+    audit = run_audit(engine)
+    print(
+        f"audit: {audit.findings} findings over {audit.tracks} tracks in {time.perf_counter() - t0:.1f}s"
+    )
+
     assert again_s < first_s
