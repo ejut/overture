@@ -6,13 +6,81 @@ from typing import Any
 
 from sqlalchemy import Engine, select
 
+from overture.artwork.store import ArtworkError, get_store, normalize
+from overture.audit.checks import FOLDER_IMAGE, FROM_TRACK
 from overture.changes import engine as changes
 from overture.db.tables import Track
 from overture.domain.models import TagPatch
+from overture.tagio.base import TagError
+from overture.tagio.registry import get_handler
 
 
 class NoFixError(changes.ChangesetError):
     """None of the findings has an automatic fix (or its tracks are gone)."""
+
+
+_FOLDER_NAMES = ("cover", "folder", "front", "album", "albumart")
+_FOLDER_EXTS = (".jpg", ".jpeg", ".png")
+FOLDER_IMAGE_MAX_PX = 1000
+
+
+def _folder_image(folder: Path) -> bytes | None:
+    """The folder's cover image (normalized to a 1000 px JPEG), if it has one."""
+    try:
+        names = {e.name.lower(): e for e in folder.iterdir() if e.is_file()}
+    except OSError:
+        return None
+    for stem in _FOLDER_NAMES:
+        for ext in _FOLDER_EXTS:
+            entry = names.get(stem + ext)
+            if entry is None:
+                continue
+            try:
+                return normalize(entry.read_bytes(), max_px=FOLDER_IMAGE_MAX_PX, jpeg=True)
+            except (OSError, ArtworkError):
+                continue
+    return None
+
+
+class _CoverResolver:
+    """Turns the `cover` placeholders of fixes into stored image ids, reading each source once."""
+
+    def __init__(self, paths: dict[int, str], engine: Engine) -> None:
+        self._paths = paths
+        self._engine = engine
+        self._cache: dict[str, str | None] = {}
+
+    def _store(self, key: str, data: bytes | None) -> str | None:
+        if key not in self._cache:
+            self._cache[key] = get_store().put_validated(data).sha if data else None
+        return self._cache[key]
+
+    def resolve(self, track_id: int, marker: str) -> str | None:
+        if marker == FOLDER_IMAGE:
+            folder = Path(self._paths[track_id]).parent
+            key = f"folder:{folder}"
+            if key not in self._cache:
+                self._store(key, _folder_image(folder))
+            return self._cache[key]
+        if marker.startswith(FROM_TRACK):
+            source = int(marker[len(FROM_TRACK) :])
+            key = f"track:{source}"
+            if key not in self._cache:
+                data = None
+                path = self._source_path(source)
+                if path:
+                    try:
+                        found = get_handler(Path(path)).read_cover(Path(path))
+                        data = normalize(found[0]) if found else None
+                    except (TagError, OSError, ArtworkError):
+                        data = None
+                self._store(key, data)
+            return self._cache[key]
+        return marker  # an ordinary image id
+
+    def _source_path(self, track_id: int) -> str | None:
+        with self._engine.connect() as conn:
+            return conn.execute(select(Track.path).where(Track.id == track_id)).scalar()
 
 
 def stage_fixes(
@@ -34,10 +102,19 @@ def stage_fixes(
             rows = conn.execute(select(Track.id, Track.path).where(Track.id.in_(ids[i : i + 500])))
             paths.update({tid: p for tid, p in rows})
 
+    resolver = _CoverResolver(paths, engine)
     patches = []
     for tid, entry in merged.items():
         if tid not in paths:
             continue  # the track vanished since the audit
+        if "cover" in entry["set"]:
+            cover = resolver.resolve(tid, entry["set"]["cover"])
+            if cover is None:
+                del entry["set"]["cover"]  # no image to use: leave the cover alone
+            else:
+                entry["set"]["cover"] = cover
+        if not entry["set"] and not entry["clear"]:
+            continue
         clear = [f for f in entry["clear"] if f not in entry["set"]]
         set_ = {f: v for f, v in entry["set"].items() if f not in clear}
         patches.append(TagPatch(path=Path(paths[tid]), set=set_, clear=clear))

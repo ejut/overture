@@ -12,6 +12,11 @@ from typing import Any
 
 SEVERITIES = ("error", "warning", "info")
 
+# Placeholders a fix may use as the value of `cover`; resolved when the fix is staged, because
+# the index knows image hashes but not the images (see audit/fixes.py).
+FOLDER_IMAGE = "@folder"  # cover.jpg, folder.jpg... in the track's folder
+FROM_TRACK = "@from:"  # "@from:<track id>": the cover embedded in that track
+
 
 @dataclass(frozen=True)
 class Row:

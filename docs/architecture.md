@@ -179,6 +179,8 @@ browsed per check in the Audit tab.
 | Check | What it flags | Fix |
 |---|---|---|
 | `missing_title/artist/album/track_number/date/genre` | Basic tags absent | none |
+| `missing_cover` | No embedded cover | embed `cover.jpg`/`folder.jpg`/`front.jpg` from the track's folder (shrunk to 1000 px JPEG); folders without one are skipped |
+| `cover_mismatch` | One album, different covers (or only some tracks have one) | copy the most common cover, if it has a clear majority |
 | `whitespace` | Repeated spaces or tabs inside a value | collapse |
 | `invalid_date` | Not `YYYY`, `YYYY-MM` or `YYYY-MM-DD` | for simple separators (`2019/5/1`) |
 | `artist_spelling` | One artist spelled several ways (case, accents, punctuation) | most common spelling, if it has a clear majority |
@@ -212,8 +214,9 @@ with no extra machinery. Other pictures (back cover, booklet) are left alone.
   JPEG, Pillow) are cached under `<data_dir>/thumbs`.
 - **Viewing:** `GET /api/tracks/{id}/art` and `GET /api/albums/art?album_key=` extract the image from
   the file the first time (ETag/304 afterwards); `GET /api/albums` includes a `cover` flag.
-- **Audit:** `missing_cover` and `cover_mismatch` (an album whose tracks embed different images, or
-  only some of them).
+- **Audit:** `missing_cover` and `cover_mismatch`, both with staged fixes (embed the folder image; copy the
+  majority cover). Fixes carry placeholders (`@folder`, `@from:<track id>`) that are resolved to stored images
+  when the fix is staged, since the index only knows image hashes.
 - Upgrading re-reads every file once (migration 0006 zeroes the stored mtimes) to fill in the hashes.
 
 Not built: fetching covers from the web, picking `cover.jpg` from the folder, resizing on embed.

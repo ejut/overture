@@ -322,3 +322,64 @@ def test_compilation_flag_detects_many_artist_albums_and_fixes_them(
     run_audit(engine)
     assert findings(engine, "compilation_flag") == []
     del solo
+
+
+def test_missing_cover_fix_embeds_the_folder_image_and_skips_folders_without_one(
+    engine: Engine, library: Library
+) -> None:
+    import io
+
+    from PIL import Image
+
+    from overture.audit.fixes import stage_fixes
+
+    with_art = [
+        library.add(f"A/{i}.flac", title=f"t{i}", artists=["X"], album="A") for i in range(3)
+    ]
+    bare = library.add("B/1.flac", title="b", artists=["Y"], album="B")
+    out = io.BytesIO()
+    Image.new("RGB", (1800, 1200), "green").save(out, "PNG")
+    (library.root / "A" / "Cover.PNG").write_bytes(
+        out.getvalue()
+    )  # name and extension case ignored
+    audit(engine, library)
+    with engine.connect() as conn:
+        rows = repo.fixable_for_check(conn, "missing_cover", None, 100)
+    assert len(rows) == 4
+    cs_id = stage_fixes(engine, rows, [library.root], label="covers")
+    assert cs.summary(engine, cs_id).counts == {
+        "pending": 3
+    }  # the folder without an image is skipped
+    cs.apply(engine, cs_id)
+    covers = {read_tags(p).cover for p in with_art}
+    assert len(covers) == 1 and None not in covers and read_tags(bare).cover is None
+    from overture.artwork.store import get_store, inspect
+
+    info = inspect(get_store().get(covers.pop()) or b"")
+    assert (info.mime, info.width) == ("image/jpeg", 1000)  # shrunk and converted
+
+
+def test_cover_mismatch_fix_copies_the_majority_cover(engine: Engine, library: Library) -> None:
+    from overture.audit.fixes import stage_fixes
+
+    paths = album(
+        library, "Mixed", 4, artists=["B"], album_artists=["B"], date="2000", genres=["g"]
+    )
+    red = with_cover(paths[:2], "red")
+    with_cover(paths[2:3], "blue")  # minority; the fourth has none
+    audit(engine, library)
+    (finding,) = findings(engine, "cover_mismatch")
+    assert len(finding["fix"]) == 2
+    with engine.connect() as conn:
+        row = repo.get(conn, finding["id"])
+    cs.apply(engine, stage_fixes(engine, [row], [library.root], label="covers"))
+    assert {read_tags(p).cover for p in paths} == {red}
+
+    tied = album(library, "Tied", 2, artists=["B"], album_artists=["B"], date="2000", genres=["g"])
+    with_cover(tied[:1], "red")
+    with_cover(tied[1:], "blue")
+    run_audit(engine)  # no scan needed: the tied album is not indexed, so rescan first
+    scan(engine, [library.root])
+    run_audit(engine)
+    tied_finding = [f for f in findings(engine, "cover_mismatch") if "Tied" in f["message"]][0]
+    assert tied_finding["fix"] is None  # no clear majority, no guess
