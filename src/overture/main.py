@@ -2,6 +2,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 
 from overture.api.routes import changesets, health, integrations, jobs, library, tracks
 from overture.config import get_settings
@@ -41,6 +42,9 @@ def create_app() -> FastAPI:
         integrations.router,
     ):
         app.include_router(router, prefix="/api")
+    web = get_settings().web_dir
+    if (web / "index.html").is_file():  # mounted last so it never shadows /api
+        app.mount("/", StaticFiles(directory=web, html=True), name="web")
     return app
 
 

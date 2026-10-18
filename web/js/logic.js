@@ -1,0 +1,78 @@
+// Pure helpers (no DOM), unit-tested with `node --test web/test`.
+
+export const FIELDS = [
+  { key: "title", label: "Title" },
+  { key: "artists", label: "Artists", list: true },
+  { key: "album", label: "Album" },
+  { key: "album_artists", label: "Album artist", list: true },
+  { key: "genres", label: "Genres", list: true },
+  { key: "track_number", label: "Track #", int: true },
+  { key: "track_total", label: "Track total", int: true },
+  { key: "disc_number", label: "Disc #", int: true },
+  { key: "disc_total", label: "Disc total", int: true },
+  { key: "date", label: "Date" },
+  { key: "musicbrainz_recordingid", label: "MB recording" },
+  { key: "musicbrainz_albumid", label: "MB release" },
+];
+
+const LIST_SEP = ";";
+
+export function formatValue(field, value) {
+  if (value == null) return "";
+  return field.list ? value.join(`${LIST_SEP} `) : String(value);
+}
+
+export function parseValue(field, text) {
+  const t = text.trim();
+  if (field.list) return t.split(LIST_SEP).map((s) => s.trim()).filter(Boolean);
+  return t;
+}
+
+/** The value shared by all tracks for a field: {same, value} (value is "" when mixed/empty). */
+export function commonValue(tracks, field) {
+  const shown = tracks.map((t) => formatValue(field, t.tags[field.key]));
+  const first = shown[0] ?? "";
+  const same = shown.every((s) => s === first);
+  return { same, value: same ? first : "" };
+}
+
+/**
+ * Build changeset patches. `edits` maps field key -> {text} or {clear: true}; untouched
+ * fields are absent. An empty text also means "remove the tag".
+ */
+export function buildPatches(tracks, edits) {
+  const set = {};
+  const clear = [];
+  for (const field of FIELDS) {
+    const edit = edits[field.key];
+    if (!edit) continue;
+    const value = edit.clear ? "" : edit.text;
+    if (value.trim() === "") clear.push(field.key);
+    else set[field.key] = parseValue(field, value);
+  }
+  return tracks.map((t) => ({ path: t.path, set: { ...set }, clear: [...clear] }));
+}
+
+/** Indexes between two rows, inclusive, whichever order. */
+export function rangeBetween(a, b) {
+  const [lo, hi] = a <= b ? [a, b] : [b, a];
+  return Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
+}
+
+export const baseName = (path) => path.slice(path.lastIndexOf("/") + 1);
+export const dirName = (path) => path.slice(0, Math.max(0, path.lastIndexOf("/")));
+export const extension = (path) => {
+  const name = baseName(path);
+  const i = name.lastIndexOf(".");
+  return i > 0 ? name.slice(i + 1).toLowerCase() : "";
+};
+
+export function trackLabel(t) {
+  const n = t.track_number ? `${t.disc_number ? `${t.disc_number}-` : ""}${t.track_number}` : "";
+  return n;
+}
+
+export function describeValue(v) {
+  if (v == null) return "∅";
+  return Array.isArray(v) ? v.join("; ") : String(v);
+}

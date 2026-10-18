@@ -1,0 +1,68 @@
+import { api } from "./api.js";
+import { h } from "./dom.js";
+
+/** Polls active jobs, shows progress in the header and announces finished ones. */
+export function jobTracker(indicator, { onDone, toast }) {
+  let known = new Map(); // id -> last seen job
+  let timer = null;
+
+  async function poll() {
+    let active = [];
+    try {
+      active = await api("/jobs?active=true");
+    } catch { /* server restarting; try again */ }
+    const now = new Map(active.map((j) => [j.id, j]));
+    for (const [id, job] of known) {
+      if (!now.has(id)) finished(id, job);
+    }
+    known = now;
+    render(active);
+    timer = setTimeout(poll, active.length ? 700 : 4000);
+  }
+
+  async function finished(id, last) {
+    try {
+      const job = await api(`/jobs/${id}`);
+      const text = describe(job);
+      toast(text, job.status === "failed");
+      onDone(job);
+    } catch {
+      onDone(last);
+    }
+  }
+
+  function render(active) {
+    indicator.classList.toggle("on", active.length > 0);
+    if (!active.length) return indicator.replaceChildren();
+    const job = active[0];
+    const label = `${job.kind.replace("_", " ")}${job.status === "queued" ? " (queued)" : ""}`;
+    indicator.replaceChildren(
+      label,
+      job.total ? h("progress", { max: job.total, value: job.progress }) : null,
+      job.total ? `${job.progress}/${job.total}` : null,
+      active.length > 1 ? `+${active.length - 1}` : null,
+    );
+  }
+
+  return {
+    start: poll,
+    /** Follow a job we just started, even if it finishes before the next poll sees it. */
+    track(job) {
+      known.set(job.id, job);
+      clearTimeout(timer);
+      return poll();
+    },
+  };
+}
+
+export function describe(job) {
+  const r = job.result ?? {};
+  const name = job.kind.replace("_", " ");
+  if (job.status === "failed") return `${name} failed: ${job.error}`;
+  if (job.status === "cancelled") return `${name} cancelled`;
+  if (job.kind === "scan" || job.kind === "reconcile") {
+    return `${name}: ${r.added} added, ${r.updated} updated, ${r.removed} removed, ${r.moved} moved`;
+  }
+  if (r.status) return `${name}: ${r.done} done, ${r.conflicts} conflicts, ${r.failed} failed`;
+  return `${name} finished`;
+}

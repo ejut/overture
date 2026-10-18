@@ -154,9 +154,15 @@ def summary(engine: Engine, cs_id: int) -> Summary:
         )
 
 
-def list_changesets(engine: Engine, *, before_id: int | None = None, limit: int = 50) -> list[Any]:
+def list_changesets(
+    engine: Engine, *, before_id: int | None = None, limit: int = 50
+) -> list[Summary]:
     with engine.connect() as conn:
-        return repo.list_page(conn, before_id, limit)
+        rows = repo.list_page(conn, before_id, limit)
+        counts = repo.counts_for(conn, [r.id for r in rows])
+    return [
+        Summary(r.id, r.label, r.status, r.created_at, r.updated_at, counts[r.id]) for r in rows
+    ]
 
 
 def preview(

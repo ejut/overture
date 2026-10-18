@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     navidrome_user: str | None = None
     navidrome_password: str | None = None
 
+    web_dir: Path = Path("web")  # the UI; served at / when it contains index.html
+
     musicbrainz_user_agent: str = "Overture/0.1"
 
     scan_workers: int = 4

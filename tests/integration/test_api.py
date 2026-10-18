@@ -98,7 +98,8 @@ def test_changeset_roundtrip(
 
     wait_job(client, client.post(f"/api/changesets/{cs_id}/undo"))
     assert client.get(f"/api/changesets/{cs_id}").json()["status"] == "undone"
-    assert client.get("/api/changesets").json()[0]["status"] == "undone"
+    listed = client.get("/api/changesets").json()[0]
+    assert listed["status"] == "undone" and listed["counts"] == {"undone": 1}
     assert client.get("/api/changesets/999").status_code == 404
 
     monkeypatch.setenv("OVERTURE_READ_ONLY", "true")
@@ -147,3 +148,40 @@ def test_navidrome_endpoints(client: TestClient, monkeypatch: pytest.MonkeyPatch
     r = client.post("/api/integrations/navidrome/rescan")
     assert r.status_code == 502 and "t=" not in r.json()["detail"]
     assert client.get("/api/integrations/navidrome").json()["last_rescan"]["ok"] is False
+
+
+def test_web_ui_is_served_without_shadowing_the_api(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    web = tmp_path / "web"
+    web.mkdir()
+    (web / "index.html").write_text("<title>Overture</title>")
+    monkeypatch.setenv("OVERTURE_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("OVERTURE_WEB_DIR", str(web))
+    get_settings.cache_clear()
+    get_engine.cache_clear()
+    from overture.main import create_app
+
+    try:
+        with TestClient(create_app()) as c:
+            assert "Overture" in c.get("/").text
+            assert c.get("/api/health").json()["status"] == "ok"
+            assert c.get("/api/nope").status_code == 404
+    finally:
+        get_engine().dispose()
+        get_settings.cache_clear()
+        get_engine.cache_clear()
+
+
+def test_repo_web_ui_references_existing_files() -> None:
+    import re
+
+    web = Path(__file__).parents[2] / "web"
+    index = (web / "index.html").read_text()
+    for ref in re.findall(r'(?:href|src)="([^"]+)"', index):
+        if ref.startswith("data:"):
+            continue
+        assert (web / ref).is_file(), ref
+    for module in (web / "js").glob("*.js"):
+        for imp in re.findall(r'from "\./([^"]+)"', module.read_text()):
+            assert (web / "js" / imp).is_file(), f"{module.name} imports {imp}"

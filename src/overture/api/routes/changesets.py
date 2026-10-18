@@ -54,8 +54,7 @@ def list_changesets(
     limit: int = Query(50, ge=1, le=200),
     engine: Engine = Depends(engine_dep),
 ) -> list[ChangesetOut]:
-    rows = changes.list_changesets(engine, before_id=before_id, limit=limit)
-    return [ChangesetOut(**r._mapping) for r in rows]
+    return [_out(s) for s in changes.list_changesets(engine, before_id=before_id, limit=limit)]
 
 
 @router.get("/{cs_id}", response_model=ChangesetOut)

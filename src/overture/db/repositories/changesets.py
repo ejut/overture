@@ -39,6 +39,18 @@ def counts(conn: Connection, cs_id: int) -> dict[str, int]:
     return {status: n for status, n in rows}
 
 
+def counts_for(conn: Connection, cs_ids: Sequence[int]) -> dict[int, dict[str, int]]:
+    out: dict[int, dict[str, int]] = {i: {} for i in cs_ids}
+    rows = conn.execute(
+        select(ChangesetItem.changeset_id, ChangesetItem.status, func.count())
+        .where(ChangesetItem.changeset_id.in_(list(cs_ids)))
+        .group_by(ChangesetItem.changeset_id, ChangesetItem.status)
+    )
+    for cs_id, status, n in rows:
+        out[cs_id][status] = n
+    return out
+
+
 def items_page(
     conn: Connection, cs_id: int, *, after_id: int, limit: int, statuses: Sequence[str] = ()
 ) -> list[Row[Any]]:
