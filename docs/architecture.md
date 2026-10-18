@@ -204,7 +204,7 @@ stores `tags.cover`, the SHA-1 of the image bytes, so audits, diffs and drift ch
 with no extra machinery. Other pictures (back cover, booklet) are left alone.
 
 - **Edits go through changesets.** Upload an image (`POST /api/artwork`, raw JPEG/PNG body, 16 MB,
-  10000 px) to get its id, then stage `{"set": {"cover": "<id>"}}` or `{"clear": ["cover"]}`.
+  10000 px; `?max_px=1000&jpeg=true` shrinks and/or converts it first, which the UI does by default) to get its id, then stage `{"set": {"cover": "<id>"}}` or `{"clear": ["cover"]}`.
   Before replacing or removing a cover, the write saves the old image, which is what makes cover
   edits undoable like everything else.
 - **Blob store:** `<data_dir>/artwork/ab/<sha1>`, content-addressed and immutable, so images are

@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from overture.api.deps import current_user, require_admin, session_dep
 from overture.artwork import thumbs
-from overture.artwork.store import MAX_BYTES, ArtworkError, get_store
+from overture.artwork.store import MAX_BYTES, ArtworkError, get_store, normalize
 from overture.db.tables import Track
 from overture.tagio.base import TagError
 from overture.tagio.registry import get_handler
@@ -120,8 +120,14 @@ def artwork(sha: str, size: Size = None) -> Response:
 @router.post(
     "/artwork", response_model=UploadOut, status_code=201, dependencies=[Depends(require_admin)]
 )
-async def upload(request: Request) -> UploadOut:
-    """Upload a JPEG or PNG (raw request body). Use the returned `sha` as a `cover` edit."""
+async def upload(
+    request: Request,
+    max_px: int | None = Query(None, ge=64, le=10000, description="shrink to fit this many pixels"),
+    jpeg: bool = Query(False, description="re-encode as JPEG"),
+) -> UploadOut:
+    """Upload a JPEG or PNG (raw request body), optionally shrunk and/or converted to JPEG.
+
+    Use the returned `sha` as a `cover` edit."""
     declared = request.headers.get("content-length")
     if declared and declared.isdigit() and int(declared) > MAX_BYTES:
         raise HTTPException(413, "image too large")
@@ -131,7 +137,7 @@ async def upload(request: Request) -> UploadOut:
         if len(body) > MAX_BYTES:
             raise HTTPException(413, "image too large")
     try:
-        info = get_store().put_validated(bytes(body))
+        info = get_store().put_validated(normalize(bytes(body), max_px=max_px, jpeg=jpeg))
     except ArtworkError as exc:
         raise HTTPException(422, str(exc)) from exc
     return UploadOut(

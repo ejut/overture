@@ -50,11 +50,14 @@ export function editorPanel(selection, { onStaged, toast }) {
       } else if (mixed) {
         caption = "Covers differ across the selection";
       }
+      const shrink = h("input", { type: "checkbox", checked: true });
       const file = h("input", { type: "file", accept: "image/jpeg,image/png", style: "display:none" });
       file.addEventListener("change", async () => {
         if (!file.files[0]) return;
         try {
-          edits.cover = { sha: (await upload("/artwork", file.files[0])).sha };
+          // Big PNGs bloat every file they are embedded in: shrink and convert unless asked not to.
+          const query = shrink.checked ? "?max_px=1000&jpeg=true" : "";
+          edits.cover = { sha: (await upload(`/artwork${query}`, file.files[0])).sha };
           render();
         } catch (err) {
           errorBox.textContent = err.message;
@@ -64,6 +67,7 @@ export function editorPanel(selection, { onStaged, toast }) {
         src ? h("img", { src, class: "cover-img", alt: "cover" }) : h("div", { class: "cover-img none" }, "♪"),
         h("div", {},
           h("div", { class: "muted" }, caption),
+          h("label", { class: "check muted", title: "Fit within 1000 px and store as JPEG" }, shrink, " shrink to 1000 px JPEG"),
           h("div", { class: "row" },
             h("button", { onclick: () => file.click() }, "Choose image…"),
             h("button", { class: "danger", onclick: () => { edits.cover = { clear: true }; render(); } }, "Remove"),

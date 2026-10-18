@@ -58,6 +58,32 @@ def inspect(data: bytes) -> ImageInfo:
     return ImageInfo(sha1(data), _FORMATS[fmt], width, height, len(data))
 
 
+def normalize(data: bytes, *, max_px: int | None = None, jpeg: bool = False) -> bytes:
+    """Optionally shrink an image to fit `max_px` on its longest side and/or re-encode it as a
+    JPEG (transparent areas become white). Returns the input untouched when nothing is asked
+    for, or when it is already small enough and in the requested format."""
+    info = inspect(data)  # validates before any decoding work
+    needs_resize = bool(max_px) and max(info.width, info.height) > (max_px or 0)
+    needs_convert = jpeg and info.mime != "image/jpeg"
+    if not (needs_resize or needs_convert):
+        return data
+    with Image.open(io.BytesIO(data)) as source:
+        img = source.copy()
+    if max_px and needs_resize:
+        img.thumbnail((max_px, max_px), Image.Resampling.LANCZOS)
+    out = io.BytesIO()
+    if jpeg or info.mime == "image/jpeg":
+        if img.mode in ("RGBA", "LA", "P"):
+            rgba = img.convert("RGBA")
+            background = Image.new("RGB", rgba.size, "white")
+            background.paste(rgba, mask=rgba.getchannel("A"))
+            img = background
+        img.convert("RGB").save(out, "JPEG", quality=90, optimize=True)
+    else:
+        img.save(out, "PNG", optimize=True)
+    return out.getvalue()
+
+
 def sniff_mime(data: bytes) -> str:
     """MIME type from magic bytes, for images that came out of files (not validated)."""
     if data.startswith(b"\x89PNG\r\n\x1a\n"):

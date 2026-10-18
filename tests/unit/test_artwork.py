@@ -144,3 +144,41 @@ def test_store_is_content_addressed_and_safe_against_bad_ids() -> None:
     assert store.put(b"hello") == sha
     for bad in ("../../etc/passwd", "", "ZZ" * 20, "a" * 39):
         assert store.get(bad) is None and not store.exists(bad)
+
+
+def test_normalize_shrinks_converts_and_leaves_good_images_alone() -> None:
+    from overture.artwork.store import normalize
+
+    big_png = image(fmt="PNG", size=(2000, 1000))
+    small_jpeg = image(size=(100, 50))
+    assert (
+        normalize(small_jpeg) is small_jpeg
+        and normalize(small_jpeg, max_px=500, jpeg=True) is small_jpeg
+    )
+
+    shrunk = normalize(big_png, max_px=500)
+    info = inspect(shrunk)
+    assert (info.mime, info.width, info.height) == ("image/png", 500, 250)
+
+    converted = inspect(normalize(big_png, max_px=1000, jpeg=True))
+    assert (converted.mime, converted.width) == ("image/jpeg", 1000)
+    assert inspect(normalize(big_png, jpeg=True)).width == 2000  # converted without resizing
+    assert len(normalize(big_png, max_px=500, jpeg=True)) < len(big_png)
+
+    out = io.BytesIO()
+    Image.new("RGBA", (40, 40), (255, 0, 0, 0)).save(out, "PNG")  # fully transparent
+    flat = Image.open(io.BytesIO(normalize(out.getvalue(), jpeg=True)))
+    assert flat.mode == "RGB" and flat.getpixel((5, 5))[0] > 240  # transparency became white
+
+
+def test_upload_endpoint_applies_normalization(client) -> None:  # type: ignore[no-untyped-def]
+    big = image(fmt="PNG", size=(1600, 800))
+    r = client.post(
+        "/api/artwork?max_px=800&jpeg=true", content=big, headers={"content-type": "image/png"}
+    )
+    assert r.status_code == 201
+    body = r.json()
+    assert (body["mime"], body["width"], body["height"]) == ("image/jpeg", 800, 400)
+    assert (
+        client.post("/api/artwork?max_px=10", content=big).status_code == 422
+    )  # below the minimum
