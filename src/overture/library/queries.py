@@ -158,11 +158,41 @@ class SearchError(ValueError):
     """The query used a filter incorrectly (message is safe to show)."""
 
 
-def search_tracks(session: Session, query: str, *, limit: int = 50) -> list[Track]:
-    """Search; see library.search for the query language. Plain words rank by relevance."""
+def search_page(
+    session: Session, query: str, *, cursor: str | None = None, limit: int = 100
+) -> TrackPage:
+    """One page of search results; see library.search for the query language.
+
+    Text queries are ordered by relevance, filter-only queries by path; either way the cursor
+    carries the last row's sort value plus its id, so pages are exact and cost the same at any
+    depth."""
     parsed = search.parse(query)
     if parsed.errors:
         raise SearchError("; ".join(parsed.errors))
     if parsed.fts is None and not parsed.filters:
-        return []
-    return list(session.scalars(search.search_statement(parsed, _clamp(limit))))
+        return TrackPage([], None)
+    limit = _clamp(limit)
+    ranked = parsed.fts is not None
+    stmt = search.search_statement(parsed, limit + 1)
+    if ranked:
+        stmt = stmt.add_columns(_fts.c.rank).order_by(None).order_by(_fts.c.rank, Track.id)
+        order = tuple_(_fts.c.rank, Track.id)
+    else:
+        stmt = stmt.order_by(None).order_by(Track.path, Track.id)
+        order = tuple_(Track.path, Track.id)
+    if cursor is not None:
+        after = decode_cursor(cursor, 1)
+        stmt = stmt.where(order > tuple_(*after))
+    rows = list(session.execute(stmt))
+    more = len(rows) > limit
+    rows = rows[:limit]
+    if not rows:
+        return TrackPage([], None)
+    last = rows[-1]
+    next_cursor = encode_cursor([last[1] if ranked else last[0].path, last[0].id]) if more else None
+    return TrackPage([r[0] for r in rows], next_cursor)
+
+
+def search_tracks(session: Session, query: str, *, limit: int = 50) -> list[Track]:
+    """The first page of a search (relevance order for text queries)."""
+    return search_page(session, query, limit=limit).items

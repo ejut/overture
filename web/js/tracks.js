@@ -2,8 +2,6 @@ import { api, qs } from "./api.js";
 import { grid } from "./grid.js";
 import { extension, rangeBetween, trackLabel } from "./logic.js";
 
-const SEARCH_LIMIT = 500;
-
 /** Track table for the whole library, one album, or search results. */
 export function tracksView({ albumKey, q, ids, sort = "path", dir = "asc" }, selection, toast) {
   let anchor = null;
@@ -23,8 +21,8 @@ export function tracksView({ albumKey, q, ids, sort = "path", dir = "asc" }, sel
     onError: (err) => toast(err.message, true),
     fetch: async (cursor) => {
       if (q) {
-        const items = await api(`/search${qs({ q, limit: SEARCH_LIMIT })}`);
-        return { items, next: null };
+        const found = await api(`/search${qs({ q, cursor, limit: 200 })}`);
+        return { items: found.items, next: found.next_cursor };
       }
       const page = await api(`/tracks${qs({ cursor, limit: 200, album_key: albumKey, ids, sort, dir })}`);
       return { items: page.items, next: page.next_cursor };

@@ -2,8 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from overture.api.deps import current_user, session_dep
-from overture.api.schemas import TrackOut, TrackPageOut
-from overture.db.tables import Track
+from overture.api.schemas import TrackPageOut
 from overture.library import queries
 
 router = APIRouter(tags=["tracks"], dependencies=[Depends(current_user)])
@@ -41,15 +40,18 @@ def list_tracks(
         raise HTTPException(422, str(exc)) from exc
 
 
-@router.get("/search", response_model=list[TrackOut])
+@router.get("/search", response_model=TrackPageOut)
 def search(
     q: str,
-    limit: int = Query(50, ge=1, le=queries.MAX_LIMIT),
+    cursor: str | None = None,
+    limit: int = Query(100, ge=1, le=queries.MAX_LIMIT),
     session: Session = Depends(session_dep),
-) -> list[Track]:
-    """Full-text search over title, artist, album and path (prefix and accent-insensitive), best
-    match first."""
+) -> queries.TrackPage:
+    """Search with qualifiers (artist:, year:1990..1999, genre:, has:cover, ...), keyset-paginated.
+
+    Plain words are prefix-matched over title, artist, album and path, best match first.
+    """
     try:
-        return queries.search_tracks(session, q, limit=limit)
-    except queries.SearchError as exc:
+        return queries.search_page(session, q, cursor=cursor, limit=limit)
+    except ValueError as exc:  # a misused filter, or a cursor from another query
         raise HTTPException(422, str(exc)) from exc

@@ -138,3 +138,37 @@ def test_search_api_reports_filter_errors(client, tmp_path, monkeypatch) -> None
     r = client.get("/api/search", params={"q": "year:abc"})
     assert r.status_code == 422 and "year" in r.json()["detail"]
     assert client.get("/api/search", params={"q": "has:cover"}).status_code == 200
+
+
+def test_search_pages_are_exact_for_ranked_and_filter_only_queries(
+    engine: Engine, library: Library
+) -> None:
+    for i in range(25):
+        library.add(f"{i:02d}.flac", title=f"Song {i % 5}", artists=["Band"], album=f"Album {i}")
+    scan(engine, [library.root])
+
+    def walk(q: str, limit: int) -> list[int]:
+        ids: list[int] = []
+        cursor = None
+        with Session(engine) as s:
+            while True:
+                page = queries.search_page(s, q, cursor=cursor, limit=limit)
+                ids += [t.id for t in page.items]
+                cursor = page.next_cursor
+                if cursor is None:
+                    return ids
+
+    ranked = walk("song", 4)  # many equal ranks: the id tie-break keeps pages exact
+    assert len(ranked) == 25 == len(set(ranked))
+    assert walk("missing:genre", 7) == walk("missing:genre", 100)  # same order at any page size
+    filtered = walk("artist:band", 6)
+    assert len(filtered) == 25 == len(set(filtered))
+    assert len(walk("missing:cover", 10)) == 25
+    with Session(engine) as s:
+        with pytest.raises(ValueError):
+            queries.search_page(s, "missing:cover", cursor="bogus")
+        text_cursor = queries.search_page(s, "song", limit=3).next_cursor
+        assert (
+            text_cursor
+            and len(queries.search_page(s, "song", cursor=text_cursor, limit=3).items) == 3
+        )

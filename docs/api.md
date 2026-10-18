@@ -49,7 +49,7 @@ cookie from `POST /api/auth/login`.
 | GET | `/api/jobs/{job_id}/events` | user | Server-sent events: one `job` event per change in status or progress. |
 | GET | `/api/ops` | user | Available operations and their titles. |
 | POST | `/api/ops/{name}` | admin | Stage a batch operation on the given tracks as a changeset (nothing is written yet). |
-| GET | `/api/search` | user | Full-text search over title, artist, album and path (prefix and accent-insensitive), best match first. |
+| GET | `/api/search` | user | Search with qualifiers (artist:, year:1990..1999, genre:, has:cover, ...), keyset-paginated. |
 | GET | `/api/stats` | user | Library totals and breakdowns (cached for 30 seconds). |
 | GET | `/api/tracks` | user | Tracks, keyset-paginated; filter by album, artist, folder or ids, sort by path, title, artist, album, album artist or track. |
 | GET | `/api/tracks/{track_id}/art` | user | The embedded cover of one track (optionally as a thumbnail). |

@@ -34,7 +34,7 @@ def test_browse_and_search(client: TestClient, tmp_path: Path) -> None:
     assert [(a["album"], a["track_count"]) for a in albums] == [("LP", 5)]
 
     # words only: the temp path is indexed too and contains digits that would match "3"
-    hits = client.get("/api/search", params={"q": "charl"}).json()
+    hits = client.get("/api/search", params={"q": "charl"}).json()["items"]
     assert [h["title"] for h in hits] == ["Charlie"]
     assert client.get("/api/tracks", params={"limit": 9999}).status_code == 422
 
@@ -64,7 +64,7 @@ def test_changeset_roundtrip(
 
     job = wait_job(client, client.post(f"/api/changesets/{cs_id}/apply"))
     assert job["result"] == {"done": 1, "conflicts": 0, "failed": 0, "status": "applied"}
-    assert client.get("/api/search", params={"q": "uno"}).json()[0]["title"] == "Uno"
+    assert client.get("/api/search", params={"q": "uno"}).json()["items"][0]["title"] == "Uno"
     assert client.post(f"/api/changesets/{cs_id}/apply").status_code == 409
 
     wait_job(client, client.post(f"/api/changesets/{cs_id}/undo"))
