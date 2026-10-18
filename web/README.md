@@ -8,7 +8,7 @@ repo root is all you need; the Docker image copies it as is.
 |---|---|
 | `index.html`, `app.css` | Shell and styles (dense layout, light/dark via `prefers-color-scheme`) |
 | `js/app.js` | Hash router (`#/tracks`, `#/albums`, `#/changes/<id>`), search, scan button |
-| `js/grid.js` | Table that loads pages on scroll using the API's keyset cursors |
+| `js/grid.js` | Virtualized table: pages load on scroll (keyset cursors) and only rows near the viewport are in the DOM |
 | `js/tracks.js`, `js/albums.js` | Browse views (click, Shift-click range, Ctrl/⌘-click toggle) |
 | `js/editor.js` | Side panel: edit the selection (mixed values shown as ‹mixed›), stage a changeset |
 | `js/changes.js` | Review the diff, apply, undo, discard |
@@ -19,4 +19,4 @@ Tag values come from files, so every value is inserted as text (`js/dom.js`), ne
 
 Shortcuts: `/` focus search, `Esc` deselect, `Ctrl/⌘-A` select all loaded rows.
 Sorting: click the #, Title, Artist or Album header (not available for search results, which are ranked).
-Not built yet: row virtualization (rows are appended as you scroll).
+Rows must be one line each: the grid assumes a uniform row height. Not built yet: jumping to an arbitrary position in a very long list (keyset cursors only go forward).

@@ -5,6 +5,7 @@ import { grid } from "./grid.js";
 
 export function albumsView(toast) {
   const g = grid({
+    rowHeight: 40,
     empty: "No albums yet.",
     onError: (err) => toast(err.message, true),
     fetch: async (cursor) => {
