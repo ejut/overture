@@ -19,7 +19,7 @@ Module map (see `src/overture/`):
 | `api` | Thin REST layer |
 
 Flow: edit / batch rule / enrichment -> TagPatch -> Changeset (staged) -> preview -> apply job
--> atomic tag write (pre-image kept on the item) -> re-index touched paths -> debounced Navidrome rescan.
+-> atomic tag write (pre-image kept on the item) -> re-index touched paths -> debounced Navidrome rescan (see navidrome-setup.md).
 
 ## Library index
 

@@ -126,3 +126,20 @@ def test_scan_job_with_progress_stream(
     assert client.get("/api/jobs", params={"active": True}).json() == []
     assert client.get("/api/jobs/999").status_code == 404
     assert client.get("/api/jobs/999/events").status_code == 404
+
+
+def test_navidrome_endpoints(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    status = client.get("/api/integrations/navidrome").json()
+    assert status == {"configured": False, "rescan_pending": False, "last_rescan": None}
+    assert client.post("/api/integrations/navidrome/rescan").status_code == 409
+    assert client.post("/api/integrations/navidrome/test").status_code == 409
+
+    monkeypatch.setenv("OVERTURE_NAVIDROME_URL", "http://127.0.0.1:1")  # nothing listens
+    monkeypatch.setenv("OVERTURE_NAVIDROME_USER", "u")
+    monkeypatch.setenv("OVERTURE_NAVIDROME_PASSWORD", "p")
+    get_settings.cache_clear()
+    assert client.get("/api/integrations/navidrome").json()["configured"] is True
+    assert client.post("/api/integrations/navidrome/test").status_code == 502
+    r = client.post("/api/integrations/navidrome/rescan")
+    assert r.status_code == 502 and "t=" not in r.json()["detail"]
+    assert client.get("/api/integrations/navidrome").json()["last_rescan"]["ok"] is False

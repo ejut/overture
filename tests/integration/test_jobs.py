@@ -162,3 +162,30 @@ def test_scan_task_end_to_end(engine: Engine, started: Any, tmp_path: Any) -> No
         assert (done["result"]["added"], done["result"]["removed"]) == (1, 1)
     finally:
         w.stop()
+
+
+def test_apply_and_undo_jobs_signal_files_changed(engine: Engine, tmp_path: Any) -> None:
+    from overture.changes import engine as cs
+    from overture.domain.models import TagPatch
+    from overture.jobs.tasks import HANDLERS
+    from overture.library.scanner import scan
+    from tests.conftest import Library
+
+    lib = Library(tmp_path / "music")
+    f = lib.add("A/1.flac", title="One")
+    scan(engine, [lib.root])
+    cs_id = cs.stage(engine, [TagPatch(path=f, set={"title": "Uno"})], [lib.root])
+
+    signals: list[int] = []
+    w = Worker(
+        engine, Settings, HANDLERS, poll_seconds=0.02, on_files_changed=lambda: signals.append(1)
+    )
+    w.start()
+    try:
+        wait(engine, queue.enqueue(engine, "apply_changeset", {"changeset_id": cs_id})[0]["id"])
+        wait(engine, queue.enqueue(engine, "undo_changeset", {"changeset_id": cs_id})[0]["id"])
+        scan_job = queue.enqueue(engine, "scan")[0]  # reads only: must not signal
+        wait(engine, scan_job["id"])
+    finally:
+        w.stop()
+    assert len(signals) == 2
