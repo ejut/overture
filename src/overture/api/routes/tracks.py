@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from overture.api.deps import current_user, session_dep
@@ -16,18 +16,27 @@ def list_tracks(
     album_key: str | None = None,
     artist_key: str | None = None,
     folder: str | None = None,
+    sort: str = Query("path", description="path, title, artist, album, album_artist or track"),
+    dir: str = Query("asc", pattern="^(asc|desc)$"),
     ids: str | None = Query(None, description="comma-separated track ids (max 500)"),
     session: Session = Depends(session_dep),
 ) -> queries.TrackPage:
-    return queries.list_tracks(
-        session,
-        cursor=cursor,
-        limit=limit,
-        album_key=album_key,
-        artist_key=artist_key,
-        folder=folder,
-        ids=[int(i) for i in ids.split(",") if i.strip().isdigit()] if ids is not None else None,
-    )
+    try:
+        return queries.list_tracks(
+            session,
+            cursor=cursor,
+            limit=limit,
+            album_key=album_key,
+            artist_key=artist_key,
+            folder=folder,
+            ids=[int(i) for i in ids.split(",") if i.strip().isdigit()]
+            if ids is not None
+            else None,
+            sort=sort,
+            descending=dir == "desc",
+        )
+    except ValueError as exc:  # unknown sort, or a cursor from a different sort
+        raise HTTPException(422, str(exc)) from exc
 
 
 @router.get("/search", response_model=list[TrackOut])

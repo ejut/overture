@@ -18,4 +18,5 @@ repo root is all you need; the Docker image copies it as is.
 Tag values come from files, so every value is inserted as text (`js/dom.js`), never as HTML.
 
 Shortcuts: `/` focus search, `Esc` deselect, `Ctrl/⌘-A` select all loaded rows.
-Not built yet: row virtualization (rows are appended as you scroll), sorting, auth.
+Sorting: click the #, Title, Artist or Album header (not available for search results, which are ranked).
+Not built yet: row virtualization (rows are appended as you scroll).

@@ -29,7 +29,10 @@ Flow: edit / batch rule / enrichment -> TagPatch -> Changeset (staged) -> previe
   no audio (unmounted volume); rows under a directory that errored during the walk are never
   deleted; unreadable files are reported, not fatal.
 - Search is FTS5 (prefix, accent-insensitive) kept in sync by triggers. Lists use keyset
-  pagination (`cursor` is an opaque string). Album identity: MusicBrainz release id, else
+  pagination (`cursor` is opaque). `GET /api/tracks` sorts by `path`, `title`, `artist`, `album`,
+  `album_artist` or `track` (`dir=asc|desc`); the cursor carries the sort values plus the row id, so
+  ties are exact, and text sorts are case-insensitive and index-backed (migration 0005). A cursor
+  only works with the sort that produced it (HTTP 422 otherwise). Album identity: MusicBrainz release id, else
   album artist + album title, else the folder (`domain/normalize.py`).
 - Measured on a synthetic library of tiny files: 100k tracks first scan 8.6s, no-change
   rescan 1.0s, full paging 0.8s, search 16ms. Real files with large embedded art will be

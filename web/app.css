@@ -58,6 +58,8 @@ table.grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
   position: sticky; top: 0; background: var(--head); font-weight: 600; z-index: 1;
   border-bottom: 1px solid var(--line);
 }
+.grid th.sortable { cursor: pointer; user-select: none; }
+.grid th.sortable:hover { background: var(--hover); }
 .grid td.num, .grid th.num { text-align: right; }
 .grid tbody tr:hover { background: var(--hover); }
 .grid tbody tr.sel { background: var(--sel); }

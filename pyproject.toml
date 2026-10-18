@@ -33,6 +33,10 @@ testpaths = ["tests"]
 asyncio_mode = "auto"
 addopts = "-m 'not perf'"
 markers = ["perf: large synthetic-library benchmarks (run with -m perf)"]
+filterwarnings = [
+  # expected: our *_ci expression indexes are skipped on purpose (see db/migrate.py)
+  "ignore:autogenerate skipping metadata-specified expression-based index",
+]
 
 [tool.ruff]
 line-length = 100

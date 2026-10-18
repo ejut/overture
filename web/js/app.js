@@ -131,7 +131,11 @@ function route() {
   } else {
     const albumKey = params.get("album");
     const ids = params.get("ids");
-    view = tracksView({ albumKey, q, ids }, selection, toast);
+    view = tracksView(
+      { albumKey, q, ids, sort: params.get("sort") ?? "path", dir: params.get("dir") ?? "asc" },
+      selection,
+      toast,
+    );
     const chip = albumKey || ids
       ? h("div", { class: "chips" }, h("button", { title: "Show all tracks", onclick: () => (location.hash = "#/tracks") }, "Clear filter ✕"))
       : null;

@@ -8,8 +8,10 @@ import { h } from "./dom.js";
  *   onRow:    (row, index, event) -> void, makes rows clickable
  *   checkbox: add a leading checkbox column (row clicks are handled by onRow)
  *   isSelected: (row) -> bool, drives the row highlight; call refreshSelection() on change
+ *   sort/onSort: {key, dir} currently applied, and a callback (key, dir) when a header whose
+ *             column has a `sort` key is clicked (the caller reloads with the new order)
  */
-export function grid({ columns, fetch, onRow, checkbox = false, isSelected = () => false, empty, onError }) {
+export function grid({ columns, fetch, onRow, checkbox = false, isSelected = () => false, empty, onError, sort, onSort }) {
   let rows = [];
   let cursor = null;
   let done = false;
@@ -18,7 +20,14 @@ export function grid({ columns, fetch, onRow, checkbox = false, isSelected = () 
   const trs = [];
 
   const cols = checkbox ? [{ width: "24px" }, ...columns] : columns;
-  const head = h("tr", {}, ...cols.map((c) => h("th", { class: c.cls }, checkbox && c === cols[0] ? "" : c.label)));
+  const arrow = (c) => (sort && c.sort === sort.key ? (sort.dir === "desc" ? " ▼" : " ▲") : "");
+  const headCell = (c) => {
+    if (checkbox && c === cols[0]) return h("th", {}, "");
+    if (!c.sort || !onSort) return h("th", { class: c.cls }, c.label);
+    const next = sort?.key === c.sort && sort.dir === "asc" ? "desc" : "asc";
+    return h("th", { class: `${c.cls ?? ""} sortable`, title: `Sort by ${c.label}`, onclick: () => onSort(c.sort, next) }, c.label, arrow(c));
+  };
+  const head = h("tr", {}, ...cols.map(headCell));
   const tbody = h("tbody");
   const table = h(
     "table",

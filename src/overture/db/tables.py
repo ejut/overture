@@ -4,7 +4,7 @@ changesets and their items (the undo journal) are the only data that cannot be r
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import JSON, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import JSON, ForeignKey, Index, Integer, String, Text, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -14,7 +14,14 @@ class Base(DeclarativeBase):
 
 class Track(Base):
     __tablename__ = "tracks"
-    __table_args__ = (Index("ix_tracks_inode", "device", "inode"),)
+    __table_args__ = (
+        Index("ix_tracks_inode", "device", "inode"),
+        # Case-insensitive sort orders for the track list (see library.queries.SORTS).
+        Index("ix_tracks_title_ci", text("title COLLATE NOCASE"), "id"),
+        Index("ix_tracks_artist_ci", text("artist COLLATE NOCASE"), "id"),
+        Index("ix_tracks_album_ci", text("album COLLATE NOCASE"), "id"),
+        Index("ix_tracks_album_artist_ci", text("album_artist COLLATE NOCASE"), "id"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     path: Mapped[str] = mapped_column(Text, unique=True)

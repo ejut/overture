@@ -246,3 +246,27 @@ def test_audit_endpoints(
     )
     assert client.post(f"/api/audit/findings/{nofix['id']}/restore").status_code == 204
     assert client.post("/api/audit/findings/9999/dismiss").status_code == 404
+
+
+def test_track_sorting_and_cursor_errors(client: TestClient, tmp_path: Path) -> None:
+    lib = Library(tmp_path / "music")
+    for i, title in enumerate(["b", "A", "c"]):
+        lib.add(f"{i}.flac", title=title, artists=["X"], album="L", track_number=i + 1)
+    scan(get_engine(), [lib.root])
+
+    def titles(**params: object) -> list[str]:
+        page = client.get("/api/tracks", params={"limit": 2, **params}).json()
+        out = [t["title"] for t in page["items"]]
+        if page["next_cursor"]:
+            more = client.get(
+                "/api/tracks", params={"limit": 2, "cursor": page["next_cursor"], **params}
+            )
+            out += [t["title"] for t in more.json()["items"]]
+        return out
+
+    assert titles(sort="title") == ["A", "b", "c"]
+    assert titles(sort="title", dir="desc") == ["c", "b", "A"]
+    assert client.get("/api/tracks", params={"sort": "nope"}).status_code == 422
+    assert client.get("/api/tracks", params={"dir": "sideways"}).status_code == 422
+    bad = client.get("/api/tracks", params={"sort": "title", "cursor": "garbage"})
+    assert bad.status_code == 422

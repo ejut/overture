@@ -4,9 +4,13 @@ Lists are paginated by key (`WHERE key > cursor ORDER BY key LIMIT n`), never by
 so page cost stays flat however deep the client scrolls. Cursors are opaque strings.
 """
 
+import base64
+import json
+from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any
 
-from sqlalchemy import column, func, select, table, text
+from sqlalchemy import ColumnElement, collate, column, func, select, table, text, tuple_
 from sqlalchemy.orm import Session
 
 from overture.db.fts import match_expression
@@ -38,6 +42,44 @@ class AlbumPage:
     next_cursor: str | None
 
 
+class InvalidCursorError(ValueError):
+    pass
+
+
+def _nocase(col: Any) -> ColumnElement[Any]:
+    return collate(col, "NOCASE")
+
+
+# sort name -> (SQL expressions to order by, the matching values of a row for the cursor).
+# Text sorts are case-insensitive and backed by indexes (see migration 0005); the row id is
+# always appended as a tie-breaker, which is what makes the cursor exact.
+SORTS: dict[str, tuple[list[Any], Callable[[Track], list[Any]]]] = {
+    "path": ([Track.path], lambda t: [t.path]),
+    "title": ([_nocase(Track.title)], lambda t: [t.title]),
+    "artist": ([_nocase(Track.artist)], lambda t: [t.artist]),
+    "album": ([_nocase(Track.album)], lambda t: [t.album]),
+    "album_artist": ([_nocase(Track.album_artist)], lambda t: [t.album_artist]),
+    "track": (
+        [func.coalesce(Track.disc_number, 0), func.coalesce(Track.track_number, 0)],
+        lambda t: [t.disc_number or 0, t.track_number or 0],
+    ),
+}
+
+
+def encode_cursor(values: list[Any]) -> str:
+    return base64.urlsafe_b64encode(json.dumps(values).encode()).decode().rstrip("=")
+
+
+def decode_cursor(cursor: str, width: int) -> list[Any]:
+    try:
+        values = json.loads(base64.urlsafe_b64decode(cursor + "=" * (-len(cursor) % 4)))
+    except ValueError:
+        raise InvalidCursorError("malformed cursor") from None
+    if not isinstance(values, list) or len(values) != width + 1:
+        raise InvalidCursorError("cursor does not match the requested sort")
+    return values
+
+
 def _clamp(limit: int) -> int:
     return max(1, min(limit, MAX_LIMIT))
 
@@ -51,11 +93,20 @@ def list_tracks(
     artist_key: str | None = None,
     folder: str | None = None,
     ids: list[int] | None = None,
+    sort: str = "path",
+    descending: bool = False,
 ) -> TrackPage:
+    if sort not in SORTS:
+        raise ValueError(f"unknown sort {sort!r}; choose from {', '.join(SORTS)}")
     limit = _clamp(limit)
-    stmt = select(Track).order_by(Track.path).limit(limit + 1)
+    exprs, values_of = SORTS[sort]
+    keys = [*exprs, Track.id]
+    order = [k.desc() if descending else k.asc() for k in keys]
+    stmt = select(Track).order_by(*order).limit(limit + 1)
     if cursor is not None:
-        stmt = stmt.where(Track.path > cursor)
+        after = decode_cursor(cursor, len(exprs))
+        row = tuple_(*keys)
+        stmt = stmt.where(row < tuple_(*after) if descending else row > tuple_(*after))
     if album_key is not None:
         stmt = stmt.where(Track.album_key == album_key)
     if artist_key is not None:
@@ -67,7 +118,8 @@ def list_tracks(
     rows = list(session.scalars(stmt))
     more = len(rows) > limit
     rows = rows[:limit]
-    return TrackPage(rows, rows[-1].path if more else None)
+    next_cursor = encode_cursor([*values_of(rows[-1]), rows[-1].id]) if more else None
+    return TrackPage(rows, next_cursor)
 
 
 def list_albums(

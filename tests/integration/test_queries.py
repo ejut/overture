@@ -73,3 +73,64 @@ def test_search_follows_updates_and_deletes(engine: Engine, library: Library) ->
     scan(engine, [library.root])
     with Session(engine) as s:
         assert queries.search_tracks(s, "different") == []
+
+
+def test_sorted_listing_is_stable_complete_and_case_insensitive(
+    engine: Engine, library: Library
+) -> None:
+    for i, title in enumerate(["banana", "Apple", "cherry", "apple", "Banana", "Cherry"]):
+        library.add(f"{i}.flac", title=title, artists=[f"Art{i % 2}"], album="A", track_number=i)
+    scan(engine, [library.root])
+
+    def walk(sort: str, descending: bool, limit: int) -> list[str]:
+        out: list[str] = []
+        cursor = None
+        with Session(engine) as s:
+            while True:
+                page = queries.list_tracks(
+                    s, cursor=cursor, limit=limit, sort=sort, descending=descending
+                )
+                out += [t.title for t in page.items]
+                cursor = page.next_cursor
+                if cursor is None:
+                    return out
+
+    asc = walk("title", False, 2)
+    assert [t.lower() for t in asc] == sorted(t.lower() for t in asc) and len(asc) == 6
+    assert sorted(walk("title", True, 2)) == sorted(asc)  # every row exactly once
+    assert [t.lower() for t in walk("title", True, 5)] == sorted(
+        (t.lower() for t in asc), reverse=True
+    )
+    assert len(walk("artist", False, 1)) == 6 and len(walk("track", True, 3)) == 6
+
+
+def test_cursor_from_another_sort_is_rejected(engine: Engine, library: Library) -> None:
+    import pytest
+
+    seed(engine, library, 5)
+    with Session(engine) as s:
+        page = queries.list_tracks(s, limit=2, sort="title")
+        assert page.next_cursor
+        with pytest.raises(ValueError):
+            queries.list_tracks(s, cursor=page.next_cursor, sort="track")
+        with pytest.raises(ValueError):
+            queries.list_tracks(s, cursor="garbage!", sort="title")
+        with pytest.raises(ValueError):
+            queries.list_tracks(s, sort="nonsense")
+
+
+def test_sorted_pages_use_the_index_not_a_full_sort(engine: Engine, library: Library) -> None:
+    from sqlalchemy import text
+
+    seed(engine, library, 5)
+    with engine.connect() as conn:
+        plan = " ".join(
+            r[3]
+            for r in conn.execute(
+                text(
+                    "EXPLAIN QUERY PLAN SELECT id FROM tracks "
+                    "ORDER BY title COLLATE NOCASE, id LIMIT 10"
+                )
+            )
+        )
+    assert "ix_tracks_title_ci" in plan and "TEMP B-TREE" not in plan

@@ -30,8 +30,12 @@ class MigrationError(RuntimeError):
 
 
 def include_object(obj: SchemaItem, name: str | None, type_: str, *_: object) -> bool:
-    """Hide the FTS5 virtual table and its shadow tables; migrations manage them by hand."""
-    return not (type_ == "table" and name is not None and name.startswith(_FTS_PREFIX))
+    """Hide what Alembic cannot model: the FTS5 table and its shadow tables, and the
+    expression indexes (`*_ci`, COLLATE NOCASE) which it reflects as plain column indexes.
+    Migrations manage those by hand."""
+    if type_ == "table" and name is not None and name.startswith(_FTS_PREFIX):
+        return False
+    return not (type_ == "index" and name is not None and name.endswith("_ci"))
 
 
 def alembic_config(connection: Connection | None = None) -> Config:
