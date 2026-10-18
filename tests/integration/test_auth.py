@@ -42,12 +42,16 @@ def make_client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):  # type: ignor
 
 def setup_admin(c: TestClient) -> None:
     code = c.app.state.setup_code
-    r = c.post("/api/auth/setup", json={"username": "Admin", "password": PW, "setup_code": code})
+    r = c.post(
+        "/api/auth/setup",
+        json={"username": "Admin", "password": PW, "setup_code": code},
+        headers=CSRF,
+    )
     assert r.status_code == 201, r.text
 
 
 def login(c: TestClient, user: str, password: str = PW):  # type: ignore[no-untyped-def]
-    return c.post("/api/auth/login", json={"username": user, "password": password})
+    return c.post("/api/auth/login", json={"username": user, "password": password}, headers=CSRF)
 
 
 def add_user(c: TestClient, name: str, role: str = "viewer") -> int:
@@ -61,11 +65,16 @@ def test_first_run_setup_needs_the_code_and_works_once(make_client) -> None:  # 
     status = c.get("/api/auth/status").json()
     assert status == {"auth_enabled": True, "setup_required": True, "user": None}
 
-    bad = c.post("/api/auth/setup", json={"username": "a", "password": PW, "setup_code": "nope"})
+    bad = c.post(
+        "/api/auth/setup",
+        json={"username": "a", "password": PW, "setup_code": "nope"},
+        headers=CSRF,
+    )
     assert bad.status_code == 403
     weak = c.post(
         "/api/auth/setup",
         json={"username": "a", "password": "short", "setup_code": c.app.state.setup_code},
+        headers=CSRF,
     )
     assert weak.status_code == 422
 
@@ -73,7 +82,11 @@ def test_first_run_setup_needs_the_code_and_works_once(make_client) -> None:  # 
     me = c.get("/api/auth/status").json()
     assert me["setup_required"] is False and me["user"]["username"] == "admin"
     assert me["user"]["role"] == "admin"  # signed in by setup, username case-folded
-    again = c.post("/api/auth/setup", json={"username": "x", "password": PW, "setup_code": "any"})
+    again = c.post(
+        "/api/auth/setup",
+        json={"username": "x", "password": PW, "setup_code": "any"},
+        headers=CSRF,
+    )
     assert again.status_code == 409
 
 
@@ -110,7 +123,7 @@ def test_cookie_flags_logout_and_hashed_storage(make_client) -> None:  # type: i
         stored = [row.token_hash for row in conn.execute(select(Session))]
     assert token not in stored and len(stored) >= 1
 
-    assert c.post("/api/auth/logout").status_code == 204
+    assert c.post("/api/auth/logout", headers=CSRF).status_code == 204
     c.cookies.set("overture_session", token)  # replaying the old cookie must fail
     assert c.get("/api/tracks").status_code == 401
 
@@ -118,7 +131,11 @@ def test_cookie_flags_logout_and_hashed_storage(make_client) -> None:  # type: i
 def test_secure_flag_follows_https(make_client) -> None:  # type: ignore[no-untyped-def]
     c = make_client()
     setup_admin(c)
-    r = c.post("https://testserver/api/auth/login", json={"username": "admin", "password": PW})
+    r = c.post(
+        "https://testserver/api/auth/login",
+        json={"username": "admin", "password": PW},
+        headers=CSRF,
+    )
     assert "Secure" in r.headers["set-cookie"]
 
 
@@ -325,3 +342,32 @@ def test_cli_user_management(
         get_engine().dispose()
         get_settings.cache_clear()
         get_engine.cache_clear()
+
+
+def test_public_posts_need_the_client_header_too(make_client) -> None:  # type: ignore[no-untyped-def]
+    """Another website must not be able to sign a visitor in, out or set the server up."""
+    c = make_client()
+    code = c.app.state.setup_code
+    body = {"username": "a", "password": PW, "setup_code": code}
+    assert c.post("/api/auth/setup", json=body).status_code == 403
+    setup_admin(c)
+    assert c.post("/api/auth/login", json={"username": "admin", "password": PW}).status_code == 403
+    assert c.post("/api/auth/logout").status_code == 403
+    assert c.get("/api/auth/me").status_code == 200  # still signed in
+
+
+def test_guessing_many_usernames_from_one_client_is_throttled(make_client) -> None:  # type: ignore[no-untyped-def]
+    c = make_client()
+    setup_admin(c)
+    c.cookies.clear()
+    codes = [login(c, f"user{i}", "wrong-wrong-wrong").status_code for i in range(32)]
+    assert codes[:30] == [401] * 30 and 429 in codes[30:]
+    assert login(c, "admin", PW).status_code == 429  # the right password is refused while locked
+
+
+def test_api_responses_are_not_cacheable_except_artwork(make_client) -> None:  # type: ignore[no-untyped-def]
+    c = make_client()
+    setup_admin(c)
+    assert c.get("/api/tracks").headers["cache-control"] == "no-store"
+    assert c.get("/api/auth/status").headers["cache-control"] == "no-store"
+    assert c.get("/api/artwork/" + "a" * 40).status_code == 404

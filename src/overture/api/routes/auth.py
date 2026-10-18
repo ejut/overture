@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 from sqlalchemy import Engine
 
-from overture.api.deps import current_user, engine_dep, settings_dep
+from overture.api.deps import current_user, engine_dep, require_client_header, settings_dep
 from overture.config import Settings
 from overture.security import auth, passwords
 from overture.security.throttle import LoginThrottle
@@ -82,7 +82,9 @@ def status(
     )
 
 
-@router.post("/setup", response_model=UserOut, status_code=201)
+@router.post(
+    "/setup", response_model=UserOut, status_code=201, dependencies=[Depends(require_client_header)]
+)
 def setup(
     body: SetupIn,
     request: Request,
@@ -105,7 +107,7 @@ def setup(
     return _out(user)
 
 
-@router.post("/login", response_model=UserOut)
+@router.post("/login", response_model=UserOut, dependencies=[Depends(require_client_header)])
 def login(
     body: Credentials,
     request: Request,
@@ -117,20 +119,25 @@ def login(
     if not settings.auth_enabled:
         raise HTTPException(409, "authentication is disabled")
     throttle: LoginThrottle = request.app.state.login_throttle
+    per_client: LoginThrottle = request.app.state.client_throttle
     client, name = _client(request), body.username.strip().casefold()
-    wait = throttle.retry_after(client, name)
+    # Two limits: per (client, username), and per client over every username, which stops a
+    # guesser from dodging the first by trying a different name each time (and from burning
+    # CPU on password hashing).
+    wait = max(throttle.retry_after(client, name), per_client.retry_after(client, "*"))
     if wait:
         raise HTTPException(429, "too many failed attempts", headers={"Retry-After": str(wait)})
     user = auth.authenticate(engine, body.username, body.password)
     if user is None:
         throttle.failure(client, name)
+        per_client.failure(client, "*")
         raise HTTPException(401, "wrong username or password")
     throttle.success(client, name)
     _login(response, request, engine, settings, user)
     return _out(user)
 
 
-@router.post("/logout", status_code=204)
+@router.post("/logout", status_code=204, dependencies=[Depends(require_client_header)])
 def logout(request: Request, response: Response, engine: Engine = Depends(engine_dep)) -> None:
     """End the current session."""
     token = request.cookies.get(auth.COOKIE)

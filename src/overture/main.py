@@ -97,6 +97,7 @@ def create_app() -> FastAPI:
     configure_logging(get_settings().log_level)
     app = FastAPI(title="Overture", version="0.1.0", lifespan=lifespan)
     app.state.login_throttle = LoginThrottle()
+    app.state.client_throttle = LoginThrottle(max_failures=30)
 
     @app.middleware("http")
     async def security_headers(
@@ -105,6 +106,9 @@ def create_app() -> FastAPI:
         response = await call_next(request)
         for name, value in SECURITY_HEADERS.items():
             response.headers.setdefault(name, value)
+        if request.url.path.startswith("/api/"):
+            # Personal data: never let a shared proxy cache it (artwork sets its own policy).
+            response.headers.setdefault("Cache-Control", "no-store")
         return response
 
     for router in (

@@ -45,6 +45,13 @@ def current_user(
     return user
 
 
+def require_client_header(request: Request) -> None:
+    """For public POST routes (login, setup, logout): the same cross-site protection as
+    authenticated writes, so another website cannot sign a visitor in or out."""
+    if CSRF_HEADER not in request.headers:
+        raise HTTPException(403, f"missing {CSRF_HEADER} header")
+
+
 def require_admin(user: auth.AuthUser = Depends(current_user)) -> auth.AuthUser:
     if not user.is_admin:
         raise HTTPException(403, "administrator access required")

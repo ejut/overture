@@ -152,16 +152,18 @@ a trusted network; the server then logs a warning and treats everyone as an admi
   for both roles; anything that writes (stage, apply, undo, discard, scan, cancel, Navidrome calls,
   user management) needs `admin`. The last administrator cannot be demoted or deleted.
 - **CSRF**: besides `SameSite=Lax`, state-changing requests must carry an `X-Overture-Client`
-  header, which a cross-site page cannot add without a CORS preflight (never granted).
+  header, which a cross-site page cannot add without a CORS preflight (never granted). This includes
+  the public `setup`, `login` and `logout` routes, so another website cannot sign a visitor in or out.
 - **Brute force**: five failed logins for one (client address, username) lock that pair for five
-  minutes (HTTP 429, `Retry-After`); unknown usernames cost the same time as wrong passwords and
-  return the same error. The counter is in memory, so it resets on restart.
+  minutes (HTTP 429, `Retry-After`), and 30 failures from one address across all usernames lock that
+  address for the same time; unknown usernames cost the same time as wrong passwords and return the same
+  error. The counters are in memory, so they reset on restart.
 - **First run**: with no users, the server prints a one-time *setup code* in its log; the UI's
   setup screen needs it to create the first administrator, so a stranger reaching a fresh instance
   cannot claim it. Alternatives: `OVERTURE_ADMIN_USER`/`OVERTURE_ADMIN_PASSWORD`, or the CLI.
 - **CLI** (works while the server is down, and is the recovery path for a lost admin password):
   `overture user list | add NAME [--admin] | passwd NAME | delete NAME` (`--password-stdin` for scripts).
-- **Headers**: `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin` and a CSP restricting
+- **Headers**: `Cache-Control: no-store` on API responses (artwork sets its own policy), `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin` and a CSP restricting
   everything to the same origin.
 
 Not included: HTTPS (terminate TLS in a reverse proxy; set `--proxy-headers`/`--forwarded-allow-ips`
