@@ -1,0 +1,84 @@
+# Trying the UI
+
+How to run Overture against a throwaway demo library and click around. Run everything from the
+repo root.
+
+## 1. One-time setup
+
+```sh
+source .venv/bin/activate        # the venv uses Python 3.14.8 (see .python-version)
+pip install -e ".[dev]"          # only needed after pulling new code or dependencies
+```
+
+If `.venv` is missing: `pyenv install -s && python -m venv .venv`, then the two lines above.
+
+## 2. Start the demo
+
+```sh
+scripts/demo.sh
+```
+
+Open <http://localhost:8000/>.
+
+The script creates 14 tagged FLAC and MP3 files (Radiohead, Björk, Miles Davis) under
+`/tmp/overture-demo/music`, keeps the database in `/tmp/overture-demo/data`, and starts the
+server on that folder. The library is indexed at startup.
+
+```sh
+scripts/demo.sh ~/overture-demo 9000   # custom folder and port
+rm -rf /tmp/overture-demo              # start over (then run the script again)
+```
+
+## 3. What to try
+
+1. **Browse:** the Tracks tab lists everything. Press Scan to index again.
+2. **Search:** type in the search box (`/` focuses it). Matching ignores accents and case, and
+   works on prefixes: "bjork" finds Björk.
+3. **Edit several tracks:** click a track, Shift-click another to select the range
+   (Ctrl/⌘-click toggles one), change a field in the right panel, press **Stage**.
+   Fields where the selected tracks differ show ‹mixed›; only fields you touch are changed.
+   The × button removes a tag. List fields (artists, genres) take `;`-separated values.
+4. **Review and apply:** the Changes tab shows old → new per file. Press **Apply** and watch the
+   progress in the header.
+5. **Undo:** press **Undo** on the same changeset.
+6. **See a conflict:** stage a change, then edit one of those files outside Overture:
+
+   ```sh
+   python -c "from mutagen.flac import FLAC; f=FLAC('/tmp/overture-demo/music/Björk/Homogenic/01 Hunter.flac'); f['title']='Changed elsewhere'; f.save()"
+   ```
+
+   Applying now marks that file as a conflict and leaves it untouched. Within a few seconds the
+   filesystem watcher also updates the index with the outside edit.
+7. **Moves:** rename an album folder in Finder, then look at Tracks. The tracks keep their
+   identity, and any staged changeset follows them.
+
+## Using your own music
+
+```sh
+export OVERTURE_LIBRARY_ROOTS=/path/to/a/COPY/of/some/music
+export OVERTURE_DATA_DIR=$HOME/overture-data
+uvicorn overture.main:app --port 8000
+```
+
+Use a **copy** while experimenting: Apply rewrites tags in the files. Only FLAC and MP3 are
+indexed so far. Set `OVERTURE_READ_ONLY=true` to make every write fail safely. Navidrome
+settings (`OVERTURE_NAVIDROME_*`) are optional and not needed for the UI; see
+`navidrome-setup.md`.
+
+There is no login yet: keep the port on localhost or a trusted LAN.
+
+## Troubleshooting
+
+- **Empty track list:** check the server log for "library root missing", or press Scan.
+- **Port in use:** pass another port, `scripts/demo.sh /tmp/overture-demo 8001`.
+- **Page looks stale after a code change:** hard-refresh. The UI is served as plain files
+  with no build step.
+- **`overture`/`uvicorn` not found:** the venv is not active (`source .venv/bin/activate`).
+
+## Running the automated tests
+
+```sh
+pytest                  # Python tests (about 6 s)
+node --test web/test    # UI logic tests, no npm install needed
+pytest -m perf -s       # large-library benchmark (optional)
+```
