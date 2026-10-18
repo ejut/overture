@@ -22,8 +22,10 @@ Paths inside the containers can differ; Overture only needs its own view of the 
 
 ## 2. Credentials
 
-Create a Navidrome user for Overture (a regular user is enough; the Subsonic `startScan`
-call is available to any user in current Navidrome versions) and set:
+Create a Navidrome user for Overture and set the variables below. Recent Navidrome versions only
+let **administrators** call the Subsonic `startScan`, so use an admin account (or a dedicated admin
+user) if `POST /api/integrations/navidrome/rescan` answers "not authorized". `/test` (a plain
+`ping`) works for any user, so it will not reveal this; use `/rescan` to check.
 
 ```
 OVERTURE_NAVIDROME_URL=http://navidrome:4533
