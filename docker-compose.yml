@@ -5,6 +5,8 @@ services:
       - "8000:8000"
     env_file: .env
     volumes:
-      - /path/to/music:/music        # same library Navidrome serves
-      - ./data:/data
-    # user: "1000:1000"              # match the owner of your music files
+      - /path/to/music:/music              # the library Navidrome serves, writable for Overture
+      - ./data:/data                       # database, artwork, thumbnails
+      # - /path/to/overture-backups:/backups   # with OVERTURE_BACKUP_DIR=/backups; same filesystem as the music
+    # user: "1000:1000"                    # match the owner of your music files
+    restart: unless-stopped

@@ -1,38 +1,99 @@
 # Overture
 
-Web-based metadata organizer and editor for self-hosted music libraries. Built to sit
-alongside Navidrome: it edits tags in the files, then asks Navidrome to rescan.
+A web app for organizing and editing the metadata of a self-hosted music library. It runs next to
+[Navidrome](https://www.navidrome.org/) (or any server that reads tags from files): Overture edits
+the tags in the files, then asks Navidrome to rescan. It never touches Navidrome's database.
 
-## Principles
+Built for big libraries: a 50 000-track library scans in about 5 s, rescans in half a second, and
+any page of any sort order loads in a few milliseconds.
 
-- Files are the source of truth; the SQLite index is rebuildable.
-- Edits are staged as changesets: preview, apply, undo.
-- Writes are atomic; each changeset item keeps its pre-image so it can be undone.
-- Designed for 10k+ track libraries: incremental scans, keyset pagination, background jobs.
+## What it does
+
+- **Browse and search** the whole library: virtualized table, sortable columns, accent-insensitive
+  prefix search, albums view with covers.
+- **Edit safely.** Every edit (by hand, batch tool, audit fix or MusicBrainz match) is staged as a
+  *changeset*: review a before/after diff, apply it in the background, undo it later. Files that
+  changed behind Overture's back are reported as conflicts, never overwritten. Writes are atomic
+  and verified; optional pre-write backups.
+- **Formats:** FLAC, MP3 (ID3v2.3/2.4), Ogg Vorbis, Opus, M4A. Covers included.
+- **Audit** the library: missing tags, inconsistent artist spellings, albums whose tracks disagree,
+  track-number gaps, duplicates, malformed dates, covers. Most findings come with a staged fix.
+- **Batch tools:** find and replace (regex), renumber, tags from file names, change case.
+- **MusicBrainz matching** for an album: candidates scored by how well their tracks match yours,
+  then stage the ids, titles, dates, numbers... you choose.
+- **Stays in sync:** a filesystem watcher keeps the index current when other tools change files;
+  moved and renamed files keep their identity (and any staged edits).
+- **Accounts:** local users with admin and viewer roles, first-run setup code, CSRF and brute-force
+  protection.
+
+## Install
+
+### Docker
+
+```sh
+cp .env.example .env        # set OVERTURE_ADMIN_USER / OVERTURE_ADMIN_PASSWORD, at least
+docker compose up -d --build
+```
+
+Edit `docker-compose.yml` so `/music` is the same directory Navidrome serves, with write access for
+Overture (`user:` should match the owner of the files). Open <http://localhost:8000/>.
+Put it behind a reverse proxy with HTTPS if it is reachable beyond your LAN.
+
+### From source
+
+```sh
+pyenv install -s                       # reads .python-version
+python -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
+cp .env.example .env
+uvicorn overture.main:app              # UI at http://localhost:8000/
+```
+
+To just look around first: `scripts/demo.sh` serves a throwaway demo library
+(sign in as `demo` / `demo-password`); see [docs/trying-the-ui.md](docs/trying-the-ui.md).
+
+**Try it on a copy of your music first.** Applying a changeset rewrites tags in the files.
+
+## Configuration
+
+All settings are environment variables prefixed `OVERTURE_` (or in `.env`); the full list with
+defaults is in [`src/overture/config.py`](src/overture/config.py) and [`.env.example`](.env.example).
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `LIBRARY_ROOTS` | `/music` | Comma-separated music directories |
+| `DATA_DIR` | `data` | Database, artwork and thumbnail cache |
+| `READ_ONLY` | `false` | Refuse every write |
+| `ADMIN_USER` / `ADMIN_PASSWORD` | unset | Create this administrator on first start (otherwise the server log prints a one-time setup code) |
+| `AUTH_ENABLED` | `true` | Turn off only behind a proxy that authenticates |
+| `BACKUP_DIR` / `BACKUP_KEEP_DAYS` | unset / `30` | Keep a copy of each file before it is rewritten |
+| `NAVIDROME_URL`, `_USER`, `_PASSWORD` | unset | Ask Navidrome to rescan after writes |
+| `MUSICBRAINZ_USER_AGENT` | `Overture/0.1` | Must contain contact details before matching works |
+| `WATCH_ENABLED`, `WATCH_FORCE_POLLING` | `true`, `false` | Filesystem watcher; use polling on NFS/SMB |
+| `SCAN_ON_STARTUP`, `FULL_SCAN_INTERVAL_MINUTES` | `true`, `0` | Catch-up scan, periodic safety-net scan |
+
+## Command line
+
+```sh
+overture scan                       # index the library (incremental)
+overture user add NAME --admin      # also: list, passwd, delete (works while the server is down)
+overture backup list|restore|prune  # pre-write backups
+```
 
 ## Development
 
 ```sh
-pyenv install -s   # reads .python-version (3.14.8)
-python -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
-cp .env.example .env
-overture scan                          # index OVERTURE_LIBRARY_ROOTS (incremental)
-uvicorn overture.main:app --reload     # UI at http://localhost:8000/, API under /api
-pytest                                 # pytest -m perf -s for the large-library benchmark
-node --test web/test                   # UI logic tests (no npm install needed)
+ruff check src tests scripts && ruff format --check src tests scripts
+mypy src
+pytest                    # pytest -m perf -s for the large-library benchmark
+node --test web/test      # UI logic tests (no npm install needed)
 ```
 
-See `docs/architecture.md` for the module breakdown.
+Schema changes need an Alembic migration (`alembic revision --autogenerate -m "..."`); see the notes in
+[docs/architecture.md](docs/architecture.md), which also covers every module, the security model and
+the design decisions. Other docs: [tag schema](docs/tag-schema.md), [Navidrome setup](docs/navidrome-setup.md).
 
-## Try the UI with a demo library
+## Status
 
-```sh
-source .venv/bin/activate
-scripts/demo.sh            # seeds /tmp/overture-demo/music (14 tagged FLAC/MP3 files) and serves it
-# open http://localhost:8000/
-```
-
-Sign in as `demo` / `demo-password`. Step-by-step instructions and things to try: `docs/trying-the-ui.md`.
-Everything lives under the demo directory; delete it to start over. To use your own music instead,
-set `OVERTURE_LIBRARY_ROOTS` (point it at a **copy** while experimenting) and `OVERTURE_DATA_DIR`.
+Early software written for one self-hosted library. Not built yet: renaming files from tags, AcoustID
+fingerprinting, Discogs, WAV/AIFF/WavPack/WMA, two-factor login, single sign-on.
