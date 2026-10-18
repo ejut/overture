@@ -19,7 +19,8 @@ from typing import Any
 
 from overture.domain.models import TrackTags
 from overture.domain.normalize import effective_album_artist
-from overture.ops import OpError, OpResult, OpTrack
+from overture.ops import OpContext, OpError, OpResult, OpTrack
+from overture.tagio.registry import SUPPORTED_EXTENSIONS
 
 _PLACEHOLDER = re.compile(r"\{([^{}]*)\}")
 _FORBIDDEN = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
@@ -121,12 +122,32 @@ def validate_template(template: str, *, move: bool) -> list[str]:
     return parts
 
 
+def _companions(folder: str) -> list[str] | None:
+    """Plain files that travel with an album (cover.jpg, .cue, .log...), or None if the folder
+    holds subfolders (then it is not a simple album folder and we leave it alone)."""
+    try:
+        entries = list(os.scandir(folder))
+    except OSError:
+        return None
+    if any(e.is_dir() for e in entries):
+        return None
+    return sorted(
+        e.name
+        for e in entries
+        if e.is_file()
+        and not e.name.startswith(".")
+        and os.path.splitext(e.name)[1].lower() not in SUPPORTED_EXTENSIONS
+    )
+
+
 def rename_from_tags(
     tracks: list[OpTrack],
     *,
     template: str,
     move: bool = False,
+    companions: bool = True,
     exists: Callable[[str], bool] = os.path.lexists,
+    context: OpContext | None = None,
 ) -> OpResult:
     parts = validate_template(template, move=move)
     result = OpResult()
@@ -147,7 +168,43 @@ def rename_from_tags(
             continue
         claimed[dest] = t.path
         result.renames[t.path] = dest
+    if move and companions and context is not None:
+        _move_companions(tracks, result, claimed, exists, context)
     return result
+
+
+def _move_companions(
+    tracks: list[OpTrack],
+    result: OpResult,
+    claimed: dict[str, str],
+    exists: Callable[[str], bool],
+    context: OpContext,
+) -> None:
+    """When every audio file of a folder moves to one new folder, take its cover.jpg & co along."""
+    by_folder: dict[str, list[OpTrack]] = {}
+    for t in tracks:
+        by_folder.setdefault(os.path.dirname(t.path), []).append(t)
+    for folder, members in by_folder.items():
+        if context.audio_counts.get(folder) != len(members):
+            continue  # some audio files stay behind (or are not part of this operation)
+        targets = {
+            os.path.dirname(result.renames[t.path]) for t in members if t.path in result.renames
+        }
+        if len(targets) != 1 or len(result.renames) == 0:
+            continue
+        if any(t.path not in result.renames for t in members):
+            continue
+        (target_dir,) = targets
+        files = _companions(folder)
+        if not files:
+            continue
+        for name in files:
+            src, dest = os.path.join(folder, name), os.path.join(target_dir, name)
+            if dest in claimed or (exists(dest) and not _same_file(src, dest)):
+                result.skipped.append((src, f"target already exists: {dest}"))
+                continue
+            claimed[dest] = src
+            result.renames[src] = dest
 
 
 def _same_file(a: str, b: str) -> bool:

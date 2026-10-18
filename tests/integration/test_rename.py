@@ -84,11 +84,125 @@ def test_rename_with_move_creates_folders_and_removes_emptied_ones(
     assert not (lib.root / "Band").exists()
 
 
-def test_folder_with_other_files_is_kept(engine: Engine, lib: Library) -> None:
-    (lib.root / "messy/cover.jpg").write_bytes(b"x")
+def test_cover_and_other_companions_follow_a_whole_folder_move(
+    engine: Engine, lib: Library
+) -> None:
+    (lib.root / "messy/cover.jpg").write_bytes(b"jpeg")
+    (lib.root / "messy/album.cue").write_text("cue")
+    (lib.root / "messy/.hidden").write_text("x")
+    cs_id = stage_rename(engine, lib, "{artist}/{album}/{track:02} {title}", move=True)
+    assert cs.summary(engine, cs_id).counts == {"pending": 4}  # 2 tracks + 2 companions
+    assert cs.apply(engine, cs_id, roots=[lib.root]).status == "applied"
+    dest = lib.root / "Band/LP"
+    assert sorted(p.name for p in dest.iterdir()) == [
+        "01 First.flac",
+        "02 Second.mp3",
+        "album.cue",
+        "cover.jpg",
+    ]
+    assert (lib.root / "messy/.hidden").exists() and not (lib.root / "messy/cover.jpg").exists()
+    with engine.connect() as conn:  # companions are never indexed
+        assert len(list(conn.execute(select(Track.id)))) == 2
+
+    assert cs.undo(engine, cs_id, roots=[lib.root]).status == "undone"
+    assert sorted(p.name for p in (lib.root / "messy").iterdir()) == [
+        ".hidden",
+        "a.flac",
+        "album.cue",
+        "b.mp3",
+        "cover.jpg",
+    ]
+    assert not (lib.root / "Band").exists()
+
+
+def test_companions_stay_when_only_part_of_a_folder_moves(engine: Engine, lib: Library) -> None:
+    (lib.root / "messy/cover.jpg").write_bytes(b"jpeg")
+    first = [ids(engine)["a.flac"]]
+    staged = ops.stage_operation(
+        engine,
+        [lib.root],
+        "rename_from_tags",
+        first,
+        {"template": "{artist}/{title}", "move": True},
+    )
+    assert cs.summary(engine, staged.changeset_id).counts == {"pending": 1}
+    cs.apply(engine, staged.changeset_id, roots=[lib.root])
+    assert (lib.root / "messy/cover.jpg").is_file() and (lib.root / "messy/b.mp3").is_file()
+
+
+def test_companions_can_be_switched_off_and_folders_with_subfolders_are_left_alone(
+    engine: Engine, lib: Library
+) -> None:
+    (lib.root / "messy/cover.jpg").write_bytes(b"jpeg")
+    all_ids = list(ids(engine).values())
+    off = ops.stage_operation(
+        engine,
+        [lib.root],
+        "rename_from_tags",
+        all_ids,
+        {"template": "{artist}/{title}", "move": True, "companions": False},
+    )
+    assert cs.summary(engine, off.changeset_id).counts == {"pending": 2}
+    cs.discard(engine, off.changeset_id)
+    (lib.root / "messy/scans").mkdir()
+    nested = ops.stage_operation(
+        engine,
+        [lib.root],
+        "rename_from_tags",
+        all_ids,
+        {"template": "{artist}/{title}", "move": True},
+    )
+    assert cs.summary(engine, nested.changeset_id).counts == {
+        "pending": 2
+    }  # has a subfolder: skipped
+
+
+def test_companion_collision_is_skipped_and_reported(engine: Engine, lib: Library) -> None:
+    (lib.root / "messy/cover.jpg").write_bytes(b"new")
+    (lib.root / "Band/LP").mkdir(parents=True)
+    (lib.root / "Band/LP/cover.jpg").write_bytes(b"precious")
+    staged = ops.stage_operation(
+        engine,
+        [lib.root],
+        "rename_from_tags",
+        list(ids(engine).values()),
+        {"template": "{artist}/{album}/{track:02} {title}", "move": True},
+    )
+    assert [reason for _, reason in staged.skipped] == [
+        f"target already exists: {lib.root.resolve()}/Band/LP/cover.jpg"
+    ]
+    cs.apply(engine, staged.changeset_id, roots=[lib.root])
+    assert (lib.root / "Band/LP/cover.jpg").read_bytes() == b"precious"
+    assert (lib.root / "messy/cover.jpg").read_bytes() == b"new"
+
+
+def test_companion_is_backed_up_and_a_missing_one_is_a_conflict(
+    engine: Engine, lib: Library, tmp_path: Path
+) -> None:
+    (lib.root / "messy/cover.jpg").write_bytes(b"jpeg")
+    (lib.root / "messy/extra.log").write_bytes(b"log")
     cs_id = stage_rename(engine, lib, "{artist}/{title}", move=True)
-    cs.apply(engine, cs_id, roots=[lib.root])
-    assert (lib.root / "messy/cover.jpg").is_file()  # companions stay behind
+    (lib.root / "messy/extra.log").unlink()
+    backups = BackupStore(tmp_path / "bk", [lib.root])
+    result = cs.apply(engine, cs_id, backup=backups, roots=[lib.root])
+    assert (result.done, result.conflicts) == (3, 1)
+    assert list((tmp_path / "bk").rglob("cover.jpg"))
+
+
+def test_staging_an_unindexed_audio_file_or_a_missing_companion_is_rejected(
+    engine: Engine, lib: Library
+) -> None:
+    stray = lib.root / "messy/stray.flac"
+    stray.write_bytes(b"not indexed")
+    with pytest.raises(cs.StageError):
+        cs.stage(engine, [], [lib.root], renames={str(stray): str(lib.root / "x.flac")})
+    with pytest.raises(cs.StageError):
+        cs.stage(
+            engine,
+            [],
+            [lib.root],
+            renames={str(lib.root / "messy/ghost.jpg"): str(lib.root / "g.jpg")},
+        )
 
 
 def test_rename_combined_with_a_tag_edit_in_one_item(engine: Engine, lib: Library) -> None:

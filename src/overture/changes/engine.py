@@ -30,7 +30,7 @@ from overture.library.fileinfo import file_info
 from overture.library.scanner import track_row
 from overture.security.paths import PathOutsideRootError, resolve_in_roots
 from overture.tagio.base import TagError
-from overture.tagio.registry import read_tags, write_tags
+from overture.tagio.registry import SUPPORTED_EXTENSIONS, read_tags, write_tags
 
 ProgressFn = Callable[[int, int], None]
 
@@ -94,6 +94,11 @@ def _lookup(conn: Connection, paths: list[str]) -> dict[str, Any]:
     return found
 
 
+def _is_companion(path: str) -> bool:
+    """Not an audio file: moved along with its album but never read, indexed or tagged."""
+    return os.path.splitext(path)[1].lower() not in SUPPORTED_EXTENSIONS
+
+
 def _index_key(path: Path) -> str:
     # The scanner stores paths under the resolved root without resolving the file itself.
     return str(path.parent.resolve() / path.name)
@@ -152,6 +157,20 @@ def stage(
         indexed = _lookup(conn, list(wanted))
         items = []
         for path, changes in wanted.items():
+            if path not in indexed and path in new_paths and _is_companion(path):
+                # A file that travels with its album (cover.jpg, .cue): not indexed, only moved.
+                if not os.path.isfile(path):
+                    errors.append((path, "file does not exist"))
+                    continue
+                items.append(
+                    {
+                        "path": path,
+                        "patch": {"path": new_paths[path]},
+                        "before": {"path": path},
+                        "status": "pending",
+                    }
+                )
+                continue
             if path not in indexed:
                 errors.append((path, "not in the library index (run a scan?)"))
                 continue
@@ -333,7 +352,7 @@ def _tidy_empty_dirs(start: Path, roots: Sequence[Path]) -> None:
 
 
 def _move_file(
-    engine: Engine, path: str, dest: str, roots: Sequence[Path]
+    engine: Engine, path: str, dest: str, roots: Sequence[Path], *, indexed: bool = True
 ) -> tuple[str, str | None]:
     """Rename `path` to `dest` (never overwriting) and carry the index row and other changeset
     items along. Returns (status, error)."""
@@ -348,9 +367,11 @@ def _move_file(
             return "conflict", "file no longer exists"
         # else: an earlier, interrupted run already moved it
         with engine.begin() as conn:
-            tracks_repo.rename_path(conn, path, dest)
+            if indexed:
+                tracks_repo.rename_path(conn, path, dest)
             repo.remap_paths(conn, {path: dest})
-            _refresh_index(conn, dest)
+            if indexed:
+                _refresh_index(conn, dest)
     except OSError as exc:
         return "failed", str(exc)
     return "ok", None
@@ -370,6 +391,20 @@ def _process(
     at the file's current location, then the file is renamed, so an interruption between the
     two is repaired by simply running the same step again.
     """
+    if _is_companion(path):
+        dest = target.get("path")
+        here = dest if dest and not os.path.exists(path) and os.path.exists(dest) else path
+        if not dest or not os.path.exists(here):
+            return "conflict", "file no longer exists"
+        try:
+            if backup is not None and here != dest:
+                backup(Path(here))
+        except OSError as exc:
+            return "failed", str(exc)
+        if here == dest:
+            return "ok", None
+        return _move_file(engine, here, dest, roots, indexed=False)
+
     tag_source = {k: v for k, v in source.items() if k != "path"}
     tag_target = {k: v for k, v in target.items() if k != "path"}
     dest = target.get("path")

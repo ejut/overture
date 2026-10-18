@@ -26,6 +26,14 @@ class OpTrack:
     root: str = ""  # the library root the file lives under
 
 
+@dataclass(frozen=True)
+class OpContext:
+    """Facts about the library that an operation cannot get from the tracks it was given."""
+
+    # folder -> how many audio files the index has in it (selected or not)
+    audio_counts: dict[str, int] = field(default_factory=dict)
+
+
 @dataclass
 class OpResult:
     patches: list[TagPatch] = field(default_factory=list)

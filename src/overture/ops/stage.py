@@ -1,15 +1,17 @@
 """Run a batch operation on tracks from the index and stage the result as a changeset."""
 
+import inspect
+import os
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import Engine, select
+from sqlalchemy import Engine, func, select
 
 from overture.changes import engine as changes
 from overture.db.tables import Track
-from overture.ops import OpError, OpResult, OpTrack
+from overture.ops import OpContext, OpError, OpResult, OpTrack
 from overture.ops.find_replace import find_replace
 from overture.ops.rename import rename_from_tags
 from overture.ops.renumber import renumber
@@ -64,6 +66,20 @@ def load_tracks(engine: Engine, ids: Sequence[int], roots: Sequence[Path] = ()) 
     return sorted(rows, key=lambda t: t.id)
 
 
+def _context(engine: Engine, tracks: Sequence[OpTrack]) -> OpContext:
+    folders = sorted({os.path.dirname(t.path) for t in tracks})
+    counts: dict[str, int] = {}
+    with engine.connect() as conn:
+        for i in range(0, len(folders), 500):
+            rows = conn.execute(
+                select(Track.folder, func.count())
+                .where(Track.folder.in_(folders[i : i + 500]))
+                .group_by(Track.folder)
+            )
+            counts.update({folder: n for folder, n in rows})
+    return OpContext(counts)
+
+
 def stage_operation(
     engine: Engine,
     roots: Sequence[Path],
@@ -75,6 +91,8 @@ def stage_operation(
         raise OpError(f"unknown operation {name!r}; choose from {', '.join(OPERATIONS)}")
     title, fn = OPERATIONS[name]
     tracks = load_tracks(engine, ids, roots)
+    if "context" in inspect.signature(fn).parameters:
+        params = {**params, "context": _context(engine, tracks)}
     try:
         result = fn(tracks, **params)
     except TypeError as exc:

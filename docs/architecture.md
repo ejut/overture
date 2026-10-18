@@ -258,7 +258,7 @@ so every operation gets the same preview, conflict check, apply and undo (`GET /
 | `from_filename` | `pattern` such as `{track} - {artist} - {title}` (`{disc}` `{album}` `{album_artist}` `{year}` `{genre}` `{skip}`), `use_folder`; files that do not match are skipped and reported |
 | `change_case` | `fields`, `style` (`title`, `sentence`, `lower`, `upper`) |
 
-| `rename_from_tags` | `template` such as `{albumartist\|artist}/{album} ({year})/{disc:02}-{track:02} {title}`, `move` (folders allowed; paths are relative to the library root, otherwise the file keeps its folder) |
+| `rename_from_tags` | `template` such as `{albumartist\|artist}/{album} ({year})/{disc:02}-{track:02} {title}`, `move` (folders allowed; paths are relative to the library root, otherwise the file keeps its folder), `companions` (default true) |
 
 An operation that would change nothing answers HTTP 409; bad parameters (an invalid regex, an unknown
 placeholder) answer 422. At most 20 000 tracks per call. The UI exposes them under "Batch tools" in
@@ -294,8 +294,12 @@ same filesystem as the music if you can.
 - Existing files are never overwritten: collisions (with a file on disk or between two tracks of the
   same operation) are skipped and reported at staging, and re-checked at apply time (the item becomes a conflict).
 - The track keeps its database id, staged edits in other changesets follow it, and directories emptied
-  by the move are removed up to (never including) the library root. Files that are not audio
-  (`cover.jpg`, `.cue`) are not moved.
+  by the move are removed up to (never including) the library root.
+- **Companion files:** when *every* audio file of a folder moves to one new folder, its non-audio files
+  (`cover.jpg`, `.cue`, `.log`... but not dotfiles) move with it, so albums are not split from their art.
+  Folders that contain subfolders, partial moves and folders shared by several albums are left alone;
+  `companions=false` turns this off. Companions are staged as items without an index row (they are
+  moved, backed up and undone like tracks, but never read or tagged).
 - **Navidrome** may identify files by path and treat a renamed file as a new track, losing play counts,
   ratings and playlist entries. Rename before you start listening, or accept the loss.
 
