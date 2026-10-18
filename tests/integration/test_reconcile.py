@@ -61,7 +61,7 @@ def test_deleted_file_and_deleted_folder(engine: Engine, lib: Library) -> None:
 def test_renamed_folder_moves_rows(engine: Engine, lib: Library) -> None:
     (lib.root / "A").rename(lib.root / "Z")
     out = run(engine, lib, lib.root / "A", lib.root / "Z")
-    assert (out.scan.added, out.scan.removed) == (2, 2)
+    assert (out.scan.moved, out.scan.added, out.scan.removed) == (2, 0, 0)
     assert {Path(p).parent.name for p in paths_in_index(engine)} == {"Z", "B"}
 
 

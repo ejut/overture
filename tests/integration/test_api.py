@@ -44,10 +44,13 @@ def test_health(client: TestClient) -> None:
     assert r.json()["status"] == "ok"
 
 
+NAMES = ["Alpha", "Bravo", "Charlie", "Delta", "Echo"]
+
+
 def test_browse_and_search(client: TestClient, tmp_path: Path) -> None:
     lib = Library(tmp_path / "music")
     for i in range(5):
-        lib.add(f"A/{i}.flac", title=f"Song {i}", artists=["Band"], album="LP", track_number=i + 1)
+        lib.add(f"A/{i}.flac", title=NAMES[i], artists=["Band"], album="LP", track_number=i + 1)
     scan(get_engine(), [lib.root])
 
     page = client.get("/api/tracks", params={"limit": 3}).json()
@@ -59,8 +62,9 @@ def test_browse_and_search(client: TestClient, tmp_path: Path) -> None:
     albums = client.get("/api/albums").json()["items"]
     assert [(a["album"], a["track_count"]) for a in albums] == [("LP", 5)]
 
-    hits = client.get("/api/search", params={"q": "song 3"}).json()
-    assert [h["title"] for h in hits] == ["Song 3"]
+    # words only: the temp path is indexed too and contains digits that would match "3"
+    hits = client.get("/api/search", params={"q": "charl"}).json()
+    assert [h["title"] for h in hits] == ["Charlie"]
     assert client.get("/api/tracks", params={"limit": 9999}).status_code == 422
 
 

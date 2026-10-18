@@ -4,8 +4,11 @@ Add a migration after changing `db/tables.py`:
 
     alembic revision --autogenerate -m "what changed"
 
-then review the generated script. `upgrade` runs at startup and applies whatever the
-database has not seen yet.
+then review the generated script. Batch operations (autogenerate's default here) rebuild
+the table and would drop the FTS triggers on `tracks`: use plain `op.add_column` /
+`op.create_index` where SQLite allows it, or recreate the triggers in the same migration.
+
+`upgrade` runs at startup and applies whatever the database has not seen yet.
 """
 
 from pathlib import Path
@@ -19,7 +22,6 @@ from sqlalchemy.schema import SchemaItem
 
 from overture.db.tables import Base
 
-BASELINE = "0001"
 _FTS_PREFIX = "tracks_fts"
 
 
@@ -56,5 +58,5 @@ def upgrade(engine: Engine, revision: str = "head") -> None:
                     "the database predates migrations and its schema is out of date; "
                     "delete it (the index is rebuilt by a scan) and restart"
                 )
-            command.stamp(alembic_config(conn), BASELINE)
+            command.stamp(alembic_config(conn), "head")
         command.upgrade(alembic_config(conn), revision)

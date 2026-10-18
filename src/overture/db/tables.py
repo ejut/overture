@@ -14,11 +14,16 @@ class Base(DeclarativeBase):
 
 class Track(Base):
     __tablename__ = "tracks"
+    __table_args__ = (Index("ix_tracks_inode", "device", "inode"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     path: Mapped[str] = mapped_column(Text, unique=True)
     mtime_ns: Mapped[int] = mapped_column()
     size: Mapped[int] = mapped_column()
+    # Filesystem identity, used to recognise a moved file (see library.moves). Null when
+    # the filesystem does not provide stable inodes or the row predates the columns.
+    device: Mapped[int | None] = mapped_column(default=None)
+    inode: Mapped[int | None] = mapped_column(default=None)
     tags: Mapped[dict[str, Any]] = mapped_column(JSON)
 
     # Derived from tags at index time (see library.scanner.track_row); used for
@@ -53,7 +58,10 @@ class Changeset(Base):
 
 class ChangesetItem(Base):
     __tablename__ = "changeset_items"
-    __table_args__ = (Index("ix_items_changeset", "changeset_id", "id"),)
+    __table_args__ = (
+        Index("ix_items_changeset", "changeset_id", "id"),
+        Index("ix_items_path", "path"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     changeset_id: Mapped[int] = mapped_column(ForeignKey("changesets.id", ondelete="CASCADE"))

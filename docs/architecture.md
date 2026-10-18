@@ -101,3 +101,31 @@ the index itself, it queues jobs:
   (stat-polls every `OVERTURE_WATCH_POLL_SECONDS`, costly on big libraries) and/or
   `OVERTURE_FULL_SCAN_INTERVAL_MINUTES` for a periodic safety-net scan.
 - Directory symlinks and event loss (inotify queue overflow) are only caught by a full scan.
+
+## Move detection
+
+A rename or move used to look like delete + add: the track got a new id and was re-read, and
+staged changeset edits pointed at a path that no longer existed. Now `library/moves.py` pairs
+vanished rows with new files (in full scans and in watcher `reconcile` jobs) and re-points the
+existing row, keeping its id. Staged, applied and conflicted changeset items follow the file
+too, so a staged edit survives a rename and an applied changeset can still be undone.
+
+Evidence, strongest first; each needs a **unique** match on both sides, otherwise the pair is
+left as delete + add:
+
+1. Same `(device, inode)` and the same mtime or size. A rename/`mv` within a filesystem keeps
+   the inode; the extra check guards against an inode reused by an unrelated new file.
+2. Same file name, size and mtime. Covers `mv` across filesystems (copy + delete preserving mtime).
+
+Not recognised (treated as new files): copies that do not preserve mtime, and a file that is both
+moved and rewritten in place (new size and mtime, so nothing left to prove identity). Moves
+between two scans are detected as long as both ends are seen in the same pass; a watcher batch
+split between the delete and the create is the one gap (the full scan does not close it either,
+because the row is already gone).
+
+`tracks.device`/`inode` are backfilled by the first scan after upgrading (no tag re-reads).
+Network filesystems may report unstable inodes; rule 2 still applies there.
+Renaming 10k files costs about 3 s (mostly FTS trigger updates), versus 1.3 s for a first scan.
+
+Migrations: batch mode rebuilds a table and drops its triggers, so `0002` uses plain
+`ALTER TABLE ADD COLUMN`; do the same for `tracks`, or recreate the FTS triggers.

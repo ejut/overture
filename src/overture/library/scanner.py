@@ -16,8 +16,11 @@ from typing import Any
 from sqlalchemy import Engine
 
 from overture.db.repositories import tracks as repo
+from overture.db.repositories.tracks import IndexedRow
 from overture.domain.models import TrackTags
 from overture.domain.normalize import album_key, artist_key, effective_album_artist
+from overture.library import moves
+from overture.library.fileinfo import FileInfo, file_info
 from overture.tagio.registry import SUPPORTED_EXTENSIONS, read_tags
 
 ProgressFn = Callable[[int, int], None]
@@ -32,12 +35,13 @@ class ScanResult:
     added: int = 0
     updated: int = 0
     removed: int = 0
+    moved: int = 0
     unchanged: int = 0
     errors: list[tuple[str, str]] = field(default_factory=list)
 
 
-def walk_audio(root: Path, errors: list[tuple[str, str]]) -> Iterator[tuple[str, int, int]]:
-    """Yield (path, mtime_ns, size) for supported files under `root`.
+def walk_audio(root: Path, errors: list[tuple[str, str]]) -> Iterator[tuple[str, FileInfo]]:
+    """Yield (path, FileInfo) for supported files under `root`.
 
     Dot-files and dot-directories are skipped (AppleDouble `._x.mp3`, our own temp files,
     NAS metadata folders). Directory symlinks are followed, loops are guarded by inode.
@@ -64,18 +68,19 @@ def walk_audio(root: Path, errors: list[tuple[str, str]]) -> Iterator[tuple[str,
                 if entry.is_dir():
                     stack.append(entry.path)
                 elif os.path.splitext(entry.name)[1].lower() in SUPPORTED_EXTENSIONS:
-                    stat = entry.stat()
-                    yield entry.path, stat.st_mtime_ns, stat.st_size
+                    yield entry.path, file_info(entry.stat())
             except OSError as exc:
                 errors.append((entry.path, str(exc)))
 
 
-def track_row(path: str, mtime_ns: int, size: int, tags: TrackTags) -> dict[str, Any]:
+def track_row(path: str, info: FileInfo, tags: TrackTags) -> dict[str, Any]:
     folder = os.path.dirname(path)
     return {
         "path": path,
-        "mtime_ns": mtime_ns,
-        "size": size,
+        "mtime_ns": info.mtime_ns,
+        "size": info.size,
+        "device": info.device,
+        "inode": info.inode,
         "tags": tags.model_dump(),
         "title": tags.title or "",
         "artist": ", ".join(tags.artists),
@@ -103,8 +108,8 @@ def _under(path: str, prefix: str) -> bool:
 
 def ingest(
     engine: Engine,
-    found: dict[str, tuple[int, int]],
-    indexed: dict[str, tuple[int, int, int]],
+    found: dict[str, FileInfo],
+    indexed: dict[str, IndexedRow],
     result: ScanResult,
     *,
     workers: int = 1,
@@ -113,12 +118,18 @@ def ingest(
 ) -> None:
     """Read tags for files in `found` that are new or differ from `indexed`, and upsert them."""
     todo = []
-    for path, (mtime_ns, size) in found.items():
+    identity = []
+    for path, info in found.items():
         known = indexed.get(path)
-        if known is None or known[1:] != (mtime_ns, size):
+        if known is None or (known.mtime_ns, known.size) != (info.mtime_ns, info.size):
             todo.append(path)
         else:
             result.unchanged += 1
+            if (known.device, known.inode) != (info.device, info.inode):
+                identity.append({"b_id": known.id, "b_device": info.device, "b_inode": info.inode})
+    if identity:  # rows from before inodes were recorded, or a remounted device
+        with engine.begin() as conn:
+            repo.set_identity(conn, identity)
 
     # Stat was taken before the read below. If a file changes in between, the stored
     # mtime is older than its content and the next scan simply re-reads it.
@@ -140,8 +151,7 @@ def ingest(
         if error is not None or tag_data is None:
             result.errors.append((path, error or "unreadable"))
         else:
-            mtime_ns, size = found[path]
-            batch.append(track_row(path, mtime_ns, size, TrackTags(**tag_data)))
+            batch.append(track_row(path, found[path], TrackTags(**tag_data)))
             if path in indexed:
                 result.updated += 1
             else:
@@ -169,12 +179,12 @@ def scan(
         root_strs.append(str(configured.resolve()))
 
     # Walk everything first so safety checks happen before the index is touched.
-    found: dict[str, tuple[int, int]] = {}
+    found: dict[str, FileInfo] = {}
     walk_errors: list[tuple[str, str]] = []
     for root in root_strs:
         before = len(found)
-        for path, mtime_ns, size in walk_audio(Path(root), walk_errors):
-            found[path] = (mtime_ns, size)
+        for path, info in walk_audio(Path(root), walk_errors):
+            found[path] = info
         count = len(found) - before
         if count == 0:
             result.errors.append((root, "no audio files found"))
@@ -194,6 +204,16 @@ def scan(
                 "everything (is the music volume mounted?)"
             )
 
+    # Never delete rows we couldn't see because a directory/file errored during the walk.
+    protected = [p for p, _ in walk_errors]
+    vanished = {
+        p: row
+        for p, row in indexed.items()
+        if p not in found and not any(_under(p, q) for q in protected)
+    }
+    appeared = {p: info for p, info in found.items() if p not in indexed}
+    result.moved = len(moves.relocate(engine, indexed, vanished, appeared))
+
     ingest(
         engine,
         found,
@@ -204,14 +224,7 @@ def scan(
         on_progress=on_progress,
     )
 
-    # Never delete rows we couldn't see because a directory/file errored during the walk.
-    protected = [p for p, _ in walk_errors]
-    gone = [
-        id_
-        for path, (id_, _, _) in indexed.items()
-        if path not in found and not any(_under(path, p) for p in protected)
-    ]
     with engine.begin() as conn:
-        repo.delete_ids(conn, gone)
-    result.removed = len(gone)
+        repo.delete_ids(conn, [row.id for row in vanished.values()])
+    result.removed = len(vanished)
     return result

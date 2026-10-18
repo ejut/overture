@@ -35,7 +35,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     print(
         f"added {result.added}, updated {result.updated}, removed {result.removed}, "
-        f"unchanged {result.unchanged}, errors {len(result.errors)}"
+        f"moved {result.moved}, unchanged {result.unchanged}, errors {len(result.errors)}"
     )
     for path, message in result.errors:
         print(f"  ! {path}: {message}", file=sys.stderr)

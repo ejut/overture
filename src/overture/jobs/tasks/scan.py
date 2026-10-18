@@ -15,6 +15,7 @@ def _summary(result: ScanResult) -> dict[str, Any]:
         "added": result.added,
         "updated": result.updated,
         "removed": result.removed,
+        "moved": result.moved,
         "unchanged": result.unchanged,
         "error_count": len(result.errors),
         "errors": [{"path": p, "error": e} for p, e in result.errors[:MAX_REPORTED_ERRORS]],

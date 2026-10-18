@@ -15,6 +15,8 @@ from pathlib import Path
 from sqlalchemy import Engine
 
 from overture.db.repositories import tracks as repo
+from overture.library import moves
+from overture.library.fileinfo import FileInfo, file_info
 from overture.library.scanner import (
     ProgressFn,
     ScanError,
@@ -54,7 +56,7 @@ def reconcile(
             raise ScanError(f"library root is not a directory: {configured}")
         root_strs.append(str(configured.resolve()))
 
-    found: dict[str, tuple[int, int]] = {}
+    found: dict[str, FileInfo] = {}
     walk_errors: list[tuple[str, str]] = []
     folders: list[str] = []  # existing folders: rows under them missing from `found` are gone
     gone: list[str] = []  # paths that no longer exist: rows at or under them are gone
@@ -66,12 +68,11 @@ def reconcile(
             out.needs_full_scan = True
         elif os.path.isdir(path):
             folders.append(path)
-            found.update({p: (m, s) for p, m, s in walk_audio(Path(path), walk_errors)})
+            found.update(walk_audio(Path(path), walk_errors))
         elif os.path.lexists(path):
             if os.path.splitext(path)[1].lower() in SUPPORTED_EXTENSIONS:
                 try:
-                    st = os.stat(path)
-                    found[path] = (st.st_mtime_ns, st.st_size)
+                    found[path] = file_info(os.stat(path))
                 except OSError as exc:
                     result.errors.append((path, str(exc)))
         else:
@@ -82,19 +83,22 @@ def reconcile(
         indexed = repo.load_index_for(conn, list(found), folders + gone)
 
     protected = [p for p, _ in walk_errors]
-    removals = [
-        id_
-        for path, (id_, _, _) in indexed.items()
+    vanished = {
+        path: row
+        for path, row in indexed.items()
         if path not in found
         and any(_under(path, g) for g in folders + gone)
         and not any(_under(path, p) for p in protected)
-    ]
-    if len(removals) > REMOVE_LIMIT:
+    }
+    appeared = {p: info for p, info in found.items() if p not in indexed}
+    result.moved = len(moves.relocate(engine, indexed, vanished, appeared))
+
+    if len(vanished) > REMOVE_LIMIT:
         out.needs_full_scan = True
-        removals = []
+        vanished = {}
 
     ingest(engine, found, indexed, result, workers=workers, on_progress=on_progress)
     with engine.begin() as conn:
-        repo.delete_ids(conn, removals)
-    result.removed = len(removals)
+        repo.delete_ids(conn, [row.id for row in vanished.values()])
+    result.removed = len(vanished)
     return out

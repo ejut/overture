@@ -1,10 +1,10 @@
 """Repository for changesets and their items (Core-level)."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import Connection, Row, delete, func, insert, select, update
+from sqlalchemy import Connection, Row, bindparam, delete, func, insert, or_, select, update
 
 from overture.db.tables import Changeset, ChangesetItem
 
@@ -69,3 +69,22 @@ def set_status(conn: Connection, cs_id: int, status: str) -> None:
 
 def delete_changeset(conn: Connection, cs_id: int) -> None:
     conn.execute(delete(Changeset).where(Changeset.id == cs_id))
+
+
+# Items whose path still matters: waiting to be applied, or applied and possibly to be undone.
+_LIVE = ("pending", "conflict", "failed", "applied", "undo_conflict")
+
+
+def remap_paths(conn: Connection, moves: Mapping[str, str]) -> None:
+    """Follow files that were moved or renamed so staged edits and undo still find them."""
+    pairs = [{"b_old": old, "b_new": new} for old, new in moves.items()]
+    for i in range(0, len(pairs), _CHUNK):
+        conn.execute(
+            update(ChangesetItem)
+            .where(
+                ChangesetItem.path == bindparam("b_old"),
+                or_(*[ChangesetItem.status == s for s in _LIVE]),  # IN() can't be executemany'd
+            )
+            .values(path=bindparam("b_new")),
+            pairs[i : i + _CHUNK],
+        )

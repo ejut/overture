@@ -29,7 +29,7 @@ def test_upgrade_is_idempotent_and_versioned(tmp_path: Path) -> None:
     init_db(engine)
     init_db(engine)
     with engine.connect() as conn:
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0001"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0002"
         assert "tracks_fts" in inspect(conn).get_table_names()
 
 
@@ -59,6 +59,38 @@ def test_downgrade_removes_everything(tmp_path: Path) -> None:
         assert set(inspect(conn).get_table_names()) == {"alembic_version"}
 
 
+def test_upgrade_keeps_existing_data(tmp_path: Path) -> None:
+    engine = fresh(tmp_path)
+    migrate.upgrade(engine, "0001")
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO tracks (path, mtime_ns, size, tags, title, artist, album, "
+                "album_artist, artist_key, album_key, folder) "
+                "VALUES ('/m/a.flac', 1, 2, '{}', 'Crème brûlée', '', '', '', '', '', '/m')"
+            )
+        )
+        conn.execute(
+            text(
+                "INSERT INTO changesets (label, status, created_at, updated_at) "
+                "VALUES ('x', 'applied', '2026-01-01', '2026-01-01')"
+            )
+        )
+        conn.execute(
+            text(
+                "INSERT INTO changeset_items (changeset_id, path, patch, before, status) "
+                "VALUES (1, '/m/a.flac', '{}', '{}', 'applied')"
+            )
+        )
+    migrate.upgrade(engine)
+    with engine.connect() as conn:
+        row = conn.execute(text("SELECT path, size, device, inode FROM tracks")).one()
+        assert tuple(row) == ("/m/a.flac", 2, None, None)
+        assert conn.execute(text("SELECT count(*) FROM changeset_items")).scalar() == 1
+        hits = conn.execute(text("SELECT rowid FROM tracks_fts WHERE tracks_fts MATCH 'creme'"))
+        assert len(hits.all()) == 1
+
+
 def test_adopts_database_created_before_migrations(tmp_path: Path) -> None:
     engine = fresh(tmp_path)
     init_db(engine)
@@ -66,7 +98,7 @@ def test_adopts_database_created_before_migrations(tmp_path: Path) -> None:
         conn.execute(text("DROP TABLE alembic_version"))
     init_db(engine)
     with engine.connect() as conn:
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0001"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0002"
 
 
 def test_outdated_unversioned_database_is_refused(tmp_path: Path) -> None:

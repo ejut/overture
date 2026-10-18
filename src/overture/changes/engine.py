@@ -23,6 +23,7 @@ from overture.db.repositories import tracks as tracks_repo
 from overture.db.tables import Track
 from overture.domain.models import TagPatch
 from overture.domain.schema import PatchError, coerce_patch
+from overture.library.fileinfo import file_info
 from overture.library.scanner import track_row
 from overture.security.paths import PathOutsideRootError, resolve_in_roots
 from overture.tagio.base import TagError
@@ -199,9 +200,9 @@ def _as_patch(path: str, values: dict[str, Any]) -> TagPatch:
 
 
 def _refresh_index(conn: Connection, path: str) -> None:
-    st = os.stat(path)
+    info = file_info(os.stat(path))
     tags = read_tags(Path(path))
-    tracks_repo.upsert_many(conn, [track_row(path, st.st_mtime_ns, st.st_size, tags)])
+    tracks_repo.upsert_many(conn, [track_row(path, info, tags)])
 
 
 def _todo(undo: bool) -> tuple[str, ...]:
