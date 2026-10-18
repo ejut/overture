@@ -99,6 +99,8 @@ class Worker:
     def _execute(self, job_id: int, kind: str, params: dict[str, Any]) -> None:
         handler = self._handlers.get(kind)
         status, result, error = "succeeded", None, None
+        started = time.monotonic()
+        log.info("job %d (%s) started", job_id, kind)
         try:
             if handler is None:
                 raise LookupError(f"unknown job kind: {kind}")
@@ -112,3 +114,4 @@ class Worker:
             status, error = "failed", f"{type(exc).__name__}: {exc}"
         with self._engine.begin() as conn:
             repo.finish(conn, job_id, status, result=result, error=error)
+        log.info("job %d (%s) %s in %.1fs", job_id, kind, status, time.monotonic() - started)

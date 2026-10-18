@@ -82,7 +82,19 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         notifier.stop()
 
 
+def configure_logging(level: str) -> None:
+    """Send Overture's own log records (jobs, auth, watcher) to stderr next to uvicorn's."""
+    logger = logging.getLogger("overture")
+    logger.setLevel(level.upper() if level.upper() in logging.getLevelNamesMapping() else "INFO")
+    if not logger.handlers:
+        handler = logging.StreamHandler()
+        handler.setFormatter(logging.Formatter("%(levelname)s:     %(name)s: %(message)s"))
+        logger.addHandler(handler)
+        logger.propagate = False
+
+
 def create_app() -> FastAPI:
+    configure_logging(get_settings().log_level)
     app = FastAPI(title="Overture", version="0.1.0", lifespan=lifespan)
     app.state.login_throttle = LoginThrottle()
 

@@ -1,4 +1,4 @@
-"""Command-line entry point: `overture scan`, `overture user ...`, `overture backup ...`."""
+"""Command-line entry point: `overture serve|scan|user|backup`."""
 
 import argparse
 import getpass
@@ -82,6 +82,15 @@ def _user(args: argparse.Namespace) -> int:
     return 0
 
 
+def _serve(args: argparse.Namespace) -> int:
+    import uvicorn
+
+    uvicorn.run(
+        "overture.main:app", host=args.host, port=args.port, proxy_headers=args.proxy_headers
+    )
+    return 0
+
+
 def _backup(args: argparse.Namespace) -> int:
     settings = get_settings()
     store = BackupStore.from_settings(settings)
@@ -135,6 +144,16 @@ def main(argv: list[str] | None = None) -> int:
     for p in (add, passwd):
         p.add_argument("--password-stdin", action="store_true", help="read the password from stdin")
     user_cmd.set_defaults(run=_user)
+
+    serve_cmd = sub.add_parser(
+        "serve", help="run the web server (same as uvicorn overture.main:app)"
+    )
+    serve_cmd.add_argument("--host", default="127.0.0.1")
+    serve_cmd.add_argument("--port", type=int, default=8000)
+    serve_cmd.add_argument(
+        "--proxy-headers", action="store_true", help="trust X-Forwarded-* from 127.0.0.1"
+    )
+    serve_cmd.set_defaults(run=_serve)
 
     backup_cmd = sub.add_parser("backup", help="inspect and restore pre-write file backups")
     b_actions = backup_cmd.add_subparsers(dest="action", required=True)

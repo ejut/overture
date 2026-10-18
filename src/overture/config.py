@@ -36,6 +36,8 @@ class Settings(BaseSettings):
     musicbrainz_base_url: str = "https://musicbrainz.org/ws/2"
     musicbrainz_cache_days: int = 14
 
+    log_level: str = "INFO"
+
     scan_workers: int = 4
     rescan_debounce_seconds: float = 5.0  # Navidrome rescan after Overture writes
 
