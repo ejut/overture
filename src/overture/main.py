@@ -3,6 +3,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from overture.api.routes import (
@@ -110,6 +111,15 @@ def create_app() -> FastAPI:
             # Personal data: never let a shared proxy cache it (artwork sets its own policy).
             response.headers.setdefault("Cache-Control", "no-store")
         return response
+
+    @app.exception_handler(OverflowError)
+    async def number_out_of_range(request: Request, exc: OverflowError) -> JSONResponse:
+        # e.g. a track id of 10**20 in the URL: not a server fault, and SQLite cannot store it
+        return JSONResponse({"detail": "number out of range"}, status_code=422)
+
+    @app.exception_handler(UnicodeDecodeError)
+    async def body_not_utf8(request: Request, exc: UnicodeDecodeError) -> JSONResponse:
+        return JSONResponse({"detail": "request body is not valid UTF-8"}, status_code=400)
 
     for router in (
         health.router,
