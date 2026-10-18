@@ -34,6 +34,7 @@ class AlbumSummary:
     album_artist: str
     track_count: int
     folder: str
+    cover: str | None = None  # SHA-1 of an embedded cover used by some track of the album
 
 
 @dataclass
@@ -137,6 +138,7 @@ def list_albums(
             func.min(Track.album_artist),
             func.count(),
             func.min(Track.folder),
+            func.max(func.json_extract(Track.tags, "$.cover")),
         )
         .group_by(Track.album_key)
         .order_by(Track.album_key)

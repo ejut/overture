@@ -20,6 +20,9 @@ class TrackTags(BaseModel):
     date: str | None = None  # ISO 8601 partial: YYYY, YYYY-MM or YYYY-MM-DD
     musicbrainz_recordingid: str | None = None
     musicbrainz_albumid: str | None = None
+    # SHA-1 of the front cover image bytes (the image itself lives in the file and, once
+    # touched by Overture, in the artwork blob store).
+    cover: str | None = None
 
 
 class TagPatch(BaseModel):

@@ -189,3 +189,25 @@ Findings reflect the index at the time of the run; re-run after large edits. `GE
 backs the "Tracks" link on each finding.
 
 Adding a check: subclass `Check`, yield `Finding`s from `observe`/`finish`, register it in `all_checks()`.
+
+## Artwork
+
+The *cover* is the front-cover picture embedded in the file (FLAC picture type 3, ID3 `APIC` type 3;
+if a file has no front cover, its first picture counts). It is a tag field like any other: the index
+stores `tags.cover`, the SHA-1 of the image bytes, so audits, diffs and drift checks compare covers
+with no extra machinery. Other pictures (back cover, booklet) are left alone.
+
+- **Edits go through changesets.** Upload an image (`POST /api/artwork`, raw JPEG/PNG body, 16 MB,
+  10000 px) to get its id, then stage `{"set": {"cover": "<id>"}}` or `{"clear": ["cover"]}`.
+  Before replacing or removing a cover, the write saves the old image, which is what makes cover
+  edits undoable like everything else.
+- **Blob store:** `<data_dir>/artwork/ab/<sha1>`, content-addressed and immutable, so images are
+  served with long-lived cache headers (`GET /api/artwork/{sha}`). Thumbnails (64, 128, 256 or 512 px
+  JPEG, Pillow) are cached under `<data_dir>/thumbs`.
+- **Viewing:** `GET /api/tracks/{id}/art` and `GET /api/albums/art?album_key=` extract the image from
+  the file the first time (ETag/304 afterwards); `GET /api/albums` includes a `cover` flag.
+- **Audit:** `missing_cover` and `cover_mismatch` (an album whose tracks embed different images, or
+  only some of them).
+- Upgrading re-reads every file once (migration 0006 zeroes the stored mtimes) to fill in the hashes.
+
+Not built: fetching covers from the web, picking `cover.jpg` from the folder, resizing on embed.

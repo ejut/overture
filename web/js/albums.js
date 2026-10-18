@@ -1,4 +1,5 @@
 import { api, qs } from "./api.js";
+import { h } from "./dom.js";
 import { grid } from "./grid.js";
 
 export function albumsView(toast) {
@@ -13,6 +14,12 @@ export function albumsView(toast) {
       location.hash = `#/tracks?album=${encodeURIComponent(album.album_key)}`;
     },
     columns: [
+      {
+        label: "", width: "44px",
+        cell: (a) => (a.cover
+          ? h("img", { class: "thumb", loading: "lazy", alt: "", src: `/api/albums/art${qs({ album_key: a.album_key, size: 64 })}` })
+          : ""),
+      },
       { label: "Album", width: "34%", cell: (a) => a.album || "(no album)" },
       { label: "Album artist", width: "26%", cell: (a) => a.album_artist },
       { label: "Tracks", width: "56px", cls: "num", cell: (a) => a.track_count },

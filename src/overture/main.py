@@ -6,6 +6,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.staticfiles import StaticFiles
 
 from overture.api.routes import (
+    artwork,
     audit,
     auth,
     changesets,
@@ -92,6 +93,7 @@ def create_app() -> FastAPI:
         auth.router,
         users.router,
         audit.router,
+        artwork.router,
         tracks.router,
         library.router,
         changesets.router,

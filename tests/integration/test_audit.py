@@ -40,8 +40,29 @@ def album(lib: Library, name: str, n: int, **common: object) -> list[Path]:
     ]
 
 
+def with_cover(paths: list[Path], color: str = "red") -> str:
+    """Embed the same generated cover in every file; returns its id."""
+    import io
+
+    from PIL import Image
+
+    from overture.artwork.store import get_store
+    from overture.domain.models import TagPatch
+    from overture.tagio.registry import write_tags
+
+    out = io.BytesIO()
+    Image.new("RGB", (8, 8), color).save(out, "PNG")
+    sha = get_store().put_validated(out.getvalue()).sha
+    for p in paths:
+        write_tags(p, TagPatch(path=p, set={"cover": sha}))
+    return sha
+
+
 def test_clean_library_has_no_blocking_findings(engine: Engine, library: Library) -> None:
-    album(library, "LP", 3, artists=["Band"], album_artists=["Band"], date="2001", genres=["Rock"])
+    paths = album(
+        library, "LP", 3, artists=["Band"], album_artists=["Band"], date="2001", genres=["Rock"]
+    )
+    with_cover(paths)
     audit(engine, library)
     assert findings(engine) == []
 
@@ -56,6 +77,8 @@ def test_missing_tags(engine: Engine, library: Library) -> None:
     assert names == [
         "missing_album",
         "missing_artist",
+        "missing_cover",
+        "missing_cover",  # both files
         "missing_date",
         "missing_genre",
         "missing_title",
@@ -245,3 +268,15 @@ def test_track_ids_in_findings_match_the_index(engine: Engine, library: Library)
     with engine.connect() as conn:
         ids = {i for (i,) in conn.execute(select(Track.id))}
     assert all(set(f["track_ids"]) <= ids for f in findings(engine))
+
+
+def test_cover_checks(engine: Engine, library: Library) -> None:
+    common = {"artists": ["B"], "album_artists": ["B"], "date": "2000", "genres": ["g"]}
+    paths = album(library, "Mixed", 4, **common)
+    with_cover(paths[:2], "red")
+    with_cover(paths[2:3], "blue")  # a different image; the fourth has none
+    audit(engine, library)
+    (mismatch,) = findings(engine, "cover_mismatch")
+    assert "1 with none" in mismatch["message"]
+    assert len(mismatch["track_ids"]) == 4
+    assert len(findings(engine, "missing_cover")) == 1

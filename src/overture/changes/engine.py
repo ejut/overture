@@ -16,6 +16,7 @@ from typing import Any
 
 from sqlalchemy import Connection, Engine, select
 
+from overture.artwork.store import get_store
 from overture.changes import conflicts
 from overture.changes.diff import changed_fields, norm
 from overture.db.repositories import changesets as repo
@@ -111,6 +112,10 @@ def stage(
             changes = coerce_patch(patch)
         except (PathOutsideRootError, PatchError) as exc:
             errors.append((str(patch.path), str(exc)))
+            continue
+        cover = changes.get("cover")
+        if cover is not None and not get_store().exists(cover):
+            errors.append((str(patch.path), "cover: unknown image id; upload it first"))
             continue
         key = _index_key(patch.path)
         if key in wanted:

@@ -4,6 +4,7 @@ from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Any, ClassVar, Protocol
 
+from overture.artwork.store import get_store, sniff_mime
 from overture.domain.models import TagPatch, TrackTags
 from overture.domain.schema import coerce_patch
 from overture.tagio.atomic import atomic_replace
@@ -42,6 +43,18 @@ class BaseHandler(ABC):
     def read(self, path: Path) -> TrackTags: ...
 
     @abstractmethod
+    def read_cover(self, path: Path) -> tuple[bytes, str] | None:
+        """The front cover as (image bytes, MIME type), if the file has one."""
+
+    @staticmethod
+    def _cover_bytes(sha: str) -> tuple[bytes, str]:
+        """The image an edit refers to, from the artwork store."""
+        data = get_store().get(sha)
+        if data is None:
+            raise TagWriteError(f"cover {sha} is not in the artwork store")
+        return data, sniff_mime(data)
+
+    @abstractmethod
     def _apply(self, path: Path, changes: dict[str, Any]) -> None:
         """Edit `path` in place. Must leave tags not named in `changes` untouched."""
 
@@ -64,6 +77,11 @@ class BaseHandler(ABC):
         changes = coerce_patch(patch)
         if not changes:
             return
+        if "cover" in changes:
+            # Keep the image being replaced or removed, so the edit can be undone.
+            old = self.read_cover(path)
+            if old:
+                get_store().put(old[0])
         with atomic_replace(path) as tmp:
             self._apply(tmp, changes)
             written = self.read(tmp)

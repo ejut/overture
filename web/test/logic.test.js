@@ -52,3 +52,10 @@ test("small formatters", () => {
   assert.equal(describeValue(null), "∅");
   assert.equal(describeValue(["a", "b"]), "a; b");
 });
+
+test("cover edits become patches", () => {
+  const tracks = [track("/a", {})];
+  assert.deepEqual(buildPatches(tracks, { cover: { sha: "ab".repeat(20) } })[0].set, { cover: "ab".repeat(20) });
+  assert.deepEqual(buildPatches(tracks, { cover: { clear: true } })[0].clear, ["cover"]);
+  assert.deepEqual(buildPatches(tracks, {})[0], { path: "/a", set: {}, clear: [] });
+});

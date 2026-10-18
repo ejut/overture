@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any, ClassVar
 
 from mutagen.id3 import (
+    APIC,
     ID3,
     TALB,
     TCON,
@@ -18,6 +19,7 @@ from mutagen.id3 import (
     ID3NoHeaderError,
 )
 
+from overture.artwork.store import sha1
 from overture.domain.models import TrackTags
 from overture.tagio._util import parse_pair
 from overture.tagio.base import BaseHandler, TagWriteError
@@ -42,6 +44,12 @@ def _load(path: Path) -> ID3:
         return ID3()
 
 
+def _cover_frame(tags: ID3) -> Any:
+    """The front cover (type 3), else the first embedded picture."""
+    frames = tags.getall("APIC")
+    return next((f for f in frames if f.type == 3), frames[0] if frames else None)
+
+
 def _texts(frame: Any) -> list[str]:
     return [t for t in (str(x).strip() for x in frame.text) if t]
 
@@ -55,9 +63,14 @@ class ID3Handler(BaseHandler):
 
     extensions: ClassVar[tuple[str, ...]] = (".mp3",)
 
+    def read_cover(self, path: Path) -> tuple[bytes, str] | None:
+        frame = _cover_frame(_load(path))
+        return (frame.data, frame.mime) if frame else None
+
     def read(self, path: Path) -> TrackTags:
         tags = _load(path)
-        data: dict[str, Any] = {}
+        cover = _cover_frame(tags)
+        data: dict[str, Any] = {"cover": sha1(cover.data) if cover else None}
 
         for field, frame_cls in _TEXT_FRAMES.items():
             frame = tags.get(frame_cls.__name__)
@@ -95,7 +108,14 @@ class ID3Handler(BaseHandler):
         for field, value in changes.items():
             if field in BaseHandler.NUMBER_FIELDS:
                 continue
-            if field in _TEXT_FRAMES:
+            if field == "cover":
+                current = _cover_frame(tags)
+                if current is not None:
+                    tags.delall(f"APIC:{current.desc}")
+                if value is not None:
+                    data, mime = self._cover_bytes(value)
+                    tags.add(APIC(encoding=encoding, mime=mime, type=3, desc="", data=data))
+            elif field in _TEXT_FRAMES:
                 frame_cls = _TEXT_FRAMES[field]
                 tags.delall(frame_cls.__name__)
                 if value is not None:

@@ -3,8 +3,9 @@
 from pathlib import Path
 from typing import Any, ClassVar
 
-from mutagen.flac import FLAC
+from mutagen.flac import FLAC, Picture
 
+from overture.artwork.store import inspect, sha1
 from overture.domain.models import TrackTags
 from overture.domain.schema import LIST_FIELDS
 from overture.tagio._util import parse_int, parse_pair
@@ -48,12 +49,25 @@ def _remove(tags: Any, *keys: str) -> None:
 class VorbisHandler(BaseHandler):
     extensions: ClassVar[tuple[str, ...]] = (".flac",)
 
-    def read(self, path: Path) -> TrackTags:
-        tags = FLAC(path).tags
-        if tags is None:
-            return TrackTags()
+    @staticmethod
+    def _cover_picture(audio: FLAC) -> Picture | None:
+        """The front cover (type 3), else the first embedded picture."""
+        pictures = audio.pictures
+        return next((p for p in pictures if p.type == 3), pictures[0] if pictures else None)
 
-        data: dict[str, Any] = {}
+    def read_cover(self, path: Path) -> tuple[bytes, str] | None:
+        pic = self._cover_picture(FLAC(path))
+        return (pic.data, pic.mime) if pic else None
+
+    def read(self, path: Path) -> TrackTags:
+        audio = FLAC(path)
+        pic = self._cover_picture(audio)
+        cover = sha1(pic.data) if pic else None
+        tags = audio.tags
+        if tags is None:
+            return TrackTags(cover=cover)
+
+        data: dict[str, Any] = {"cover": cover}
         for field, (key, aliases) in _FIELDS.items():
             values = _values(tags, key, *aliases)
             data[field] = values if field in LIST_FIELDS else (values[0] if values else None)
@@ -65,6 +79,20 @@ class VorbisHandler(BaseHandler):
         data["track_total"] = parse_int(_first(tags, *_TRACK_TOTAL_KEYS)) or track_of
         data["disc_total"] = parse_int(_first(tags, *_DISC_TOTAL_KEYS)) or disc_of
         return TrackTags(**data)
+
+    def _set_cover(self, audio: FLAC, sha: str | None) -> None:
+        current = self._cover_picture(audio)
+        others = [p for p in audio.pictures if p is not current]
+        audio.clear_pictures()
+        for pic in others:
+            audio.add_picture(pic)
+        if sha is not None:
+            data, mime = self._cover_bytes(sha)
+            info = inspect(data)
+            pic = Picture()
+            pic.type, pic.mime, pic.desc, pic.data = 3, mime, "", data
+            pic.width, pic.height, pic.depth, pic.colors = info.width, info.height, 24, 0
+            audio.add_picture(pic)
 
     def _apply(self, path: Path, changes: dict[str, Any]) -> None:
         audio = FLAC(path)
@@ -86,8 +114,11 @@ class VorbisHandler(BaseHandler):
                 if numbers[total] is not None:
                     tags[total_keys[0]] = [str(numbers[total])]
 
+        if "cover" in changes:
+            self._set_cover(audio, changes["cover"])
+
         for field, value in changes.items():
-            if field in BaseHandler.NUMBER_FIELDS:
+            if field in BaseHandler.NUMBER_FIELDS or field == "cover":
                 continue
             key, aliases = _FIELDS[field]
             _remove(tags, key, *aliases)

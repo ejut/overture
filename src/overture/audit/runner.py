@@ -7,6 +7,7 @@ from sqlalchemy import Engine, func, select
 
 from overture.audit.checks import Check, CheckInfo, Finding, Row
 from overture.audit.checks.albums import AlbumConsistency, TrackNumbers
+from overture.audit.checks.artwork import CoverMismatch, MissingCover
 from overture.audit.checks.dates import InvalidDate
 from overture.audit.checks.duplicates import Duplicates
 from overture.audit.checks.missing import missing_checks
@@ -23,6 +24,8 @@ def all_checks() -> list[Check]:
     return [
         *missing_checks(),
         Whitespace(),
+        MissingCover(),
+        CoverMismatch(),
         InvalidDate(),
         ArtistSpelling(),
         AlbumConsistency(),

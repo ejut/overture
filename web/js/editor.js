@@ -1,4 +1,4 @@
-import { api } from "./api.js";
+import { api, upload } from "./api.js";
 import { h } from "./dom.js";
 import { session } from "./session.js";
 import { FIELDS, commonValue, buildPatches } from "./logic.js";
@@ -30,6 +30,44 @@ export function editorPanel(selection, { onStaged, toast }) {
       const n = Object.keys(edits).length;
       stage.disabled = n === 0;
       stage.textContent = n ? `Stage ${n} field${n > 1 ? "s" : ""} for ${tracks.length}` : "Stage changes";
+    };
+
+    const coverBlock = () => {
+      const covered = tracks.find((t) => t.tags.cover);
+      const mixed = new Set(tracks.map((t) => t.tags.cover ?? null)).size > 1;
+      const edit = edits.cover;
+      let src = null;
+      let caption = "No cover";
+      if (edit?.sha) {
+        src = `/api/artwork/${edit.sha}?size=128`;
+        caption = "New cover (applied when you stage)";
+      } else if (edit?.clear) {
+        caption = "Cover will be removed";
+      } else if (covered) {
+        src = `/api/tracks/${covered.id}/art?size=128`;
+        caption = mixed ? "Covers differ across the selection" : "";
+      } else if (mixed) {
+        caption = "Covers differ across the selection";
+      }
+      const file = h("input", { type: "file", accept: "image/jpeg,image/png", style: "display:none" });
+      file.addEventListener("change", async () => {
+        if (!file.files[0]) return;
+        try {
+          edits.cover = { sha: (await upload("/artwork", file.files[0])).sha };
+          render();
+        } catch (err) {
+          errorBox.textContent = err.message;
+        }
+      });
+      return h("div", { class: "cover" },
+        src ? h("img", { src, class: "cover-img", alt: "cover" }) : h("div", { class: "cover-img none" }, "♪"),
+        h("div", {},
+          h("div", { class: "muted" }, caption),
+          h("div", { class: "row" },
+            h("button", { onclick: () => file.click() }, "Choose image…"),
+            h("button", { class: "danger", onclick: () => { edits.cover = { clear: true }; render(); } }, "Remove"),
+            edit ? h("button", { onclick: () => { delete edits.cover; render(); } }, "Reset") : null),
+          file));
     };
 
     const rows = FIELDS.map((field) => {
@@ -67,6 +105,7 @@ export function editorPanel(selection, { onStaged, toast }) {
       ...[
         h("h3", {}, tracks.length === 1 ? "1 track" : `${tracks.length} tracks`),
         tracks.length === 1 ? h("div", { class: "path" }, tracks[0].path) : null,
+        coverBlock(),
         ...rows,
         h("div", { class: "row" }, stage, h("button", { onclick: () => selection.clear() }, "Deselect")),
         errorBox,

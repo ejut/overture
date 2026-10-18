@@ -32,6 +32,23 @@ export async function api(path, { method = "GET", body } = {}) {
   return res.status === 204 ? null : res.json();
 }
 
+/** Upload a file as the raw request body (cover images). */
+export async function upload(path, file) {
+  const res = await fetch(`/api${path}`, {
+    method: "POST",
+    headers: { "x-overture-client": "1", "content-type": file.type || "application/octet-stream" },
+    body: file,
+  });
+  if (!res.ok) {
+    let detail = res.statusText;
+    try {
+      detail = (await res.json()).detail ?? detail;
+    } catch { /* not JSON */ }
+    throw new ApiError(res.status, detail);
+  }
+  return res.json();
+}
+
 export const qs = (params) => {
   const p = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (v != null && v !== "") p.set(k, v);

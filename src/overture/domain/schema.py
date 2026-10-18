@@ -12,6 +12,7 @@ INT_FIELDS = frozenset({"track_number", "track_total", "disc_number", "disc_tota
 MBID_FIELDS = frozenset({"musicbrainz_recordingid", "musicbrainz_albumid"})
 
 _DATE_RE = re.compile(r"^\d{4}(-\d{2}(-\d{2})?)?$")
+_SHA1_RE = re.compile(r"^[0-9a-f]{40}$")
 
 
 class PatchError(ValueError):
@@ -46,6 +47,11 @@ def _coerce_value(field: str, value: Any) -> Any:
         return None
     if field == "date" and not _DATE_RE.match(text):
         raise PatchError(f"date: expected YYYY, YYYY-MM or YYYY-MM-DD, got {text!r}")
+    if field == "cover":
+        text = text.lower()
+        if not _SHA1_RE.match(text):
+            raise PatchError("cover: expected the id of an uploaded image (40 hex characters)")
+        return text
     if field in MBID_FIELDS:
         try:
             return str(uuid.UUID(text))

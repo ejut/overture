@@ -63,9 +63,13 @@ table.grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .grid td.num, .grid th.num { text-align: right; }
 .grid tbody tr:hover { background: var(--hover); }
 .grid tbody tr.sel { background: var(--sel); }
-.grid tbody tr.clickable { cursor: pointer; }
+.grid tbody tr.clickable { cursor: pointer; user-select: none; }
 .grid input[type=checkbox] { margin: 0; height: auto; vertical-align: middle; }
 .muted { color: var(--muted); }
+.thumb { width: 36px; height: 36px; object-fit: cover; vertical-align: middle; border-radius: 2px; }
+.cover { display: flex; gap: 6px; align-items: flex-start; margin-bottom: 6px; }
+.cover-img { width: 96px; height: 96px; object-fit: cover; border-radius: 3px; border: 1px solid var(--line); flex: none; }
+.cover-img.none { display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 28px; }
 .foot { padding: 3px 6px; color: var(--muted); }
 
 aside { width: 300px; flex: none; border-left: 1px solid var(--line); overflow: auto; padding: 4px; }

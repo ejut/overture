@@ -20,6 +20,15 @@ def _no_watcher(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _isolated_data_dir(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Anything that uses get_settings().data_dir (artwork store, thumbnails) stays in tmp."""
+    from overture.config import get_settings
+
+    monkeypatch.setenv("OVERTURE_DATA_DIR", str(tmp_path / "appdata"))
+    get_settings.cache_clear()
+
+
+@pytest.fixture(autouse=True)
 def _auth_off_and_fast_hashing(monkeypatch: pytest.MonkeyPatch) -> None:
     """Tests run without a login unless they opt in, and with cheap password hashes."""
     monkeypatch.setenv("OVERTURE_AUTH_ENABLED", "false")

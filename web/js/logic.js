@@ -50,6 +50,9 @@ export function buildPatches(tracks, edits) {
     if (value.trim() === "") clear.push(field.key);
     else set[field.key] = parseValue(field, value);
   }
+  // The cover is an image id from /api/artwork (not free text), or a removal.
+  if (edits.cover?.clear) clear.push("cover");
+  else if (edits.cover?.sha) set.cover = edits.cover.sha;
   return tracks.map((t) => ({ path: t.path, set: { ...set }, clear: [...clear] }));
 }
 

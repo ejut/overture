@@ -101,14 +101,24 @@ export function changesView(selectedId, { toast, jobs }) {
     );
   }
 
+  // Cover edits are image ids; show the images (the old one is only available after apply).
+  function coverCell(sha, cls) {
+    if (!sha) return h("span", { class: cls }, "none");
+    return h("img", {
+      class: "thumb", alt: sha.slice(0, 8), title: sha, src: `/api/artwork/${sha}?size=64`,
+      onerror: (e) => e.target.replaceWith(h("span", { class: cls }, sha.slice(0, 8))),
+    });
+  }
+
   function itemRow(item) {
     const fields = Object.keys(item.patch);
     return h("tr", {},
       h("td", { title: item.path }, h("span", {}, baseName(item.path)), " ", h("span", { class: "muted" }, dirName(item.path))),
       h("td", { class: "wrap" },
         ...fields.map((f) => h("div", {}, h("span", { class: "diff-field" }, `${f}: `),
-          h("span", { class: "old" }, describeValue(item.before[f])), " → ",
-          h("span", { class: "new" }, describeValue(item.patch[f])))),
+          f === "cover"
+            ? [coverCell(item.before[f], "old"), " → ", coverCell(item.patch[f], "new")]
+            : [h("span", { class: "old" }, describeValue(item.before[f])), " → ", h("span", { class: "new" }, describeValue(item.patch[f]))])),
         item.error ? h("div", { class: "err" }, item.error) : null,
         !fields.length ? h("span", { class: "muted" }, "no change") : null),
       h("td", {}, h("span", { class: `s-${item.status}` }, item.status)));

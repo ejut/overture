@@ -36,6 +36,7 @@ class AlbumOut(BaseModel):
     album_artist: str
     track_count: int
     folder: str
+    cover: str | None = None
 
 
 class AlbumPageOut(BaseModel):
