@@ -8,6 +8,7 @@ import { h } from "./dom.js";
 import { editorPanel } from "./editor.js";
 import { overviewView } from "./overview.js";
 import { matchView } from "./match.js";
+import { jobsView } from "./jobs-view.js";
 import { jobTracker } from "./jobs.js";
 import { Selection } from "./selection.js";
 import { session } from "./session.js";
@@ -114,12 +115,15 @@ function route() {
   const q = name === "tracks" ? params.get("q") : null;
   search.value = q ?? "";
   tabs.replaceChildren(
-    ...[["overview", "Overview"], ["tracks", "Tracks"], ["albums", "Albums"], ["changes", "Changes"], ["audit", "Audit"], ["account", "Account"]].map(([key, label]) =>
+    ...[["overview", "Overview"], ["tracks", "Tracks"], ["albums", "Albums"], ["changes", "Changes"], ["audit", "Audit"], ["jobs", "Jobs"], ["account", "Account"]].map(([key, label]) =>
       h("a", { href: `#/${key}`, class: key === name ? "active" : "" }, label)),
   );
 
   if (name === "changes") {
     view = changesView(id ? Number(id) : null, { toast, jobs });
+    main.replaceChildren(view.el);
+  } else if (name === "jobs") {
+    view = jobsView({ toast });
     main.replaceChildren(view.el);
   } else if (name === "overview") {
     view = overviewView({ toast });

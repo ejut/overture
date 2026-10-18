@@ -98,6 +98,7 @@ aside .path { word-break: break-all; color: var(--muted); font-size: 12px; margi
 .detail .bar { display: flex; gap: 6px; align-items: center; padding: 3px 6px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 2; }
 .badge { padding: 0 6px; border-radius: 8px; border: 1px solid var(--line); font-size: 12px; }
 .s-applied, .s-succeeded { color: var(--ok); }
+.s-running, .s-queued { color: var(--accent); }
 .s-conflict, .s-failed, .s-undo_conflict { color: var(--bad); }
 .s-partial, .s-pending, .s-staged { color: var(--warn); }
 .sev-error { color: var(--bad); }
