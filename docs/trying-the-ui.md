@@ -70,7 +70,7 @@ rm -rf /tmp/overture-demo              # start over (then run the script again)
     tab then shows the cover.
 13. **Columns:** in the track list, drag a header to move a column, drag its right edge to resize, and
     right-click a header (or press ⋯) to show or hide columns, including *Path (folders)*, *Filename*
-    and *Format* in the track list. The layout is remembered per list in this browser.
+    *Length*, *Added on* and *Format* in the track list. The layout is remembered per list in this browser.
 14. **Artists:** the Artists tab lists main artists (album artist, else first track artist) with album and
     track counts; a row opens that artist's albums.
 15. **MusicBrainz:** Albums tab, *Match*. Needs `OVERTURE_MUSICBRAINZ_USER_AGENT` with a real contact

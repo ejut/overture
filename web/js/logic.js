@@ -75,6 +75,24 @@ export const extension = (path) => {
   return i > 0 ? name.slice(i + 1).toLowerCase() : "";
 };
 
+/** Duration as m:ss (h:mm:ss from an hour up); "" when unknown. */
+export function formatLength(seconds) {
+  if (!seconds) return "";
+  const total = Math.round(seconds);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = String(total % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
+}
+
+/** Local date (YYYY-MM-DD) of a nanosecond epoch timestamp; "" when unknown. */
+export function formatAdded(ns) {
+  if (!ns) return "";
+  const d = new Date(ns / 1e6);
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
 /** File name of a track (the last path segment). */
 export function filename(t) {
   return t.path.split("/").pop();

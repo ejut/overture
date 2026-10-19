@@ -95,3 +95,14 @@ test("moveColumn, setVisible and setWidth", () => {
   assert.equal(one.filter((c) => c.visible).length, 1);
   assert.equal(setWidth(l, "a", 5)[0].width, 40);
 });
+
+import { formatAdded, formatLength } from "../js/logic.js";
+
+test("formatLength and formatAdded", () => {
+  assert.equal(formatLength(null), "");
+  assert.equal(formatLength(59.6), "1:00");
+  assert.equal(formatLength(245), "4:05");
+  assert.equal(formatLength(3725), "1:02:05");
+  assert.equal(formatAdded(null), "");
+  assert.match(formatAdded(Date.UTC(2026, 9, 19, 12) * 1e6), /^2026-10-(19|18|20)$/);
+});

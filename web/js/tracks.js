@@ -1,6 +1,6 @@
 import { api, qs } from "./api.js";
 import { grid } from "./grid.js";
-import { extension, filename, folder, rangeBetween, trackLabel } from "./logic.js";
+import { extension, filename, folder, formatAdded, formatLength, rangeBetween, trackLabel } from "./logic.js";
 
 /** Track table for the whole library, one album, or search results. */
 export function tracksView({ albumKey, q, ids, sort = "path", dir = "asc" }, selection, toast) {
@@ -54,6 +54,8 @@ export function tracksView({ albumKey, q, ids, sort = "path", dir = "asc" }, sel
       { id: "track", label: "Track", width: 56, cls: "num", sort: "track", cell: trackLabel },
       { id: "year", label: "Year", width: 56, cell: (t) => (t.tags.date ?? "").slice(0, 4) },
       { id: "genre", label: "Genre", width: 140, cell: (t) => t.tags.genres.join("; ") },
+      { id: "length", label: "Length", width: 64, cls: "num", sort: "length", hidden: true, cell: (t) => formatLength(t.length_s) },
+      { id: "added", label: "Added on", width: 100, sort: "added", hidden: true, cell: (t) => formatAdded(t.added_ns) },
       { id: "path", label: "Path", name: "Path (folders)", width: 300, hidden: true, cls: "muted", sort: "path", cell: folder },
       { id: "filename", label: "Filename", width: 220, hidden: true, cls: "muted", cell: filename },
       { id: "format", label: "Fmt", name: "Format", width: 48, hidden: true, cls: "muted", cell: (t) => extension(t.path) },

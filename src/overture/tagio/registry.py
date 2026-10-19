@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+import mutagen
 from mutagen import MutagenError
 
 from overture.domain.models import TagPatch, TrackTags
@@ -64,6 +65,16 @@ def _as_tag_errors(path: Path) -> Iterator[None]:
 def read_tags(path: Path) -> TrackTags:
     with _as_tag_errors(path):
         return get_handler(path).read(path)
+
+
+def audio_length(path: Path) -> float | None:
+    """Duration in seconds as the audio stream reports it, or None."""
+    try:
+        info = mutagen.File(path).info
+        length = float(info.length)
+    except Exception:
+        return None
+    return length if length > 0 else None
 
 
 def read_cover(path: Path) -> tuple[bytes, str] | None:

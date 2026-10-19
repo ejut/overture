@@ -11,6 +11,7 @@ class FileInfo(NamedTuple):
     size: int
     device: int | None = None
     inode: int | None = None
+    added_ns: int | None = None  # creation time if the filesystem has one, else mtime
 
 
 def _ident(value: int) -> int | None:
@@ -20,4 +21,6 @@ def _ident(value: int) -> int | None:
 
 def file_info(st: os.stat_result) -> FileInfo:
     inode = _ident(st.st_ino)
-    return FileInfo(st.st_mtime_ns, st.st_size, _ident(st.st_dev) if inode else None, inode)
+    birth = getattr(st, "st_birthtime", None)
+    added = int(birth * 1_000_000_000) if birth else st.st_mtime_ns
+    return FileInfo(st.st_mtime_ns, st.st_size, _ident(st.st_dev) if inode else None, inode, added)

@@ -78,6 +78,9 @@ SORTS: dict[str, tuple[list[Any], Callable[[Track], list[Any]]]] = {
         [func.coalesce(Track.disc_number, 0), func.coalesce(Track.track_number, 0)],
         lambda t: [t.disc_number or 0, t.track_number or 0],
     ),
+    # Rows without a value sort as 0, so they group at one end.
+    "length": ([func.coalesce(Track.length_s, 0)], lambda t: [t.length_s or 0]),
+    "added": ([func.coalesce(Track.added_ns, 0)], lambda t: [t.added_ns or 0]),
 }
 
 

@@ -144,3 +144,18 @@ def test_artists_group_with_counts_and_paginate(engine: Engine, library: Library
     found = {a.artist: (a.album_count, a.track_count) for a in first.items + rest.items}
     assert found == {"Artist": (1, 25), "Café Tacvba": (1, 1), "Someone": (1, 1)}
     assert first.next_cursor and rest.next_cursor is None
+
+
+def test_length_and_added_are_stored_sortable_and_survive_a_rescan(
+    engine: Engine, library: Library
+) -> None:
+    seed(engine, library, 5)
+    with Session(engine) as s:
+        first = queries.list_tracks(s, sort="length").items
+        assert all(t.length_s and t.length_s > 0 for t in first)
+        assert all(t.added_ns for t in first)
+        added = {t.id: t.added_ns for t in first}
+    scan(engine, [library.root], force=True)
+    with Session(engine) as s:
+        again = queries.list_tracks(s, sort="added", descending=True).items
+        assert {t.id: t.added_ns for t in again} == added

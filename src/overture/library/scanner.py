@@ -21,7 +21,7 @@ from overture.domain.models import TrackTags
 from overture.domain.normalize import album_key, artist_key, effective_album_artist
 from overture.library import moves
 from overture.library.fileinfo import FileInfo, file_info
-from overture.tagio.registry import SUPPORTED_EXTENSIONS, read_tags
+from overture.tagio.registry import SUPPORTED_EXTENSIONS, audio_length, read_tags
 
 ProgressFn = Callable[[int, int], None]
 
@@ -111,15 +111,16 @@ def track_row(path: str, info: FileInfo, tags: TrackTags) -> dict[str, Any]:
         "artist_key": artist_key(tags),
         "album_key": album_key(tags, folder),
         "folder": folder,
+        "added_ns": info.added_ns,
     }
 
 
-def _read_one(path: str) -> tuple[str, dict[str, Any] | None, str | None]:
+def _read_one(path: str) -> tuple[str, dict[str, Any] | None, str | None, float | None]:
     """Process-pool worker: must stay a picklable top-level function."""
     try:
-        return path, read_tags(Path(path)).model_dump(), None
+        return path, read_tags(Path(path)).model_dump(), None, audio_length(Path(path))
     except Exception as exc:  # corrupt files must not abort a scan
-        return path, None, f"{type(exc).__name__}: {exc}"
+        return path, None, f"{type(exc).__name__}: {exc}", None
 
 
 def _under(path: str, prefix: str) -> bool:
@@ -155,7 +156,7 @@ def ingest(
 
     # Stat was taken before the read below. If a file changes in between, the stored
     # mtime is older than its content and the next scan simply re-reads it.
-    def results() -> Iterator[tuple[str, dict[str, Any] | None, str | None]]:
+    def results() -> Iterator[tuple[str, dict[str, Any] | None, str | None, float | None]]:
         if workers > 1 and len(todo) > 1:
             with ProcessPoolExecutor(max_workers=workers) as pool:
                 yield from pool.map(_read_one, todo, chunksize=32)
@@ -169,11 +170,13 @@ def ingest(
             repo.upsert_many(conn, batch)
         batch.clear()
 
-    for done, (path, tag_data, error) in enumerate(results(), 1):
+    for done, (path, tag_data, error, length) in enumerate(results(), 1):
         if error is not None or tag_data is None:
             result.errors.append((path, error or "unreadable"))
         else:
-            batch.append(track_row(path, found[path], TrackTags(**tag_data)))
+            batch.append(
+                {**track_row(path, found[path], TrackTags(**tag_data)), "length_s": length}
+            )
             if path in indexed:
                 result.updated += 1
             else:

@@ -31,7 +31,7 @@ def upsert_many(conn: Connection, rows: Sequence[dict[str, Any]]) -> None:
     if not rows:
         return
     stmt = insert(Track)
-    update = {c: stmt.excluded[c] for c in rows[0] if c not in ("id", "path")}
+    update = {c: stmt.excluded[c] for c in rows[0] if c not in ("id", "path", "added_ns")}
     conn.execute(stmt.on_conflict_do_update(index_elements=["path"], set_=update), list(rows))
 
 

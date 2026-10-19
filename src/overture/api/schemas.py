@@ -20,6 +20,8 @@ class TrackOut(BaseModel):
     disc_number: int | None
     artist_key: str
     album_key: str
+    length_s: float | None = None
+    added_ns: int | None = None
     tags: TrackTags
 
 

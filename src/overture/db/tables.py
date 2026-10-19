@@ -44,6 +44,11 @@ class Track(Base):
     artist_key: Mapped[str] = mapped_column(String, index=True)
     album_key: Mapped[str] = mapped_column(String, index=True)
     folder: Mapped[str] = mapped_column(Text, index=True)
+    # Audio duration in seconds (null when the file would not report one), and when the file
+    # first entered the library: its creation time where the filesystem has one, else its
+    # modification time at first sight. Kept across re-reads and moves.
+    length_s: Mapped[float | None] = mapped_column(default=None)
+    added_ns: Mapped[int | None] = mapped_column(default=None)
 
 
 def _now() -> datetime:
