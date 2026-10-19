@@ -9,6 +9,7 @@ import hashlib
 import re
 import secrets
 import threading
+import unicodedata
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -71,10 +72,16 @@ def hash_token(token: str) -> str:
 
 
 def normalize_username(username: str) -> str:
-    name = username.strip().casefold()
+    # NFKC so "é" typed as one character or as e + accent is the same account
+    name = unicodedata.normalize("NFKC", username).strip().casefold()
     if not _USERNAME.match(name):
         raise AuthError("username must be 1-64 characters without spaces")
     return name
+
+
+def normalize_throttle_key(username: str) -> str:
+    """The username as the login throttle sees it (never raises, unlike normalize_username)."""
+    return unicodedata.normalize("NFKC", username).strip().casefold()
 
 
 def _user(row: Any) -> AuthUser:

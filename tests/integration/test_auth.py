@@ -371,3 +371,17 @@ def test_api_responses_are_not_cacheable_except_artwork(make_client) -> None:  #
     assert c.get("/api/tracks").headers["cache-control"] == "no-store"
     assert c.get("/api/auth/status").headers["cache-control"] == "no-store"
     assert c.get("/api/artwork/" + "a" * 40).status_code == 404
+
+
+def test_usernames_are_unicode_normalized(make_client) -> None:  # type: ignore[no-untyped-def]
+    c = make_client()
+    setup_admin(c)
+    add_user(c, "Ünal")  # precomposed
+    dup = c.post(
+        "/api/users",
+        json={"username": "Ünal", "password": PW},  # U + combining diaeresis
+        headers=CSRF,
+    )
+    assert dup.status_code == 409
+    c.cookies.clear()
+    assert login(c, "ünal").status_code == 200  # decomposed and lower case: same account

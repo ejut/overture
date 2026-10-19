@@ -120,7 +120,7 @@ def login(
         raise HTTPException(409, "authentication is disabled")
     throttle: LoginThrottle = request.app.state.login_throttle
     per_client: LoginThrottle = request.app.state.client_throttle
-    client, name = _client(request), body.username.strip().casefold()
+    client, name = _client(request), auth.normalize_throttle_key(body.username)
     # Two limits: per (client, username), and per client over every username, which stops a
     # guesser from dodging the first by trying a different name each time (and from burning
     # CPU on password hashing).
