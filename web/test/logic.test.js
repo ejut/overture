@@ -1,22 +1,43 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  FIELDS, buildPatches, commonValue, describeValue, extension, formatValue, parseValue, rangeBetween, trackLabel,
+  FIELDS,
+  buildPatches,
+  commonValue,
+  describeValue,
+  extension,
+  formatValue,
+  parseValue,
+  rangeBetween,
+  trackLabel,
 } from "../js/logic.js";
 
 const f = (key) => FIELDS.find((x) => x.key === key);
-const track = (path, tags) => ({ path, tags: { artists: [], genres: [], album_artists: [], ...tags } });
+const track = (path, tags) => ({
+  path,
+  tags: { artists: [], genres: [], album_artists: [], ...tags },
+});
 
 test("commonValue reports shared and mixed values", () => {
   const a = track("/a", { title: "X", genres: ["Rock", "Pop"] });
   const b = track("/b", { title: "X", genres: ["Rock"] });
   assert.deepEqual(commonValue([a, b], f("title")), { same: true, value: "X" });
-  assert.deepEqual(commonValue([a, b], f("genres")), { same: false, value: "" });
-  assert.deepEqual(commonValue([a], f("genres")), { same: true, value: "Rock; Pop" });
+  assert.deepEqual(commonValue([a, b], f("genres")), {
+    same: false,
+    value: "",
+  });
+  assert.deepEqual(commonValue([a], f("genres")), {
+    same: true,
+    value: "Rock; Pop",
+  });
 });
 
 test("list fields split on semicolons and ignore blanks", () => {
-  assert.deepEqual(parseValue(f("artists"), "A; B ;; C, D"), ["A", "B", "C, D"]);
+  assert.deepEqual(parseValue(f("artists"), "A; B ;; C, D"), [
+    "A",
+    "B",
+    "C, D",
+  ]);
   assert.equal(parseValue(f("title"), "  hi "), "hi");
 });
 
@@ -32,7 +53,11 @@ test("buildPatches sets, clears and leaves untouched fields out", () => {
   assert.deepEqual(patches[0], {
     path: "/a",
     set: { album: "LP", genres: ["Rock", "Jazz"] },
-    clear: ["title", "date"].sort((x, y) => FIELDS.findIndex((q) => q.key === x) - FIELDS.findIndex((q) => q.key === y)),
+    clear: ["title", "date"].sort(
+      (x, y) =>
+        FIELDS.findIndex((q) => q.key === x) -
+        FIELDS.findIndex((q) => q.key === y),
+    ),
   });
   patches[0].set.album = "changed";
   assert.equal(patches[1].set.album, "LP", "patches must not share objects");
@@ -55,9 +80,18 @@ test("small formatters", () => {
 
 test("cover edits become patches", () => {
   const tracks = [track("/a", {})];
-  assert.deepEqual(buildPatches(tracks, { cover: { sha: "ab".repeat(20) } })[0].set, { cover: "ab".repeat(20) });
-  assert.deepEqual(buildPatches(tracks, { cover: { clear: true } })[0].clear, ["cover"]);
-  assert.deepEqual(buildPatches(tracks, {})[0], { path: "/a", set: {}, clear: [] });
+  assert.deepEqual(
+    buildPatches(tracks, { cover: { sha: "ab".repeat(20) } })[0].set,
+    { cover: "ab".repeat(20) },
+  );
+  assert.deepEqual(buildPatches(tracks, { cover: { clear: true } })[0].clear, [
+    "cover",
+  ]);
+  assert.deepEqual(buildPatches(tracks, {})[0], {
+    path: "/a",
+    set: {},
+    clear: [],
+  });
 });
 
 test("compilation is a yes/no field", () => {
@@ -68,7 +102,12 @@ test("compilation is a yes/no field", () => {
   assert.equal(parseValue(comp, "no"), false);
 });
 
-import { moveColumn, resolveLayout, setVisible, setWidth } from "../js/columns.js";
+import {
+  moveColumn,
+  resolveLayout,
+  setVisible,
+  setWidth,
+} from "../js/columns.js";
 
 const defs = [
   { id: "a", width: 100 },
@@ -77,20 +116,42 @@ const defs = [
 ];
 
 test("resolveLayout uses defaults, honours saved order, drops unknown and appends new columns", () => {
-  assert.deepEqual(resolveLayout(defs, null).map((c) => [c.id, c.visible]), [["a", true], ["b", true], ["c", false]]);
-  const saved = [{ id: "c", width: 150, visible: true }, { id: "gone", width: 90, visible: true }, { id: "a", width: 20, visible: false }];
+  assert.deepEqual(
+    resolveLayout(defs, null).map((c) => [c.id, c.visible]),
+    [
+      ["a", true],
+      ["b", true],
+      ["c", false],
+    ],
+  );
+  const saved = [
+    { id: "c", width: 150, visible: true },
+    { id: "gone", width: 90, visible: true },
+    { id: "a", width: 20, visible: false },
+  ];
   assert.deepEqual(resolveLayout(defs, saved), [
     { id: "c", width: 150, visible: true },
     { id: "a", width: 40, visible: false },
     { id: "b", width: 100, visible: true },
   ]);
-  assert.equal(resolveLayout(defs, [{ id: "a", width: 100, visible: false }]).filter((c) => c.visible).length, 1);
+  assert.equal(
+    resolveLayout(defs, [{ id: "a", width: 100, visible: false }]).filter(
+      (c) => c.visible,
+    ).length,
+    1,
+  );
 });
 
 test("moveColumn, setVisible and setWidth", () => {
   const l = resolveLayout(defs, null);
-  assert.deepEqual(moveColumn(l, "a", null).map((c) => c.id), ["b", "c", "a"]);
-  assert.deepEqual(moveColumn(l, "c", "a").map((c) => c.id), ["c", "a", "b"]);
+  assert.deepEqual(
+    moveColumn(l, "a", null).map((c) => c.id),
+    ["b", "c", "a"],
+  );
+  assert.deepEqual(
+    moveColumn(l, "c", "a").map((c) => c.id),
+    ["c", "a", "b"],
+  );
   const one = setVisible(setVisible(l, "a", false), "b", false);
   assert.equal(one.filter((c) => c.visible).length, 1);
   assert.equal(setWidth(l, "a", 5)[0].width, 40);
@@ -104,5 +165,8 @@ test("formatLength and formatAdded", () => {
   assert.equal(formatLength(245), "4:05");
   assert.equal(formatLength(3725), "1:02:05");
   assert.equal(formatAdded(null), "");
-  assert.match(formatAdded(Date.UTC(2026, 9, 19, 12) * 1e6), /^2026-10-(19|18|20)$/);
+  assert.match(
+    formatAdded(Date.UTC(2026, 9, 19, 12) * 1e6),
+    /^2026-10-(19|18|20)$/,
+  );
 });

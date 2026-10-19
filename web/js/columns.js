@@ -15,10 +15,17 @@ export function resolveLayout(defs, saved) {
     const d = byId.get(s?.id);
     if (!d || seen.has(d.id)) continue;
     seen.add(d.id);
-    out.push({ id: d.id, width: clampWidth(s.width, d.width), visible: typeof s.visible === "boolean" ? s.visible : !d.hidden });
+    out.push({
+      id: d.id,
+      width: clampWidth(s.width, d.width),
+      visible: typeof s.visible === "boolean" ? s.visible : !d.hidden,
+    });
   }
-  for (const d of defs) if (!seen.has(d.id)) out.push({ id: d.id, width: d.width, visible: !d.hidden });
-  if (!out.some((c) => c.visible)) return defs.map((d) => ({ id: d.id, width: d.width, visible: !d.hidden }));
+  for (const d of defs)
+    if (!seen.has(d.id))
+      out.push({ id: d.id, width: d.width, visible: !d.hidden });
+  if (!out.some((c) => c.visible))
+    return defs.map((d) => ({ id: d.id, width: d.width, visible: !d.hidden }));
   return out;
 }
 
@@ -32,7 +39,8 @@ export function moveColumn(layout, id, beforeId) {
   const moving = layout.find((c) => c.id === id);
   if (!moving) return layout;
   const rest = layout.filter((c) => c.id !== id);
-  const at = beforeId == null ? rest.length : rest.findIndex((c) => c.id === beforeId);
+  const at =
+    beforeId == null ? rest.length : rest.findIndex((c) => c.id === beforeId);
   rest.splice(at < 0 ? rest.length : at, 0, moving);
   return rest;
 }
@@ -44,5 +52,7 @@ export function setVisible(layout, id, visible) {
 }
 
 export function setWidth(layout, id, width) {
-  return layout.map((c) => (c.id === id ? { ...c, width: Math.max(MIN_WIDTH, Math.round(width)) } : c));
+  return layout.map((c) =>
+    c.id === id ? { ...c, width: Math.max(MIN_WIDTH, Math.round(width)) } : c,
+  );
 }

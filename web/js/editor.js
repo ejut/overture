@@ -17,20 +17,38 @@ export function editorPanel(selection, { onStaged, toast }) {
     lastKey = key;
 
     if (!session.canWrite) {
-      el.replaceChildren(h("div", { class: "muted" }, "Read-only account: ask an administrator for edit access."));
+      el.replaceChildren(
+        h(
+          "div",
+          { class: "muted" },
+          "Read-only account: ask an administrator for edit access.",
+        ),
+      );
       return;
     }
     if (!tracks.length) {
-      el.replaceChildren(h("div", { class: "muted" }, "Select tracks to edit them. Shift-click selects a range, Ctrl/⌘-click adds."));
+      el.replaceChildren(
+        h(
+          "div",
+          { class: "muted" },
+          "Select tracks to edit them. Shift-click selects a range, Ctrl/⌘-click adds.",
+        ),
+      );
       return;
     }
 
     const errorBox = h("div", { class: "err" });
-    const stage = h("button", { class: "primary", onclick: () => submit(tracks, errorBox) }, "Stage changes");
+    const stage = h(
+      "button",
+      { class: "primary", onclick: () => submit(tracks, errorBox) },
+      "Stage changes",
+    );
     const refreshStage = () => {
       const n = Object.keys(edits).length;
       stage.disabled = n === 0;
-      stage.textContent = n ? `Stage ${n} field${n > 1 ? "s" : ""} for ${tracks.length}` : "Stage changes";
+      stage.textContent = n
+        ? `Stage ${n} field${n > 1 ? "s" : ""} for ${tracks.length}`
+        : "Stage changes";
     };
 
     const coverBlock = () => {
@@ -51,28 +69,74 @@ export function editorPanel(selection, { onStaged, toast }) {
         caption = "Covers differ across the selection";
       }
       const shrink = h("input", { type: "checkbox", checked: true });
-      const file = h("input", { type: "file", accept: "image/jpeg,image/png", style: "display:none" });
+      const file = h("input", {
+        type: "file",
+        accept: "image/jpeg,image/png",
+        style: "display:none",
+      });
       file.addEventListener("change", async () => {
         if (!file.files[0]) return;
         try {
           // Big PNGs bloat every file they are embedded in: shrink and convert unless asked not to.
           const query = shrink.checked ? "?max_px=1000&jpeg=true" : "";
-          edits.cover = { sha: (await upload(`/artwork${query}`, file.files[0])).sha };
+          edits.cover = {
+            sha: (await upload(`/artwork${query}`, file.files[0])).sha,
+          };
           render();
         } catch (err) {
           errorBox.textContent = err.message;
         }
       });
-      return h("div", { class: "cover" },
-        src ? h("img", { src, class: "cover-img", alt: "cover" }) : h("div", { class: "cover-img none" }, "♪"),
-        h("div", {},
+      return h(
+        "div",
+        { class: "cover" },
+        src
+          ? h("img", { src, class: "cover-img", alt: "cover" })
+          : h("div", { class: "cover-img none" }, "♪"),
+        h(
+          "div",
+          {},
           h("div", { class: "muted" }, caption),
-          h("label", { class: "check muted", title: "Fit within 1000 px and store as JPEG" }, shrink, " shrink to 1000 px JPEG"),
-          h("div", { class: "row" },
+          h(
+            "label",
+            {
+              class: "check muted",
+              title: "Fit within 1000 px and store as JPEG",
+            },
+            shrink,
+            " shrink to 1000 px JPEG",
+          ),
+          h(
+            "div",
+            { class: "row" },
             h("button", { onclick: () => file.click() }, "Choose image…"),
-            h("button", { class: "danger", onclick: () => { edits.cover = { clear: true }; render(); } }, "Remove"),
-            edit ? h("button", { onclick: () => { delete edits.cover; render(); } }, "Reset") : null),
-          file));
+            h(
+              "button",
+              {
+                class: "danger",
+                onclick: () => {
+                  edits.cover = { clear: true };
+                  render();
+                },
+              },
+              "Remove",
+            ),
+            edit
+              ? h(
+                  "button",
+                  {
+                    onclick: () => {
+                      delete edits.cover;
+                      render();
+                    },
+                  },
+                  "Reset",
+                )
+              : null,
+          ),
+          file,
+        ),
+      );
     };
 
     const rows = FIELDS.map((field) => {
@@ -93,26 +157,47 @@ export function editorPanel(selection, { onStaged, toast }) {
         mark();
         refreshStage();
       });
-      const clearBtn = h("button", {
-        title: "Remove this tag",
-        onclick: () => {
-          edits[field.key] = { clear: true };
-          input.value = "";
-          mark();
-          refreshStage();
+      const clearBtn = h(
+        "button",
+        {
+          title: "Remove this tag",
+          onclick: () => {
+            edits[field.key] = { clear: true };
+            input.value = "";
+            mark();
+            refreshStage();
+          },
         },
-      }, "×");
+        "×",
+      );
       mark();
-      return h("div", { class: "field" }, h("label", { title: field.label }, field.label), input, clearBtn);
+      return h(
+        "div",
+        { class: "field" },
+        h("label", { title: field.label }, field.label),
+        input,
+        clearBtn,
+      );
     });
 
     el.replaceChildren(
       ...[
-        h("h3", {}, tracks.length === 1 ? "1 track" : `${tracks.length} tracks`),
-        tracks.length === 1 ? h("div", { class: "path" }, tracks[0].path) : null,
+        h(
+          "h3",
+          {},
+          tracks.length === 1 ? "1 track" : `${tracks.length} tracks`,
+        ),
+        tracks.length === 1
+          ? h("div", { class: "path" }, tracks[0].path)
+          : null,
         coverBlock(),
         ...rows,
-        h("div", { class: "row sticky" }, stage, h("button", { onclick: () => selection.clear() }, "Deselect")),
+        h(
+          "div",
+          { class: "row sticky" },
+          stage,
+          h("button", { onclick: () => selection.clear() }, "Deselect"),
+        ),
         errorBox,
         toolsSection(tracks, { toast }),
       ].filter(Boolean),
@@ -122,9 +207,15 @@ export function editorPanel(selection, { onStaged, toast }) {
 
   async function submit(tracks, errorBox) {
     errorBox.textContent = "";
-    const label = tracks.length === 1 ? `Edit ${tracks[0].title || tracks[0].path.split("/").pop()}` : `Edit ${tracks.length} tracks`;
+    const label =
+      tracks.length === 1
+        ? `Edit ${tracks[0].title || tracks[0].path.split("/").pop()}`
+        : `Edit ${tracks.length} tracks`;
     try {
-      const cs = await api("/changesets", { method: "POST", body: { label, patches: buildPatches(tracks, edits) } });
+      const cs = await api("/changesets", {
+        method: "POST",
+        body: { label, patches: buildPatches(tracks, edits) },
+      });
       edits = {};
       onStaged(cs);
     } catch (err) {

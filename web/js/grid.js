@@ -26,7 +26,19 @@ import { moveColumn, resolveLayout, setVisible, setWidth } from "./columns.js";
 const OVERSCAN = 30; // rows rendered beyond each edge of the viewport
 const PREFETCH = 120; // start loading the next page when this close to the end of the loaded rows
 
-export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () => false, empty, onError, sort, onSort, rowHeight = 22, footAction }) {
+export function grid({
+  columns: defs,
+  fetch,
+  onRow,
+  layoutKey,
+  isSelected = () => false,
+  empty,
+  onError,
+  sort,
+  onSort,
+  rowHeight = 22,
+  footAction,
+}) {
   let rows = [];
   let cursor = null;
   let done = false;
@@ -59,10 +71,12 @@ export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () =
     }
   }
 
-  const arrow = (c) => (sort && c.sort === sort.key ? (sort.dir === "desc" ? " ▼" : " ▲") : "");
+  const arrow = (c) =>
+    sort && c.sort === sort.key ? (sort.dir === "desc" ? " ▼" : " ▲") : "";
   const headCell = (c, i) => {
     const sortable = c.sort && onSort;
-    const next = sort && sort.key === c.sort && sort.dir === "asc" ? "desc" : "asc";
+    const next =
+      sort && sort.key === c.sort && sort.dir === "asc" ? "desc" : "asc";
     const grip = h("span", { class: "grip", title: "Drag to resize" });
     grip.addEventListener("mousedown", (e) => startResize(e, c, th));
     const th = h(
@@ -74,7 +88,20 @@ export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () =
       },
       c.label,
       arrow(c),
-      customizable && i === cols.length - 1 ? h("button", { class: "col-menu", title: "Columns", onclick: (e) => { e.stopPropagation(); openMenu(e.clientX, e.clientY); } }, "⋯") : null,
+      customizable && i === cols.length - 1
+        ? h(
+            "button",
+            {
+              class: "col-menu",
+              title: "Columns",
+              onclick: (e) => {
+                e.stopPropagation();
+                openMenu(e.clientX, e.clientY);
+              },
+            },
+            "⋯",
+          )
+        : null,
       customizable ? grip : null,
     );
     th.addEventListener("click", () => {
@@ -88,7 +115,8 @@ export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () =
     });
     th.addEventListener("dragend", () => {
       dragging = null;
-      for (const t of thead.querySelectorAll("th")) t.classList.remove("drop-before", "drop-after");
+      for (const t of thead.querySelectorAll("th"))
+        t.classList.remove("drop-before", "drop-after");
     });
     th.addEventListener("dragover", (e) => {
       if (!dragging || dragging === c.id) return;
@@ -97,12 +125,14 @@ export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () =
       th.classList.toggle("drop-after", after);
       th.classList.toggle("drop-before", !after);
     });
-    th.addEventListener("dragleave", () => th.classList.remove("drop-before", "drop-after"));
+    th.addEventListener("dragleave", () =>
+      th.classList.remove("drop-before", "drop-after"),
+    );
     th.addEventListener("drop", (e) => {
       if (!dragging) return;
       e.preventDefault();
       const after = th.classList.contains("drop-after");
-      const target = after ? cols[i + 1]?.id ?? null : c.id;
+      const target = after ? (cols[i + 1]?.id ?? null) : c.id;
       layout = moveColumn(layout, dragging, target);
       dragging = null;
       relayout();
@@ -140,7 +170,8 @@ export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () =
     document.addEventListener("mouseup", up);
   }
 
-  const tableWidth = (id, width) => cols.reduce((sum, c) => sum + (c.id === id ? width : c.width), 0);
+  const tableWidth = (id, width) =>
+    cols.reduce((sum, c) => sum + (c.id === id ? width : c.width), 0);
 
   const thead = h("thead");
   const colgroup = h("colgroup");
@@ -150,8 +181,16 @@ export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () =
   /** Rebuild header and column widths from `layout`, and repaint the rows. */
   function relayout(persist = true) {
     const byId = new Map(columns.map((d) => [d.id, d]));
-    cols = layout.filter((l) => l.visible).map((l) => ({ ...byId.get(l.id), width: l.width }));
-    colgroup.replaceChildren(...cols.map((c) => h("col", { style: `width:${typeof c.width === "number" ? `${c.width}px` : (c.width ?? "auto")}` })));
+    cols = layout
+      .filter((l) => l.visible)
+      .map((l) => ({ ...byId.get(l.id), width: l.width }));
+    colgroup.replaceChildren(
+      ...cols.map((c) =>
+        h("col", {
+          style: `width:${typeof c.width === "number" ? `${c.width}px` : (c.width ?? "auto")}`,
+        }),
+      ),
+    );
     table.style.width = customizable ? `${tableWidth(null, 0)}px` : "100%";
     thead.replaceChildren(h("tr", {}, ...cols.map(headCell)));
     if (persist) save();
@@ -180,7 +219,11 @@ export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () =
       { class: "col-popup" },
       ...layout.map((l) => {
         const d = byId.get(l.id);
-        const box = h("input", { type: "checkbox", checked: l.visible, disabled: only && l.visible });
+        const box = h("input", {
+          type: "checkbox",
+          checked: l.visible,
+          disabled: only && l.visible,
+        });
         box.addEventListener("change", () => {
           layout = setVisible(layout, l.id, box.checked);
           relayout();
@@ -188,7 +231,17 @@ export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () =
         });
         return h("label", {}, box, " ", d.name ?? (d.label || d.id));
       }),
-      h("button", { onclick: () => { layout = resolveLayout(columns, null); relayout(); openMenu(x, y); } }, "Reset columns"),
+      h(
+        "button",
+        {
+          onclick: () => {
+            layout = resolveLayout(columns, null);
+            relayout();
+            openMenu(x, y);
+          },
+        },
+        "Reset columns",
+      ),
     );
     document.body.append(menu);
     menu.style.left = `${Math.max(0, Math.min(x, innerWidth - menu.offsetWidth - 4))}px`;
@@ -202,11 +255,24 @@ export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () =
   relayout(false);
 
   const spacer = (height) =>
-    h("tr", { class: "spacer", "aria-hidden": "true", style: `height:${height}px` }, h("td", { colspan: cols.length, style: "padding:0;border:0" }));
+    h(
+      "tr",
+      { class: "spacer", "aria-hidden": "true", style: `height:${height}px` },
+      h("td", { colspan: cols.length, style: "padding:0;border:0" }),
+    );
 
   function renderRow(row, index) {
-    const cells = cols.map((c) => h("td", { class: c.cls }, c.cell(row, index)));
-    const tr = h("tr", { class: `${onRow ? "clickable" : ""} ${isSelected(row) ? "sel" : ""}`, style: `height:${rowHeight}px` }, ...cells);
+    const cells = cols.map((c) =>
+      h("td", { class: c.cls }, c.cell(row, index)),
+    );
+    const tr = h(
+      "tr",
+      {
+        class: `${onRow ? "clickable" : ""} ${isSelected(row) ? "sel" : ""}`,
+        style: `height:${rowHeight}px`,
+      },
+      ...cells,
+    );
     if (onRow) tr.addEventListener("click", (e) => onRow(row, index, e));
     return tr;
   }
@@ -223,7 +289,10 @@ export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () =
   function paint(force = false) {
     if (!rowH || !rows.length) return;
     const { first, last } = visible();
-    const stale = force || first < range.start + 4 && range.start > 0 || last > range.end - 4 && range.end < rows.length;
+    const stale =
+      force ||
+      (first < range.start + 4 && range.start > 0) ||
+      (last > range.end - 4 && range.end < rows.length);
     if (!stale && range.end > 0) return;
     const start = Math.max(0, first - OVERSCAN);
     const end = Math.min(rows.length, last + OVERSCAN);
@@ -234,7 +303,11 @@ export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () =
       rendered.set(i, tr);
       trs.push(tr);
     }
-    tbody.replaceChildren(spacer(start * rowH), ...trs, spacer((rows.length - end) * rowH));
+    tbody.replaceChildren(
+      spacer(start * rowH),
+      ...trs,
+      spacer((rows.length - end) * rowH),
+    );
     range = { start, end };
   }
 
@@ -249,11 +322,18 @@ export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () =
   }
 
   function renderFoot() {
-    if (rows.length === 0) return foot.replaceChildren(done ? (empty ?? "Nothing here.") : "");
+    if (rows.length === 0)
+      return foot.replaceChildren(done ? (empty ?? "Nothing here.") : "");
     if (done) return foot.replaceChildren(`${rows.length} shown`);
     foot.replaceChildren(
       `${rows.length} loaded `,
-      footAction ? h("button", { onclick: () => footAction.onClick(api) }, footAction.label) : null,
+      footAction
+        ? h(
+            "button",
+            { onclick: () => footAction.onClick(api) },
+            footAction.label,
+          )
+        : null,
     );
   }
 
@@ -304,7 +384,8 @@ export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () =
     const headH = thead.offsetHeight;
     const top = headH + index * rowH;
     if (top - headH < el.scrollTop) el.scrollTop = top - headH;
-    else if (top + rowH > el.scrollTop + el.clientHeight) el.scrollTop = top + rowH - el.clientHeight;
+    else if (top + rowH > el.scrollTop + el.clientHeight)
+      el.scrollTop = top + rowH - el.clientHeight;
     paint();
     maybeLoadMore();
   }

@@ -100,9 +100,13 @@ overture backup list|restore|prune  # pre-write backups
 ruff check src tests scripts && ruff format --check src tests scripts
 mypy src
 pytest                    # pytest -m perf -s for the large-library benchmark
+npx prettier --check "web/**/*.{js,mjs,json}"   # JS formatting: prettier defaults (.prettierrc.json is empty on purpose)
 node --test web/test      # UI logic tests (no npm install needed)
 (cd web/e2e && npm install) && node web/e2e/run.mjs   # drives the UI in Chrome (set CHROME_PATH)
 ```
+
+Formatting: Python follows ruff (line length 100, import sorting, `ruff check --fix`); JavaScript and
+JSON follow prettier's defaults (80 columns, 2 spaces). Both match the maintainer's editor, which formats on save.
 
 Schema changes need an Alembic migration (`alembic revision --autogenerate -m "..."`); see the notes in
 [docs/architecture.md](docs/architecture.md), which also covers every module, the security model and

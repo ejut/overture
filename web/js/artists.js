@@ -16,8 +16,18 @@ export function artistsView(toast) {
     },
     columns: [
       { label: "Artist", width: "60%", cell: (a) => a.artist || "(no artist)" },
-      { label: "Albums", width: "80px", cls: "num", cell: (a) => a.album_count },
-      { label: "Tracks", width: "80px", cls: "num", cell: (a) => a.track_count },
+      {
+        label: "Albums",
+        width: "80px",
+        cls: "num",
+        cell: (a) => a.album_count,
+      },
+      {
+        label: "Tracks",
+        width: "80px",
+        cls: "num",
+        cell: (a) => a.track_count,
+      },
     ],
   });
   g.reload();

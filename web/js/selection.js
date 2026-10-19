@@ -3,12 +3,23 @@ export class Selection {
   #items = new Map();
   #listeners = new Set();
 
-  get size() { return this.#items.size; }
-  get tracks() { return [...this.#items.values()]; }
-  has(track) { return this.#items.has(track.id); }
-  on(fn) { this.#listeners.add(fn); return () => this.#listeners.delete(fn); }
+  get size() {
+    return this.#items.size;
+  }
+  get tracks() {
+    return [...this.#items.values()];
+  }
+  has(track) {
+    return this.#items.has(track.id);
+  }
+  on(fn) {
+    this.#listeners.add(fn);
+    return () => this.#listeners.delete(fn);
+  }
 
-  #emit() { this.#listeners.forEach((fn) => fn()); }
+  #emit() {
+    this.#listeners.forEach((fn) => fn());
+  }
 
   replace(tracks) {
     this.#items = new Map(tracks.map((t) => [t.id, t]));

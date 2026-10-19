@@ -29,7 +29,11 @@ export function formatValue(field, value) {
 export function parseValue(field, text) {
   if (field.bool) return /^(1|true|yes|y)$/i.test(text.trim());
   const t = text.trim();
-  if (field.list) return t.split(LIST_SEP).map((s) => s.trim()).filter(Boolean);
+  if (field.list)
+    return t
+      .split(LIST_SEP)
+      .map((s) => s.trim())
+      .filter(Boolean);
   return t;
 }
 
@@ -58,7 +62,11 @@ export function buildPatches(tracks, edits) {
   // The cover is an image id from /api/artwork (not free text), or a removal.
   if (edits.cover?.clear) clear.push("cover");
   else if (edits.cover?.sha) set.cover = edits.cover.sha;
-  return tracks.map((t) => ({ path: t.path, set: { ...set }, clear: [...clear] }));
+  return tracks.map((t) => ({
+    path: t.path,
+    set: { ...set },
+    clear: [...clear],
+  }));
 }
 
 /** Indexes between two rows, inclusive, whichever order. */
@@ -68,7 +76,8 @@ export function rangeBetween(a, b) {
 }
 
 export const baseName = (path) => path.slice(path.lastIndexOf("/") + 1);
-export const dirName = (path) => path.slice(0, Math.max(0, path.lastIndexOf("/")));
+export const dirName = (path) =>
+  path.slice(0, Math.max(0, path.lastIndexOf("/")));
 export const extension = (path) => {
   const name = baseName(path);
   const i = name.lastIndexOf(".");
@@ -105,7 +114,9 @@ export function folder(t) {
 }
 
 export function trackLabel(t) {
-  const n = t.track_number ? `${t.disc_number ? `${t.disc_number}-` : ""}${t.track_number}` : "";
+  const n = t.track_number
+    ? `${t.disc_number ? `${t.disc_number}-` : ""}${t.track_number}`
+    : "";
   return n;
 }
 

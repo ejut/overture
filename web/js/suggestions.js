@@ -26,65 +26,167 @@ export function suggestionsView({ toast, jobs }) {
     const open = counts.open ?? 0;
     header.replaceChildren(
       ...[
-      h("strong", {}, "MusicBrainz suggestions"),
-      h("span", { class: "muted" }, `${open} open · ${counts.accepted ?? 0} accepted · ${counts.rejected ?? 0} rejected`),
-      h("span", { class: "spacer" }),
-      h("select", { onchange: (e) => { status = e.target.value; reset(); } },
-        ...["open", "rejected", "accepted"].map((s) => h("option", { value: s, selected: s === status }, s))),
-      session.canWrite
-        ? [
-            h("button", { onclick: guard(async () => {
-              jobs.track(await api("/enrich/suggest", { method: "POST" }));
-              toast("Looking for matches in the background. This takes a while (about a second per request); you can keep working.");
-            }) }, "Find matches"),
-            status === "open"
-              ? [
-                  h("button", { onclick: () => { body.querySelectorAll("input[type=checkbox]").forEach((b) => { b.checked = true; b.dispatchEvent(new Event("change")); }); } }, "Select shown"),
-                  h("button", { onclick: guard(() => act("reject")) }, "Reject selected"),
-                  h("button", { class: "primary", onclick: guard(accept) }, "Accept selected"),
-                ]
-              : null,
-          ]
-        : null,
-      ].flat(Infinity).filter(Boolean),
+        h("strong", {}, "MusicBrainz suggestions"),
+        h(
+          "span",
+          { class: "muted" },
+          `${open} open · ${counts.accepted ?? 0} accepted · ${counts.rejected ?? 0} rejected`,
+        ),
+        h("span", { class: "spacer" }),
+        h(
+          "select",
+          {
+            onchange: (e) => {
+              status = e.target.value;
+              reset();
+            },
+          },
+          ...["open", "rejected", "accepted"].map((s) =>
+            h("option", { value: s, selected: s === status }, s),
+          ),
+        ),
+        session.canWrite
+          ? [
+              h(
+                "button",
+                {
+                  onclick: guard(async () => {
+                    jobs.track(
+                      await api("/enrich/suggest", { method: "POST" }),
+                    );
+                    toast(
+                      "Looking for matches in the background. This takes a while (about a second per request); you can keep working.",
+                    );
+                  }),
+                },
+                "Find matches",
+              ),
+              status === "open"
+                ? [
+                    h(
+                      "button",
+                      {
+                        onclick: () => {
+                          body
+                            .querySelectorAll("input[type=checkbox]")
+                            .forEach((b) => {
+                              b.checked = true;
+                              b.dispatchEvent(new Event("change"));
+                            });
+                        },
+                      },
+                      "Select shown",
+                    ),
+                    h(
+                      "button",
+                      { onclick: guard(() => act("reject")) },
+                      "Reject selected",
+                    ),
+                    h(
+                      "button",
+                      { class: "primary", onclick: guard(accept) },
+                      "Accept selected",
+                    ),
+                  ]
+                : null,
+            ]
+          : null,
+      ]
+        .flat(Infinity)
+        .filter(Boolean),
     );
   }
 
   async function accept() {
     if (!chosen.size) return toast("Select some suggestions first", true);
-    const out = await api("/enrich/suggestions/accept", { method: "POST", body: { ids: [...chosen] } });
+    const out = await api("/enrich/suggestions/accept", {
+      method: "POST",
+      body: { ids: [...chosen] },
+    });
     toast(`Staged ${out.matched} tracks from ${chosen.size} albums`);
     location.hash = `#/changes/${out.changeset.id}`;
   }
 
   async function act(kind) {
     if (!chosen.size) return toast("Select some suggestions first", true);
-    await api(`/enrich/suggestions/${kind}`, { method: "POST", body: { ids: [...chosen] } });
+    await api(`/enrich/suggestions/${kind}`, {
+      method: "POST",
+      body: { ids: [...chosen] },
+    });
     chosen.clear();
     reset();
   }
 
   function row(s) {
-    const box = h("input", { type: "checkbox", disabled: status !== "open" || !session.canWrite });
-    box.addEventListener("change", () => (box.checked ? chosen.add(s.id) : chosen.delete(s.id)));
-    return h("tr", {},
+    const box = h("input", {
+      type: "checkbox",
+      disabled: status !== "open" || !session.canWrite,
+    });
+    box.addEventListener("change", () =>
+      box.checked ? chosen.add(s.id) : chosen.delete(s.id),
+    );
+    return h(
+      "tr",
+      {},
       h("td", {}, box),
-      h("td", { class: "wrap" }, h("div", {}, s.album), h("div", { class: "muted" }, s.album_key.split("|")[0])),
-      h("td", { class: "wrap" }, h("a", { href: `https://musicbrainz.org/release/${s.release_id}`, target: "_blank", rel: "noopener" }, s.release_title),
-        " ", h("span", { class: "muted" }, s.release_artists.join(", "))),
+      h(
+        "td",
+        { class: "wrap" },
+        h("div", {}, s.album),
+        h("div", { class: "muted" }, s.album_key.split("|")[0]),
+      ),
+      h(
+        "td",
+        { class: "wrap" },
+        h(
+          "a",
+          {
+            href: `https://musicbrainz.org/release/${s.release_id}`,
+            target: "_blank",
+            rel: "noopener",
+          },
+          s.release_title,
+        ),
+        " ",
+        h("span", { class: "muted" }, s.release_artists.join(", ")),
+      ),
       h("td", {}, s.release_date ?? ""),
       h("td", { class: "num" }, s.track_count),
       h("td", { class: "num" }, `${Math.round(s.fit * 100)}%`),
-      h("td", {}, h("a", { href: `#/tracks?album=${encodeURIComponent(s.album_key)}` }, "Tracks")));
+      h(
+        "td",
+        {},
+        h(
+          "a",
+          { href: `#/tracks?album=${encodeURIComponent(s.album_key)}` },
+          "Tracks",
+        ),
+      ),
+    );
   }
 
   async function load() {
-    const page = await api(`/enrich/suggestions${qs({ status, after, limit: PAGE })}`);
+    const page = await api(
+      `/enrich/suggestions${qs({ status, after, limit: PAGE })}`,
+    );
     counts = page.counts;
     body.append(...page.items.map(row));
     after = page.next_after ?? after;
     more.style.display = page.next_after ? "" : "none";
-    if (!body.children.length) body.append(h("tr", {}, h("td", { colspan: 7, class: "empty" }, status === "open" ? "No open suggestions. Press “Find matches” to look for some." : "Nothing here.")));
+    if (!body.children.length)
+      body.append(
+        h(
+          "tr",
+          {},
+          h(
+            "td",
+            { colspan: 7, class: "empty" },
+            status === "open"
+              ? "No open suggestions. Press “Find matches” to look for some."
+              : "Nothing here.",
+          ),
+        ),
+      );
     renderHeader();
   }
 
@@ -96,12 +198,47 @@ export function suggestionsView({ toast, jobs }) {
   }
 
   more.addEventListener("click", guard(load));
-  const el = h("div", { class: "list" }, header,
-    h("table", { class: "grid" },
-      h("colgroup", {}, h("col", { style: "width:28px" }), h("col", { style: "width:26%" }), h("col"), h("col", { style: "width:90px" }), h("col", { style: "width:56px" }), h("col", { style: "width:56px" }), h("col", { style: "width:60px" })),
-      h("thead", {}, h("tr", {}, ...["", "Your album", "MusicBrainz release", "Date", "Tracks", "Fit", ""].map((t, i) => h("th", { class: i === 4 || i === 5 ? "num" : "" }, t)))),
-      body),
-    h("div", { class: "foot" }, more));
+  const el = h(
+    "div",
+    { class: "list" },
+    header,
+    h(
+      "table",
+      { class: "grid" },
+      h(
+        "colgroup",
+        {},
+        h("col", { style: "width:28px" }),
+        h("col", { style: "width:26%" }),
+        h("col"),
+        h("col", { style: "width:90px" }),
+        h("col", { style: "width:56px" }),
+        h("col", { style: "width:56px" }),
+        h("col", { style: "width:60px" }),
+      ),
+      h(
+        "thead",
+        {},
+        h(
+          "tr",
+          {},
+          ...[
+            "",
+            "Your album",
+            "MusicBrainz release",
+            "Date",
+            "Tracks",
+            "Fit",
+            "",
+          ].map((t, i) =>
+            h("th", { class: i === 4 || i === 5 ? "num" : "" }, t),
+          ),
+        ),
+      ),
+      body,
+    ),
+    h("div", { class: "foot" }, more),
+  );
   reset();
   return { el, reload: reset, destroy() {} };
 }

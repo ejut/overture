@@ -10,7 +10,9 @@ import puppeteer from "puppeteer-core";
 
 const root = resolve(new URL("../..", import.meta.url).pathname);
 const python = process.env.PYTHON ?? "python";
-const chrome = process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const chrome =
+  process.env.CHROME_PATH ??
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const port = 8900 + Math.floor(Math.random() * 90);
 const base = `http://127.0.0.1:${port}`;
 const dir = mkdtempSync(join(tmpdir(), "overture-e2e-"));
@@ -22,50 +24,84 @@ const check = (ok, what) => {
   if (!ok) failures++;
 };
 
-execFileSync(python, [join(root, "scripts/seed_demo.py"), join(dir, "music")], { cwd: root, stdio: "ignore" });
-const server = spawn(python, ["-m", "uvicorn", "overture.main:app", "--port", String(port)], {
+execFileSync(python, [join(root, "scripts/seed_demo.py"), join(dir, "music")], {
   cwd: root,
-  env: {
-    ...process.env,
-    OVERTURE_LIBRARY_ROOTS: join(dir, "music"),
-    OVERTURE_DATA_DIR: join(dir, "data"),
-    OVERTURE_ADMIN_USER: "demo",
-    OVERTURE_ADMIN_PASSWORD: "demo-password",
-    OVERTURE_BACKUP_DIR: "",
-  },
   stdio: "ignore",
 });
+const server = spawn(
+  python,
+  ["-m", "uvicorn", "overture.main:app", "--port", String(port)],
+  {
+    cwd: root,
+    env: {
+      ...process.env,
+      OVERTURE_LIBRARY_ROOTS: join(dir, "music"),
+      OVERTURE_DATA_DIR: join(dir, "data"),
+      OVERTURE_ADMIN_USER: "demo",
+      OVERTURE_ADMIN_PASSWORD: "demo-password",
+      OVERTURE_BACKUP_DIR: "",
+    },
+    stdio: "ignore",
+  },
+);
 
 async function ready() {
   for (let i = 0; i < 60; i++) {
     try {
       if ((await fetch(`${base}/api/health`)).ok) return;
-    } catch { /* not up yet */ }
+    } catch {
+      /* not up yet */
+    }
     await wait(250);
   }
   throw new Error("server did not start");
 }
 
-const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ["--no-sandbox"], defaultViewport: { width: 1200, height: 640 } });
+const browser = await puppeteer.launch({
+  executablePath: chrome,
+  headless: true,
+  args: ["--no-sandbox"],
+  defaultViewport: { width: 1200, height: 640 },
+});
 try {
   await ready();
   const page = await browser.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
-  page.on("console", (m) => m.type() === "error" && !/\b(401|403|404|409|422)\b/.test(m.text()) && errors.push(`console: ${m.text()}`));
-  const text = (sel) => page.$eval(sel, (e) => e.textContent.replace(/\s+/g, " ").trim());
+  page.on(
+    "console",
+    (m) =>
+      m.type() === "error" &&
+      !/\b(401|403|404|409|422)\b/.test(m.text()) &&
+      errors.push(`console: ${m.text()}`),
+  );
+  const text = (sel) =>
+    page.$eval(sel, (e) => e.textContent.replace(/\s+/g, " ").trim());
   const click = (label, sel = "button") =>
-    page.evaluate((l, s) => [...document.querySelectorAll(s)].find((b) => b.textContent.trim() === l)?.click(), label, sel);
+    page.evaluate(
+      (l, s) =>
+        [...document.querySelectorAll(s)]
+          .find((b) => b.textContent.trim() === l)
+          ?.click(),
+      label,
+      sel,
+    );
   const rows = () => page.$$eval("tbody tr:not(.spacer)", (r) => r.length);
 
   // ---- sign in -----------------------------------------------------------------------------
   await page.goto(base, { waitUntil: "networkidle0" });
-  check((await text(".auth-box h3")).startsWith("Sign in"), "login screen is shown first");
+  check(
+    (await text(".auth-box h3")).startsWith("Sign in"),
+    "login screen is shown first",
+  );
   await page.type("input[name=username]", "demo");
   await page.type("input[name=password]", "wrong-wrong");
   await page.click("button[type=submit]");
   await wait(500);
-  check((await text(".auth-box .err")).includes("wrong username or password"), "a wrong password is refused");
+  check(
+    (await text(".auth-box .err")).includes("wrong username or password"),
+    "a wrong password is refused",
+  );
   await page.$eval("input[name=password]", (i) => (i.value = ""));
   await page.type("input[name=password]", "demo-password");
   await page.click("button[type=submit]");
@@ -79,14 +115,28 @@ try {
   check((await rows()) === 14, "track list shows 14 rows");
   await click("Title", "th.sortable");
   await wait(600);
-  const firstTitle = await page.$eval("tbody tr:not(.spacer) td:nth-child(3)", (e) => e.textContent);
-  check(firstTitle === "Airbag", `sorting by title puts Airbag first (got ${firstTitle})`);
-  await page.goto(`${base}/#/tracks?q=${encodeURIComponent("artist:miles year:1959")}`, { waitUntil: "networkidle0" });
+  const firstTitle = await page.$eval(
+    "tbody tr:not(.spacer) td:nth-child(3)",
+    (e) => e.textContent,
+  );
+  check(
+    firstTitle === "Airbag",
+    `sorting by title puts Airbag first (got ${firstTitle})`,
+  );
+  await page.goto(
+    `${base}/#/tracks?q=${encodeURIComponent("artist:miles year:1959")}`,
+    { waitUntil: "networkidle0" },
+  );
   await wait(600);
-  check((await rows()) === 5, "the search language finds the 5 Miles Davis tracks");
+  check(
+    (await rows()) === 5,
+    "the search language finds the 5 Miles Davis tracks",
+  );
 
   // ---- edit: select, stage, review, apply, undo --------------------------------------------
-  await page.goto(`${base}/#/tracks?q=${encodeURIComponent("artist:bjork")}`, { waitUntil: "networkidle0" });
+  await page.goto(`${base}/#/tracks?q=${encodeURIComponent("artist:bjork")}`, {
+    waitUntil: "networkidle0",
+  });
   await wait(500);
   const trs = await page.$$("tbody tr:not(.spacer)");
   await trs[0].click();
@@ -95,28 +145,48 @@ try {
   await page.keyboard.up("Shift");
   check((await text("aside h3")) === "4 tracks", "shift-click selects a range");
   await page.type(".field:nth-of-type(4) input", " (Remaster)");
-  check((await text("aside .row button.primary")).startsWith("Stage 1 field"), "editing a field enables Stage");
+  check(
+    (await text("aside .row button.primary")).startsWith("Stage 1 field"),
+    "editing a field enables Stage",
+  );
   await page.click("aside .row button.primary");
   await wait(900);
-  check((await page.evaluate(() => location.hash)).startsWith("#/changes/"), "staging opens the changeset");
+  check(
+    (await page.evaluate(() => location.hash)).startsWith("#/changes/"),
+    "staging opens the changeset",
+  );
   check((await rows()) === 4, "the diff lists the 4 files");
   await click("Apply");
   await wait(2500);
-  check((await text(".detail .badge")) === "applied", "apply succeeds in the background");
+  check(
+    (await text(".detail .badge")) === "applied",
+    "apply succeeds in the background",
+  );
   await click("Undo");
   await wait(2500);
   check((await text(".detail .badge")) === "undone", "undo restores the files");
 
   // ---- batch tool: rename files from tags, then undo ---------------------------------------
-  await page.goto(`${base}/#/tracks?q=${encodeURIComponent("artist:miles")}`, { waitUntil: "networkidle0" });
+  await page.goto(`${base}/#/tracks?q=${encodeURIComponent("artist:miles")}`, {
+    waitUntil: "networkidle0",
+  });
   await wait(500);
   await (await page.$("tbody tr:not(.spacer)")).click();
-  await page.evaluate(() => (document.querySelector("details.tools").open = true));
+  await page.evaluate(
+    () => (document.querySelector("details.tools").open = true),
+  );
   await page.select("details.tools select", "rename_from_tags");
   await wait(200);
-  await page.evaluate(() => [...document.querySelectorAll(".tool-body button")].find((b) => b.textContent.startsWith("Stage")).click());
+  await page.evaluate(() =>
+    [...document.querySelectorAll(".tool-body button")]
+      .find((b) => b.textContent.startsWith("Stage"))
+      .click(),
+  );
   await wait(1200);
-  check((await text(".detail tbody")).includes("→"), "rename staged with a before/after diff");
+  check(
+    (await text(".detail tbody")).includes("→"),
+    "rename staged with a before/after diff",
+  );
   await click("Apply");
   await wait(2500);
   check((await text(".detail .badge")) === "applied", "rename applied");
@@ -129,16 +199,25 @@ try {
   await wait(600);
   await click("Run audit");
   await wait(2500);
-  check((await page.$$eval(".cs-list .cs", (r) => r.length)) > 10, "audit lists its checks");
+  check(
+    (await page.$$eval(".cs-list .cs", (r) => r.length)) > 10,
+    "audit lists its checks",
+  );
 
   // ---- accounts ----------------------------------------------------------------------------
   await page.goto(`${base}/#/account`, { waitUntil: "networkidle0" });
   await wait(600);
   await click("Sign out");
   await wait(900);
-  check((await text(".auth-box h3")).startsWith("Sign in"), "signing out returns to the login screen");
+  check(
+    (await text(".auth-box h3")).startsWith("Sign in"),
+    "signing out returns to the login screen",
+  );
 
-  check(errors.length === 0, `no browser errors${errors.length ? `: ${errors.join(" | ")}` : ""}`);
+  check(
+    errors.length === 0,
+    `no browser errors${errors.length ? `: ${errors.join(" | ")}` : ""}`,
+  );
 } catch (err) {
   console.error(err);
   failures++;

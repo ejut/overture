@@ -1,6 +1,13 @@
 // Tiny DOM helper. Always builds text nodes, never HTML: tag values come from files and
 // must never be interpreted as markup.
-const PROPS = new Set(["value", "checked", "disabled", "indeterminate", "type", "title"]);
+const PROPS = new Set([
+  "value",
+  "checked",
+  "disabled",
+  "indeterminate",
+  "type",
+  "title",
+]);
 
 export function h(tag, props = {}, ...kids) {
   const el = document.createElement(tag);
