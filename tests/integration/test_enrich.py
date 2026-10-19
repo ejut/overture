@@ -345,3 +345,46 @@ def test_suggest_endpoint_queues_a_job_and_needs_contact_details(
     monkeypatch.setenv("OVERTURE_MUSICBRAINZ_USER_AGENT", "Overture/0.1")
     get_settings.cache_clear()
     assert client.post("/api/enrich/suggest").status_code == 409
+
+
+def test_untagged_album_is_found_via_its_folder_name_and_the_search_can_be_overridden(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    searches: list[str] = []
+
+    def spy(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/release"):
+            searches.append(request.url.params["query"])
+        return handler(request)
+
+    library = Library(tmp_path / "music")
+    for i, t in enumerate(TITLES):
+        library.add(
+            f"Radiohead - OK Computer (1997) [FLAC]/{i + 1:02d}.flac", title=t, track_number=i + 1
+        )
+    monkeypatch.setenv("OVERTURE_LIBRARY_ROOTS", str(library.root))
+    monkeypatch.setenv("OVERTURE_MUSICBRAINZ_USER_AGENT", "Overture-test/0.1 (me@example.org)")
+    get_settings.cache_clear()
+    scan(get_engine(), [library.root])
+    client.app.dependency_overrides[musicbrainz_dep] = lambda: MusicBrainzClient(  # type: ignore[attr-defined]
+        "UA (me@example.org)",
+        base_url="https://mb.test/ws/2",
+        limiter=RateLimiter(0),
+        transport=httpx.MockTransport(spy),
+    )
+    key = album_key(client)
+    assert client.get("/api/enrich/guess", params={"album_key": key}).json() == {
+        "artist": "Radiohead",
+        "album": "OK Computer",
+    }
+    found = client.get("/api/enrich/candidates", params={"album_key": key}).json()
+    assert (
+        found and 'release:"OK Computer"' in searches[-1] and 'artist:"Radiohead"' in searches[-1]
+    )
+
+    client.get("/api/enrich/candidates", params={"album_key": key, "artist": "", "album": "Kid A"})
+    assert (
+        'release:"Kid A"' in searches[-1] and "artist:" not in searches[-1]
+    )  # empty artist: unconstrained
+    assert client.get("/api/enrich/guess", params={"album_key": "nope"}).status_code == 404
+    client.app.dependency_overrides.clear()  # type: ignore[attr-defined]

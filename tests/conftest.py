@@ -25,6 +25,15 @@ def _no_watcher(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _ignore_dotenv(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A developer's own .env (admin account, MusicBrainz address...) must not change test results."""
+    from overture.config import Settings, get_settings
+
+    monkeypatch.setitem(Settings.model_config, "env_file", None)
+    get_settings.cache_clear()
+
+
+@pytest.fixture(autouse=True)
 def _isolated_data_dir(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Anything that uses get_settings().data_dir (artwork store, thumbnails) stays in tmp."""
     from overture.config import get_settings

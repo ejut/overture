@@ -233,7 +233,9 @@ Not built: fetching covers from the web, picking `cover.jpg` from the folder, re
 Interactive and album-scoped: nothing contacts MusicBrainz unless someone opens an album's *Match* page.
 
 1. **Candidates** (`GET /api/enrich/candidates?album_key=`): the album's artist and title (majority
-   vote over its tracks, folder names as a fallback) are searched on MusicBrainz. The four most
+   vote over its tracks; without tags, the folder name parsed as `Artist - Album (Year) [FLAC]`, then the parent
+   folder, never the library root) are searched on MusicBrainz. The Match page shows the guess
+   (`GET /api/enrich/guess`) in two boxes so you can correct it; `artist=`/`album=` on `/candidates` override it. The four most
    promising hits (ranked by track-count fit and MusicBrainz's own score) are fetched in full and
    matched against the local tracks, so the list shows "5/5 tracks matched" instead of bare names.
 2. **Matching** (`providers/matcher.py`): by disc and track number when the titles do not contradict

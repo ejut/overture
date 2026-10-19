@@ -258,3 +258,54 @@ def test_cache_file_is_json_serialisable(engine: Engine, tmp_path: Path) -> None
     cache = ResponseCache(engine, timedelta(days=1))
     cache.put("k", {"a": [1, {"b": None}]})
     assert json.dumps(cache.get("k")) == '{"a": [1, {"b": null}]}'
+
+
+@pytest.mark.parametrize(
+    "folder,expected",
+    [
+        ("The Who - Sell Out (1967)", ("The Who", "Sell Out")),
+        ("Radiohead - OK Computer [FLAC]", ("Radiohead", "OK Computer")),
+        ("Pink Floyd - The Wall (1979) [320]", ("Pink Floyd", "The Wall")),
+        ("1967 - Sell Out", (None, "Sell Out")),
+        ("OK Computer", (None, "OK Computer")),
+        ("Björk - Post (Deluxe Edition) (1995)", ("Björk", "Post")),
+        ("Weezer - Weezer (Blue Album)", ("Weezer", "Weezer (Blue Album)")),  # real title kept
+        ("Daft_Punk - Random_Access_Memories", ("Daft Punk", "Random Access Memories")),
+        ("A - B - C", ("A", "B - C")),
+    ],
+)
+def test_clean_folder_name(folder: str, expected: tuple[str | None, str]) -> None:
+    from overture.providers.enrich import clean_folder_name
+
+    assert clean_folder_name(folder) == expected
+
+
+def test_guess_prefers_tags_then_folder_names_and_ignores_the_library_root(tmp_path: Path) -> None:
+    from types import SimpleNamespace
+
+    from overture.providers.enrich import guess_search
+
+    root = tmp_path / "music"
+    album_dir = root / "The Who - Sell Out (1967)"
+    album_dir.mkdir(parents=True)
+
+    def row(**tags: object) -> SimpleNamespace:
+        return SimpleNamespace(tags=dict(tags), folder=str(album_dir))
+
+    # no album tag, artist tag present: folder gives the album, tags give the artist
+    assert guess_search([row(artists=["The Who"])], [root]) == ("The Who", "Sell Out")
+    # neither tag: both from the folder name
+    assert guess_search([row()], [root]) == ("The Who", "Sell Out")
+    # a folder name without an artist: the parent folder is used, unless it is the library root
+    plain = root / "Sell Out"
+    plain.mkdir()
+    no_artist = SimpleNamespace(tags={}, folder=str(plain))
+    assert guess_search([no_artist], [root]) == ("", "Sell Out")
+    nested = tmp_path / "music" / "The Who" / "Sell Out"
+    nested.mkdir(parents=True)
+    assert guess_search([SimpleNamespace(tags={}, folder=str(nested))], [root]) == (
+        "The Who",
+        "Sell Out",
+    )
+    # tags win when present
+    assert guess_search([row(artists=["X"], album="Real Title")], [root]) == ("X", "Real Title")

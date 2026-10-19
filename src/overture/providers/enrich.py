@@ -1,6 +1,7 @@
 """Match a local album to a MusicBrainz release and stage the differences as a changeset."""
 
 import os
+import re
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -67,24 +68,72 @@ def _local(rows: Sequence[Any]) -> list[LocalTrack]:
     ]
 
 
-def _guess(rows: Sequence[Any]) -> tuple[str, str]:
-    """(artist, album) to search for: majority vote over the tracks, folder names as fallback."""
+_BRACKETED = re.compile(r"\s*[\[(][^\])]*[\])]\s*")
+_NOISE = re.compile(
+    r"\b(19|20)\d{2}\b|\b(flac|mp3|aac|ogg|opus|wav|lossless|320|v0|v2|cbr|vbr|web|cd|vinyl|"
+    r"remaster(ed)?|deluxe|expanded|anniversary|reissue|bonus)\b",
+    re.IGNORECASE,
+)
+
+
+def clean_folder_name(name: str) -> tuple[str | None, str]:
+    """Best-guess (artist, album) from a folder name such as "The Who - Sell Out (1967) [FLAC]".
+
+    Bracketed groups that look like a year, a format or an edition note are dropped; then
+    "Artist - Album" and "1967 - Album" are split. The artist is None when the name has none.
+    """
+    text = _BRACKETED.sub(lambda m: " " if _NOISE.search(m.group(0)) else m.group(0), name)
+    text = " ".join(text.replace("_", " ").split())
+    if " - " in text:
+        first, rest = text.split(" - ", 1)
+        if re.fullmatch(r"(19|20)\d{2}", first.strip()):
+            return None, rest.strip()
+        return first.strip(), rest.strip()
+    return None, text
+
+
+def guess_search(rows: Sequence[Any], roots: Sequence[Path] = ()) -> tuple[str, str]:
+    """(artist, album) to search for: the tracks' tags by majority vote, then the folder names."""
     albums = Counter(r.tags.get("album") for r in rows if r.tags.get("album"))
     artists = Counter(effective_album_artist(TrackTags(**r.tags)) for r in rows)
     artists.pop("", None)
     folder = Path(rows[0].folder)
-    album = albums.most_common(1)[0][0] if albums else folder.name
-    artist = artists.most_common(1)[0][0] if artists else folder.parent.name
+    folder_artist, folder_album = clean_folder_name(folder.name)
+    album = albums.most_common(1)[0][0] if albums else folder_album
+    if artists:
+        artist = artists.most_common(1)[0][0]
+    elif folder_artist:
+        artist = folder_artist
+    else:
+        parent = folder.parent
+        in_roots = {r.resolve() for r in roots}
+        artist = "" if parent.resolve() in in_roots else parent.name
     return artist, album
 
 
+def guess_for_album(engine: Engine, album_key: str, roots: Sequence[Path] = ()) -> tuple[str, str]:
+    return guess_search(_album_tracks(engine, album_key), roots)
+
+
 def find_candidates(
-    engine: Engine, client: MusicBrainzClient, album_key: str, *, detail: int = DETAIL_LIMIT
+    engine: Engine,
+    client: MusicBrainzClient,
+    album_key: str,
+    *,
+    detail: int = DETAIL_LIMIT,
+    artist: str | None = None,
+    album: str | None = None,
+    roots: Sequence[Path] = (),
 ) -> list[ScoredCandidate]:
+    """Releases that might be this album. `artist` / `album` override the guessed search terms
+    (an empty string means "do not constrain on that")."""
     rows = _album_tracks(engine, album_key)
     local = _local(rows)
-    artist, album = _guess(rows)
-    candidates = client.search_releases(artist, album)
+    guessed_artist, guessed_album = guess_search(rows, roots)
+    candidates = client.search_releases(
+        guessed_artist if artist is None else artist.strip(),
+        guessed_album if album is None else album.strip(),
+    )
     # Cheap ranking first, then spend requests on the most promising few.
     ranked = sorted(candidates, key=lambda c: -assess(local, c, None).score)
     out: list[ScoredCandidate] = []

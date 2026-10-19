@@ -36,6 +36,7 @@ cookie from `POST /api/auth/login`.
 | GET | `/api/changesets/{cs_id}/items` | user | The changeset's items (old and new values per file), keyset-paginated by `after`; filter with `status`. |
 | POST | `/api/changesets/{cs_id}/undo` | admin | Queue the undo of every applied item; follow it at /api/jobs/{id}. |
 | GET | `/api/enrich/candidates` | user | Releases that might be this album, best fit first. Contacts MusicBrainz (cached). |
+| GET | `/api/enrich/guess` | user | The artist and album Overture would search for, from tags and folder names. |
 | POST | `/api/enrich/stage` | admin | Stage the chosen release's data for the album's matched tracks as a changeset. |
 | GET | `/api/enrich/status` | user | Whether MusicBrainz lookups are configured, and which field groups can be taken. |
 | POST | `/api/enrich/suggest` | admin | Start a background lookup of confident MusicBrainz matches for albums without a release id. |

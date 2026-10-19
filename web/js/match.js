@@ -20,21 +20,42 @@ export function matchView(albumKey, { toast }) {
 
   const say = (text, cls = "muted") => el.replaceChildren(h("div", { class: cls }, text));
 
-  async function load() {
-    say("Searching MusicBrainz…");
+  const artistInput = h("input", { placeholder: "Artist", spellcheck: "false" });
+  const albumInput = h("input", { placeholder: "Album", spellcheck: "false" });
+  const searchBox = h("form", { class: "inline" },
+    h("strong", {}, "Search MusicBrainz for"), artistInput, albumInput, h("button", { type: "submit" }, "Search"));
+  const results = h("div");
+  let status = null;
+
+  async function search() {
+    results.replaceChildren(h("div", { class: "muted" }, "Searching MusicBrainz…"));
     try {
-      const status = await api("/enrich/status");
+      const found = await api(`/enrich/candidates${qs({ album_key: albumKey, artist: artistInput.value, album: albumInput.value })}`);
+      render(status, found);
+    } catch (err) {
+      results.replaceChildren(h("div", { class: "err" }, err.message));
+    }
+  }
+  searchBox.addEventListener("submit", (e) => { e.preventDefault(); search(); });
+
+  async function load() {
+    say("Loading…");
+    try {
+      status = await api("/enrich/status");
       if (!status.configured) return say(status.message, "err");
       status.default_fields.forEach((f) => chosen.add(f));
-      const found = await api(`/enrich/candidates${qs({ album_key: albumKey })}`);
-      render(status, found);
+      const guess = await api(`/enrich/guess${qs({ album_key: albumKey })}`);
+      artistInput.value = guess.artist;
+      albumInput.value = guess.album;
+      el.replaceChildren(searchBox, results);
+      await search();
     } catch (err) {
       say(err.message, "err");
     }
   }
 
   function render(status, found) {
-    if (!found.length) return say("MusicBrainz has no release matching this album.");
+    if (!found.length) return results.replaceChildren(h("div", { class: "muted" }, "MusicBrainz has no release for that artist and album. Change the search above (try just the album title, or leave the artist empty)."));
     const stageButton = h("button", { class: "primary", disabled: true }, "Stage changes");
     const refresh = () => {
       stageButton.disabled = !selected || chosen.size === 0 || !session.canWrite;
@@ -78,7 +99,7 @@ export function matchView(albumKey, { toast }) {
       }
     });
 
-    el.replaceChildren(
+    results.replaceChildren(
       h("h3", {}, "Releases on MusicBrainz"),
       h("table", { class: "grid" },
         h("colgroup", {}, h("col", { style: "width:28px" }), h("col"), h("col", { style: "width:90px" }), h("col", { style: "width:50px" }), h("col", { style: "width:56px" }), h("col", { style: "width:110px" })),
