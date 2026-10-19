@@ -21,7 +21,11 @@ from overture.providers.musicbrainz import MusicBrainzClient
 
 # What a user can choose to take from the release.
 FIELD_GROUPS = ("ids", "title", "artists", "album", "album_artists", "date", "numbers")
-DEFAULT_FIELDS = ("ids",)
+# Ticked by default on the Match page: what identifies and describes the album. Track-level
+# fields (titles, track artists, numbers) are opt-in because they overwrite what is there.
+DEFAULT_FIELDS = ("ids", "album", "album_artists", "date")
+# Bulk accept runs unattended on many albums, so it only adds the release and recording ids.
+BULK_FIELDS = ("ids",)
 DETAIL_LIMIT = 5  # releases fetched in full to judge the fit (one request each)
 YEAR_BONUS = 0.1  # added to the fit of a release dated in the wanted year
 RESULT_LIMIT = 15

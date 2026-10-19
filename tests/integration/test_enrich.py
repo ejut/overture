@@ -228,7 +228,9 @@ def test_musicbrainz_needs_contact_details(
     get_settings.cache_clear()
     status = client.get("/api/enrich/status").json()
     assert (
-        status["configured"] and "ids" in status["fields"] and status["default_fields"] == ["ids"]
+        status["configured"]
+        and "ids" in status["fields"]
+        and status["default_fields"] == ["ids", "album", "album_artists", "date"]
     )
 
 
@@ -490,4 +492,45 @@ def test_year_hint_finds_and_ranks_the_original_release_first(
     assert any("date:1967" in q for q in queries)
     no_year = client.get("/api/enrich/candidates", params={"album_key": key, "year": ""}).json()
     assert [c["id"] for c in no_year] == [REISSUE]  # without the year hint the original is missed
+    client.app.dependency_overrides.clear()  # type: ignore[attr-defined]
+
+
+def test_default_fields_tag_an_album_that_has_no_album_tag(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Staging with the defaults (no fields given) must give untagged tracks album, album artist,
+    date and release id, and leave track-level fields alone."""
+    library = Library(tmp_path / "music")
+    paths = [
+        library.add(
+            f"The Who - Sell Out (1967)/{i + 1:02d}.mp3", title=t.lower(), track_number=i + 1
+        )
+        for i, t in enumerate(TITLES)
+    ]
+    monkeypatch.setenv("OVERTURE_LIBRARY_ROOTS", str(library.root))
+    monkeypatch.setenv("OVERTURE_MUSICBRAINZ_USER_AGENT", "Overture-test/0.1 (me@example.org)")
+    get_settings.cache_clear()
+    scan(get_engine(), [library.root])
+    client.app.dependency_overrides[musicbrainz_dep] = lambda: MusicBrainzClient(  # type: ignore[attr-defined]
+        "UA (me@example.org)",
+        base_url="https://mb.test/ws/2",
+        limiter=RateLimiter(0),
+        transport=httpx.MockTransport(handler),
+    )
+    key = album_key(client)
+    r = client.post("/api/enrich/stage", json={"album_key": key, "release_id": GOOD})
+    assert r.status_code == 201, r.text
+    wait_job(client, client.post(f"/api/changesets/{r.json()['changeset']['id']}/apply"))
+    for path, title in zip(paths, TITLES, strict=True):
+        tags = read_tags(path)
+        assert (tags.album, tags.album_artists, tags.date) == (
+            "OK Computer",
+            ["Radiohead"],
+            "1997-06-16",
+        )
+        assert (
+            tags.musicbrainz_albumid == GOOD and tags.title == title.lower()
+        )  # track titles untouched
+    albums = client.get("/api/albums").json()["items"]
+    assert [(a["album"], a["track_count"]) for a in albums] == [("OK Computer", 3)]
     client.app.dependency_overrides.clear()  # type: ignore[attr-defined]

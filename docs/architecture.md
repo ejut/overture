@@ -248,8 +248,9 @@ Interactive and album-scoped: nothing contacts MusicBrainz unless someone opens 
    at most once. A local track that matches nothing (a song split in two, a bonus track) cannot get
    track-level data, but it still gets the album-level fields you chose: release id, album title, album
    artist, date, and the artist the matched tracks share. If *no* track matches, nothing is staged.
-3. **Stage** (`POST /api/enrich/stage`): the user picks which groups to take: MusicBrainz ids
-   (default), titles, artists, album title, album artist, date, track/disc numbers and totals. The
+3. **Stage** (`POST /api/enrich/stage`): the user picks which groups to take: ids, album title, album
+   artist and date (ticked by default: they describe the album), plus track titles, track artists and
+   track/disc numbers and totals (opt-in: they overwrite what is there). Bulk accept of suggestions takes ids only. The
    result is an ordinary changeset to review, apply and undo.
 
 Being a good citizen: requests are spaced 1.1 s apart process-wide, a 429/503 is retried once (honouring

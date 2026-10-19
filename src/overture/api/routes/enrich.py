@@ -183,7 +183,7 @@ class SuggestionPage(BaseModel):
 
 class AcceptIn(BaseModel):
     ids: list[int]
-    fields: list[str] = list(enrich.DEFAULT_FIELDS)
+    fields: list[str] = list(enrich.BULK_FIELDS)
 
 
 @router.post(
