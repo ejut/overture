@@ -48,7 +48,7 @@ def _mime(cover: MP4Cover) -> str:
 
 
 class MP4Handler(BaseHandler):
-    extensions: ClassVar[tuple[str, ...]] = (".m4a",)
+    extensions: ClassVar[tuple[str, ...]] = (".m4a", ".m4b", ".m4p")
 
     def read_cover(self, path: Path) -> tuple[bytes, str] | None:
         tags: Any = MP4(path).tags or {}

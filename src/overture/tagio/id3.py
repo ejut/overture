@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any, ClassVar
 
 from mutagen.aiff import AIFF
+from mutagen.dsf import DSF
 from mutagen.id3 import (
     APIC,
     COMM,
@@ -22,6 +23,7 @@ from mutagen.id3 import (
     UFID,
     ID3NoHeaderError,
 )
+from mutagen.trueaudio import TrueAudio
 from mutagen.wave import WAVE
 
 from overture.artwork.store import sha1
@@ -67,7 +69,7 @@ class ID3Handler(BaseHandler):
     on save and read back as one string; that is a limitation of the format.
     """
 
-    extensions: ClassVar[tuple[str, ...]] = (".mp3",)
+    extensions: ClassVar[tuple[str, ...]] = (".mp3", ".mp2")
 
     # -- container hooks: MP3 keeps ID3 at the start of the file; WAV and AIFF wrap it in a chunk
     def _tags(self, path: Path) -> ID3:
@@ -213,3 +215,13 @@ class WaveHandler(_RiffLikeID3Handler):
 class AiffHandler(_RiffLikeID3Handler):
     extensions: ClassVar[tuple[str, ...]] = (".aif", ".aiff")
     container = AIFF
+
+
+class TrueAudioHandler(_RiffLikeID3Handler):
+    extensions: ClassVar[tuple[str, ...]] = (".tta",)
+    container = TrueAudio
+
+
+class DsfHandler(_RiffLikeID3Handler):
+    extensions: ClassVar[tuple[str, ...]] = (".dsf",)
+    container = DSF

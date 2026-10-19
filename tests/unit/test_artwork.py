@@ -11,6 +11,7 @@ from overture.artwork.store import ArtworkError, get_store, inspect, sha1
 from overture.domain.models import TagPatch
 from overture.domain.schema import PatchError, coerce_patch
 from overture.tagio.registry import read_tags, write_tags
+from tests.conftest import AUDIO_FIXTURES
 
 
 def image(color: str = "red", fmt: str = "JPEG", size: tuple[int, int] = (40, 30)) -> bytes:
@@ -23,9 +24,7 @@ def put(data: bytes) -> str:
     return get_store().put_validated(data).sha
 
 
-@pytest.fixture(
-    params=["flac_file", "mp3_file", "ogg_file", "opus_file", "m4a_file", "wav_file", "aiff_file"]
-)
+@pytest.fixture(params=AUDIO_FIXTURES)
 def audio(request: pytest.FixtureRequest) -> Path:
     return Path(request.getfixturevalue(request.param))
 

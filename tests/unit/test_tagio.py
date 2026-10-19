@@ -8,6 +8,7 @@ import pytest
 from overture.domain.models import TagPatch, TrackTags
 from overture.tagio.base import TagWriteError, UnsupportedFormatError
 from overture.tagio.registry import SUPPORTED_EXTENSIONS, read_tags, write_tags
+from tests.conftest import AUDIO_FIXTURES
 
 MBID = "9f1c2a3e-1111-4222-8333-444455556666"
 FULL = {
@@ -29,9 +30,7 @@ FULL = {
 }
 
 
-@pytest.fixture(
-    params=["flac_file", "mp3_file", "ogg_file", "opus_file", "m4a_file", "wav_file", "aiff_file"]
-)
+@pytest.fixture(params=AUDIO_FIXTURES)
 def audio(request: pytest.FixtureRequest) -> Path:
     return request.getfixturevalue(request.param)
 

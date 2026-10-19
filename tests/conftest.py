@@ -14,6 +14,8 @@ from overture.domain.models import TagPatch
 from overture.tagio.registry import write_tags
 
 FIXTURES = Path(__file__).parent / "fixtures"
+# extensions that reuse another format's fixture file
+FIXTURE_FOR = {".m4b": ".m4a", ".m4p": ".m4a", ".aif": ".aiff"}
 
 
 @pytest.fixture(autouse=True)
@@ -74,6 +76,55 @@ def aiff_file(tmp_path: Path) -> Path:
 
 
 @pytest.fixture
+def wv_file(tmp_path: Path) -> Path:
+    return Path(shutil.copy(FIXTURES / "silent.wv", tmp_path / "song.wv"))
+
+
+@pytest.fixture
+def tta_file(tmp_path: Path) -> Path:
+    return Path(shutil.copy(FIXTURES / "silent.tta", tmp_path / "song.tta"))
+
+
+@pytest.fixture
+def wma_file(tmp_path: Path) -> Path:
+    return Path(shutil.copy(FIXTURES / "silent.wma", tmp_path / "song.wma"))
+
+
+@pytest.fixture
+def mp2_file(tmp_path: Path) -> Path:
+    return Path(shutil.copy(FIXTURES / "silent.mp2", tmp_path / "song.mp2"))
+
+
+@pytest.fixture
+def dsf_file(tmp_path: Path) -> Path:
+    return Path(shutil.copy(FIXTURES / "silent.dsf", tmp_path / "song.dsf"))
+
+
+@pytest.fixture
+def m4b_file(tmp_path: Path) -> Path:
+    """An audiobook-style extension on a normal M4A stream."""
+    return Path(shutil.copy(FIXTURES / "silent.m4a", tmp_path / "song.m4b"))
+
+
+# Every fixture that yields an empty audio file; shared format tests run against all of them.
+AUDIO_FIXTURES = [
+    "flac_file",
+    "mp3_file",
+    "ogg_file",
+    "opus_file",
+    "m4a_file",
+    "wav_file",
+    "aiff_file",
+    "wv_file",
+    "tta_file",
+    "wma_file",
+    "mp2_file",
+    "dsf_file",
+    "m4b_file",
+]
+
+
+@pytest.fixture
 def engine(tmp_path: Path) -> Iterator[Engine]:
     eng = make_engine(Settings(data_dir=tmp_path / "data"))
     init_db(eng)
@@ -91,7 +142,7 @@ class Library:
     def add(self, rel: str, **tags: object) -> Path:
         path = self.root / rel
         path.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy(FIXTURES / f"silent{path.suffix}", path)
+        shutil.copy(FIXTURES / f"silent{FIXTURE_FOR.get(path.suffix, path.suffix)}", path)
         if tags:
             write_tags(path, TagPatch(path=path, set=tags))
         return path

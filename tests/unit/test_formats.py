@@ -14,7 +14,26 @@ from tests.unit.test_artwork import image, put
 
 
 def test_all_formats_are_registered() -> None:
-    assert {".flac", ".mp3", ".ogg", ".oga", ".opus", ".m4a"} <= SUPPORTED_EXTENSIONS
+    assert {
+        ".flac",
+        ".mp3",
+        ".mp2",
+        ".ogg",
+        ".oga",
+        ".opus",
+        ".m4a",
+        ".m4b",
+        ".m4p",
+        ".wav",
+        ".aif",
+        ".aiff",
+        ".wv",
+        ".ape",
+        ".mpc",
+        ".tta",
+        ".dsf",
+        ".wma",
+    } <= SUPPORTED_EXTENSIONS
 
 
 @pytest.mark.parametrize("fixture", ["ogg_file", "opus_file"])
@@ -101,9 +120,126 @@ def test_scanner_indexes_every_format(tmp_path: Path) -> None:
     from tests.conftest import Library
 
     lib = Library(tmp_path / "music")
-    for ext in ("flac", "mp3", "ogg", "opus", "m4a"):
+    for ext in (
+        "flac",
+        "mp3",
+        "mp2",
+        "ogg",
+        "opus",
+        "m4a",
+        "m4b",
+        "wav",
+        "aif",
+        "wv",
+        "tta",
+        "dsf",
+        "wma",
+    ):
         lib.add(f"A/song.{ext}", title=ext, artists=["X"], album="LP", track_number=1)
     engine = make_engine(Settings(data_dir=tmp_path / "data"))
     init_db(engine)
     result = scan(engine, [lib.root])
-    assert (result.added, result.errors) == (5, [])
+    assert (result.added, result.errors) == (13, [])
+
+
+def test_wavpack_apev2_layout(wv_file: Path) -> None:
+    from mutagen.wavpack import WavPack
+
+    mbid = "9f1c2a3e-1111-4222-8333-444455556666"
+    write_tags(
+        wv_file,
+        TagPatch(
+            path=wv_file,
+            set={
+                "title": "T",
+                "artists": ["A", "B"],
+                "date": "1999",
+                "track_number": 3,
+                "track_total": 12,
+                "musicbrainz_recordingid": mbid,
+                "compilation": True,
+            },
+        ),
+    )
+    raw = WavPack(wv_file).tags
+    assert str(raw["Artist"].value) == "A\x00B" and str(raw["Track"].value) == "3/12"
+    assert str(raw["Year"].value) == "1999" and str(raw["MUSICBRAINZ_TRACKID"].value) == mbid
+    assert str(raw["Compilation"].value) == "1"
+    # legacy spellings are read, and removed when the field is written
+    audio = WavPack(wv_file)
+    audio.tags["ALBUMARTIST"] = "Legacy"
+    audio.tags["Date"] = "2001"
+    audio.save()
+    tags = read_tags(wv_file)
+    assert tags.album_artists == ["Legacy"] and tags.date == "1999"  # Year wins over Date
+    write_tags(wv_file, TagPatch(path=wv_file, set={"album_artists": ["New"], "date": "2002"}))
+    keys = {k.lower() for k in WavPack(wv_file).tags.keys()}
+    assert "albumartist" not in keys and "date" not in keys
+
+
+def test_wma_layout_and_cover_picture(wma_file: Path) -> None:
+    from mutagen.asf import ASF
+
+    from tests.unit.test_artwork import image, put
+
+    write_tags(
+        wma_file,
+        TagPatch(
+            path=wma_file,
+            set={
+                "artists": ["A", "B"],
+                "track_number": 3,
+                "track_total": 12,
+                "disc_number": 1,
+                "disc_total": 2,
+                "compilation": True,
+                "cover": put(image()),
+            },
+        ),
+    )
+    raw = ASF(wma_file).tags
+    assert [str(v.value) for v in raw["Author"]] == ["A", "B"]
+    assert str(raw["WM/TrackNumber"][0].value) == "3" and str(raw["TotalTracks"][0].value) == "12"
+    assert str(raw["WM/PartOfSet"][0].value) == "1/2"
+    assert raw["WM/IsCompilation"][0].value is True
+    assert len(raw["WM/Picture"]) == 1
+    tags = read_tags(wma_file)
+    assert (tags.track_total, tags.disc_total, tags.compilation) == (12, 2, True) and tags.cover
+
+
+def test_wma_keeps_other_pictures_when_replacing_the_front_cover(wma_file: Path) -> None:
+    from mutagen.asf import ASF
+    from mutagen.asf._attrs import ASFByteArrayAttribute
+
+    from overture.tagio.asf import _encode_picture
+    from tests.unit.test_artwork import image, put
+
+    audio = ASF(wma_file)
+    back = ASFByteArrayAttribute(
+        _encode_picture(image("green"), "image/jpeg").replace(b"\x03", b"\x04", 1)
+    )
+    audio.tags["WM/Picture"] = [back]  # a back cover (type 4) only
+    audio.save()
+    assert read_tags(wma_file).cover is not None  # falls back to the first picture
+    write_tags(wma_file, TagPatch(path=wma_file, set={"cover": put(image("blue"))}))
+    assert len(ASF(wma_file).tags["WM/Picture"]) == 1  # the fallback picture counted as the cover
+
+
+def test_dsf_and_tta_carry_id3(dsf_file: Path, tta_file: Path) -> None:
+    from mutagen.dsf import DSF
+    from mutagen.trueaudio import TrueAudio
+
+    for path, cls in ((dsf_file, DSF), (tta_file, TrueAudio)):
+        write_tags(
+            path, TagPatch(path=path, set={"title": "Dì", "genres": ["x", "y"], "track_number": 2})
+        )
+        assert [str(t) for t in cls(path).tags["TIT2"].text] == ["Dì"]
+        assert read_tags(path).genres == ["x", "y"]
+
+
+def test_apev2_and_asf_reject_a_total_without_a_number(wv_file: Path, wma_file: Path) -> None:
+    for path in (wv_file, wma_file):
+        before = path.read_bytes()
+        with pytest.raises(TagWriteError, match="without"):
+            write_tags(path, TagPatch(path=path, set={"track_total": 9}))
+        assert path.read_bytes() == before

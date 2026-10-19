@@ -21,9 +21,42 @@ MusicBrainz IDs are validated as UUIDs.
 | `musicbrainz_albumid` | `MUSICBRAINZ_ALBUMID` | `TXXX:MusicBrainz Album Id` | `----:com.apple.iTunes:MusicBrainz Album Id` |
 | `cover` (SHA-1 of the image) | FLAC picture block, type 3; Ogg/Opus: base64 `METADATA_BLOCK_PICTURE` | `APIC`, type 3 | first `covr` item |
 
-Extensions: `.flac`; `.ogg`/`.oga` (Vorbis only, not Ogg FLAC or Speex); `.opus`; `.mp3`; `.wav`; `.aif`/`.aiff`
-(ID3 tags in the container: WAV `LIST INFO` tags are not read or written); `.m4a`.
-Not supported yet: WavPack, APE, WMA, DSF, `.mp4`/`.m4b`.
+Other formats use the same canonical fields with these keys:
+
+| Field | APEv2 (WavPack `.wv`, Monkey's `.ape`, Musepack `.mpc`) | Windows Media (`.wma`) |
+|---|---|---|
+| `title` | `Title` | `Title` |
+| `artists` (list) | `Artist` (NUL-separated) | `Author` (repeated) |
+| `album` | `Album` | `WM/AlbumTitle` |
+| `album_artists` (list) | `Album Artist` (reads `AlbumArtist`) | `WM/AlbumArtist` |
+| `genres` (list) | `Genre` | `WM/Genre` |
+| `composers` (list) | `Composer` | `WM/Composer` |
+| `comment` | `Comment` | `Description` |
+| `compilation` | `Compilation` = 1 | `WM/IsCompilation` |
+| `track_number` / `track_total` | `Track` as `n/total` | `WM/TrackNumber` / `TotalTracks` |
+| `disc_number` / `disc_total` | `Disc` as `n/total` | `WM/PartOfSet` as `n/total` |
+| `date` | `Year` (reads `Date`) | `WM/Year` |
+| `musicbrainz_recordingid` / `_albumid` | `MUSICBRAINZ_TRACKID` / `MUSICBRAINZ_ALBUMID` | `MusicBrainz/Track Id` / `MusicBrainz/Album Id` |
+| `cover` | binary item `Cover Art (Front)` | `WM/Picture`, type 3 |
+
+## Supported extensions
+
+| Extension | Container | Tags | Tested with |
+|---|---|---|---|
+| `.flac` | FLAC | Vorbis comments | fixture |
+| `.ogg` `.oga` | Ogg Vorbis (not Ogg FLAC, Speex) | Vorbis comments | fixture |
+| `.opus` | Ogg Opus | Vorbis comments | fixture |
+| `.mp3` `.mp2` | MPEG audio | ID3v2.3 / 2.4 | fixtures |
+| `.m4a` `.m4b` `.m4p` | MP4 (AAC, ALAC) | MP4 atoms | fixtures (`.m4b` reuses the M4A stream) |
+| `.wav` `.aif` `.aiff` | RIFF / AIFF | ID3 chunk (WAV `LIST INFO` is not read or written) | fixtures |
+| `.tta` | True Audio | ID3 | fixture |
+| `.dsf` | DSD (DSF) | ID3 | a hand-built empty stream |
+| `.wv` | WavPack | APEv2 | fixture |
+| `.ape` `.mpc` | Monkey's Audio, Musepack | APEv2 | **not tested**: no encoder to make a file; shares the WavPack code |
+| `.wma` | Windows Media (ASF) | ASF attributes | fixture |
+
+Not supported: DSDIFF (`.dff`), Speex, OptimFROG, TAK, raw `.aac`, `.mp4` video files. Files in an
+unsupported format are ignored by the scanner (not reported).
 
 ## Write behaviour
 
