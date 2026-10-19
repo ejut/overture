@@ -75,6 +75,17 @@ export const extension = (path) => {
   return i > 0 ? name.slice(i + 1).toLowerCase() : "";
 };
 
+/** File name of a track (the last path segment). */
+export function filename(t) {
+  return t.path.split("/").pop();
+}
+
+/** Folders leading to a track's file ("" for a file at the root). */
+export function folder(t) {
+  const i = t.path.lastIndexOf("/");
+  return i < 0 ? "" : t.path.slice(0, i);
+}
+
 export function trackLabel(t) {
   const n = t.track_number ? `${t.disc_number ? `${t.disc_number}-` : ""}${t.track_number}` : "";
   return n;

@@ -67,3 +67,31 @@ test("compilation is a yes/no field", () => {
   assert.equal(parseValue(comp, "Yes"), true);
   assert.equal(parseValue(comp, "no"), false);
 });
+
+import { moveColumn, resolveLayout, setVisible, setWidth } from "../js/columns.js";
+
+const defs = [
+  { id: "a", width: 100 },
+  { id: "b", width: 100 },
+  { id: "c", width: 100, hidden: true },
+];
+
+test("resolveLayout uses defaults, honours saved order, drops unknown and appends new columns", () => {
+  assert.deepEqual(resolveLayout(defs, null).map((c) => [c.id, c.visible]), [["a", true], ["b", true], ["c", false]]);
+  const saved = [{ id: "c", width: 150, visible: true }, { id: "gone", width: 90, visible: true }, { id: "a", width: 20, visible: false }];
+  assert.deepEqual(resolveLayout(defs, saved), [
+    { id: "c", width: 150, visible: true },
+    { id: "a", width: 40, visible: false },
+    { id: "b", width: 100, visible: true },
+  ]);
+  assert.equal(resolveLayout(defs, [{ id: "a", width: 100, visible: false }]).filter((c) => c.visible).length, 1);
+});
+
+test("moveColumn, setVisible and setWidth", () => {
+  const l = resolveLayout(defs, null);
+  assert.deepEqual(moveColumn(l, "a", null).map((c) => c.id), ["b", "c", "a"]);
+  assert.deepEqual(moveColumn(l, "c", "a").map((c) => c.id), ["c", "a", "b"]);
+  const one = setVisible(setVisible(l, "a", false), "b", false);
+  assert.equal(one.filter((c) => c.visible).length, 1);
+  assert.equal(setWidth(l, "a", 5)[0].width, 40);
+});

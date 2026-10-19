@@ -49,7 +49,7 @@ progress { width: 90px; height: 8px; }
 .pane { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .chips { padding: 2px 4px; border-bottom: 1px solid var(--line); }
 .list { flex: 1; overflow: auto; min-width: 0; }
-table.grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
+table.grid { min-width: 100%; border-collapse: collapse; table-layout: fixed; }
 .grid th, .grid td {
   padding: 1px 6px; text-align: left; white-space: nowrap; overflow: hidden;
   text-overflow: ellipsis; border-bottom: 1px solid var(--line);
@@ -64,7 +64,18 @@ table.grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .grid tbody tr:hover { background: var(--hover); }
 .grid tbody tr.sel { background: var(--sel); }
 .grid tbody tr.clickable { cursor: pointer; user-select: none; }
-.grid input[type=checkbox] { margin: 0; height: auto; vertical-align: middle; }
+.grid th { position: sticky; }
+.grid th .grip { position: absolute; top: 0; right: 0; bottom: 0; width: 6px; cursor: col-resize; }
+.grid th .grip:hover { background: var(--accent); opacity: .5; }
+.grid th.drop-before { box-shadow: inset 2px 0 var(--accent); }
+.grid th.drop-after { box-shadow: inset -2px 0 var(--accent); }
+.grid th .col-menu { position: absolute; right: 8px; top: 0; bottom: 0; padding: 0 4px; border: 0; background: var(--head); color: var(--muted); cursor: pointer; }
+.col-popup {
+  position: fixed; z-index: 20; background: var(--bg); border: 1px solid var(--line); border-radius: 3px;
+  padding: 4px 6px; box-shadow: 0 2px 8px rgba(0,0,0,.25); display: flex; flex-direction: column; gap: 2px;
+}
+.col-popup input[type=checkbox] { margin: 0; height: auto; vertical-align: middle; }
+.col-popup button { margin-top: 3px; }
 a { color: var(--accent); }
 .muted { color: var(--muted); }
 .thumb { width: 36px; height: 36px; object-fit: cover; vertical-align: middle; border-radius: 2px; }

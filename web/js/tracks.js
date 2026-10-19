@@ -1,6 +1,6 @@
 import { api, qs } from "./api.js";
 import { grid } from "./grid.js";
-import { extension, rangeBetween, trackLabel } from "./logic.js";
+import { extension, filename, folder, rangeBetween, trackLabel } from "./logic.js";
 
 /** Track table for the whole library, one album, or search results. */
 export function tracksView({ albumKey, q, ids, sort = "path", dir = "asc" }, selection, toast) {
@@ -8,7 +8,7 @@ export function tracksView({ albumKey, q, ids, sort = "path", dir = "asc" }, sel
 
   const MAX_SELECT_ALL = 20000;
   const g = grid({
-    checkbox: true,
+    layoutKey: "tracks",
     footAction: {
       label: "Select all matching",
       onClick: async (grid) => {
@@ -39,7 +39,7 @@ export function tracksView({ albumKey, q, ids, sort = "path", dir = "asc" }, sel
     onRow: (track, index, e) => {
       if (e.shiftKey && anchor != null) {
         selection.add(rangeBetween(anchor, index).map((i) => g.rows()[i]));
-      } else if (e.metaKey || e.ctrlKey || e.target.type === "checkbox") {
+      } else if (e.metaKey || e.ctrlKey) {
         selection.toggle(track);
       } else {
         selection.replace([track]);
@@ -48,13 +48,15 @@ export function tracksView({ albumKey, q, ids, sort = "path", dir = "asc" }, sel
       active = index;
     },
     columns: [
-      { label: "#", width: "40px", cls: "num", sort: "track", cell: trackLabel },
-      { label: "Title", width: "26%", sort: "title", cell: (t) => t.title || t.path.split("/").pop() },
-      { label: "Artist", width: "20%", sort: "artist", cell: (t) => t.artist },
-      { label: "Album", width: "22%", sort: "album", cell: (t) => t.album },
-      { label: "Year", width: "46px", cell: (t) => (t.tags.date ?? "").slice(0, 4) },
-      { label: "Genre", width: "12%", cell: (t) => t.tags.genres.join("; ") },
-      { label: "Fmt", width: "42px", cls: "muted", cell: (t) => extension(t.path) },
+      { id: "title", label: "Title", width: 260, sort: "title", cell: (t) => t.title || filename(t) },
+      { id: "artist", label: "Artist", width: 180, sort: "artist", cell: (t) => t.artist },
+      { id: "album", label: "Album", width: 200, sort: "album", cell: (t) => t.album },
+      { id: "track", label: "Track", width: 56, cls: "num", sort: "track", cell: trackLabel },
+      { id: "year", label: "Year", width: 56, cell: (t) => (t.tags.date ?? "").slice(0, 4) },
+      { id: "genre", label: "Genre", width: 140, cell: (t) => t.tags.genres.join("; ") },
+      { id: "path", label: "Path", name: "Path (folders)", width: 300, hidden: true, cls: "muted", sort: "path", cell: folder },
+      { id: "filename", label: "Filename", width: 220, hidden: true, cls: "muted", cell: filename },
+      { id: "format", label: "Fmt", name: "Format", width: 48, hidden: true, cls: "muted", cell: (t) => extension(t.path) },
     ],
   });
 

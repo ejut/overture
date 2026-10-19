@@ -1,4 +1,5 @@
 import { h } from "./dom.js";
+import { moveColumn, resolveLayout, setVisible, setWidth } from "./columns.js";
 
 /**
  * A virtualized table fed by keyset-paginated pages.
@@ -9,10 +10,13 @@ import { h } from "./dom.js";
  * every row having the same height, which it measures from the first rendered row: cells must
  * not wrap.
  *
- *   columns:  [{label, width, cls, sort, cell(row, index) -> string|Node}]
+ *   columns:  [{id, label, name?, width (px), hidden?, cls, sort, cell(row, index) -> string|Node}]
+ *             Users can reorder (drag a header), resize (drag its right edge) and show/hide
+ *             columns (right-click a header, or the ⋯ button); the layout is kept in
+ *             localStorage under `layoutKey`.
  *   fetch:    (cursor) -> Promise<{items, next}>   (next null when exhausted)
  *   onRow:    (row, index, event) -> void, makes rows clickable
- *   checkbox: add a leading checkbox column (row clicks are handled by onRow)
+ *   layoutKey: storage key for this list's column layout (omit to not persist)
  *   rowHeight: px, the same for every row (default 22)
  *   footAction: {label, onClick(grid)} shown under the rows while more pages remain
  *   isSelected: (row) -> bool, drives the row highlight; call refreshSelection() on change
@@ -22,7 +26,7 @@ import { h } from "./dom.js";
 const OVERSCAN = 30; // rows rendered beyond each edge of the viewport
 const PREFETCH = 120; // start loading the next page when this close to the end of the loaded rows
 
-export function grid({ columns, fetch, onRow, checkbox = false, isSelected = () => false, empty, onError, sort, onSort, rowHeight = 22, footAction }) {
+export function grid({ columns, fetch, onRow, layoutKey, isSelected = () => false, empty, onError, sort, onSort, rowHeight = 22, footAction }) {
   let rows = [];
   let cursor = null;
   let done = false;
@@ -32,33 +36,174 @@ export function grid({ columns, fetch, onRow, checkbox = false, isSelected = () 
   let range = { start: 0, end: 0 };
   const rendered = new Map(); // row index -> <tr> currently in the DOM
 
-  const cols = checkbox ? [{ width: "24px" }, ...columns] : columns;
+  const storeKey = layoutKey ? `overture.columns.${layoutKey}` : null;
+  let layout = resolveLayout(columns, load());
+  let cols = []; // visible columns, in order
+  let dragging = null; // id of the column being dragged
+  let resizedAt = 0; // timestamp of the last resize, to swallow the click that ends it
+
+  function load() {
+    try {
+      return storeKey ? JSON.parse(localStorage.getItem(storeKey)) : null;
+    } catch {
+      return null;
+    }
+  }
+  function save() {
+    try {
+      if (storeKey) localStorage.setItem(storeKey, JSON.stringify(layout));
+    } catch {
+      /* storage unavailable: the layout just does not persist */
+    }
+  }
+
   const arrow = (c) => (sort && c.sort === sort.key ? (sort.dir === "desc" ? " ▼" : " ▲") : "");
-  const headCell = (c) => {
-    if (checkbox && c === cols[0]) return h("th", {}, "");
-    if (!c.sort || !onSort) return h("th", { class: c.cls }, c.label);
+  const headCell = (c, i) => {
+    const sortable = c.sort && onSort;
     const next = sort?.key === c.sort && sort.dir === "asc" ? "desc" : "asc";
-    return h("th", { class: `${c.cls ?? ""} sortable`, title: `Sort by ${c.label}`, onclick: () => onSort(c.sort, next) }, c.label, arrow(c));
+    const grip = h("span", { class: "grip", title: "Drag to resize" });
+    grip.addEventListener("mousedown", (e) => startResize(e, c, th));
+    const th = h(
+      "th",
+      {
+        class: `${c.cls ?? ""} ${sortable ? "sortable" : ""}`,
+        title: sortable ? `Sort by ${c.label}` : undefined,
+        draggable: "true",
+      },
+      c.label,
+      arrow(c),
+      i === cols.length - 1 ? h("button", { class: "col-menu", title: "Columns", onclick: (e) => { e.stopPropagation(); openMenu(e.clientX, e.clientY); } }, "⋯") : null,
+      grip,
+    );
+    th.addEventListener("click", () => {
+      if (sortable && Date.now() - resizedAt > 300) onSort(c.sort, next);
+    });
+    th.addEventListener("dragstart", (e) => {
+      dragging = c.id;
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", c.id);
+    });
+    th.addEventListener("dragend", () => {
+      dragging = null;
+      for (const t of thead.querySelectorAll("th")) t.classList.remove("drop-before", "drop-after");
+    });
+    th.addEventListener("dragover", (e) => {
+      if (!dragging || dragging === c.id) return;
+      e.preventDefault();
+      const after = e.offsetX > th.offsetWidth / 2;
+      th.classList.toggle("drop-after", after);
+      th.classList.toggle("drop-before", !after);
+    });
+    th.addEventListener("dragleave", () => th.classList.remove("drop-before", "drop-after"));
+    th.addEventListener("drop", (e) => {
+      if (!dragging) return;
+      e.preventDefault();
+      const after = th.classList.contains("drop-after");
+      const target = after ? cols[i + 1]?.id ?? null : c.id;
+      layout = moveColumn(layout, dragging, target);
+      dragging = null;
+      relayout();
+    });
+    th.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      openMenu(e.clientX, e.clientY);
+    });
+    return th;
   };
-  const thead = h("thead", {}, h("tr", {}, ...cols.map(headCell)));
+
+  function startResize(e, c, th) {
+    e.preventDefault();
+    e.stopPropagation();
+    th.draggable = false;
+    const startX = e.clientX;
+    const startW = th.offsetWidth;
+    const col = colgroup.children[cols.indexOf(c)];
+    let width = startW;
+    const move = (ev) => {
+      width = Math.max(40, startW + ev.clientX - startX);
+      col.style.width = `${width}px`;
+      table.style.width = `${tableWidth(c.id, width)}px`;
+    };
+    const up = () => {
+      document.removeEventListener("mousemove", move);
+      document.removeEventListener("mouseup", up);
+      th.draggable = true;
+      resizedAt = Date.now();
+      layout = setWidth(layout, c.id, width);
+      save();
+      relayout();
+    };
+    document.addEventListener("mousemove", move);
+    document.addEventListener("mouseup", up);
+  }
+
+  const tableWidth = (id, width) => cols.reduce((sum, c) => sum + (c.id === id ? width : c.width), 0);
+
+  const thead = h("thead");
+  const colgroup = h("colgroup");
   const tbody = h("tbody");
-  const table = h(
-    "table",
-    { class: "grid" },
-    h("colgroup", {}, ...cols.map((c) => h("col", { style: c.width ? `width:${c.width}` : "" }))),
-    thead,
-    tbody,
-  );
+  const table = h("table", { class: "grid" }, colgroup, thead, tbody);
+
+  /** Rebuild header and column widths from `layout`, and repaint the rows. */
+  function relayout(persist = true) {
+    const byId = new Map(columns.map((d) => [d.id, d]));
+    cols = layout.filter((l) => l.visible).map((l) => ({ ...byId.get(l.id), width: l.width }));
+    colgroup.replaceChildren(...cols.map((c) => h("col", { style: `width:${c.width}px` })));
+    table.style.width = `${tableWidth(null, 0)}px`;
+    thead.replaceChildren(h("tr", {}, ...cols.map(headCell)));
+    if (persist) save();
+    if (rowH) paint(true);
+  }
+
+  let menu = null;
+  function closeMenu() {
+    menu?.remove();
+    menu = null;
+    document.removeEventListener("mousedown", outside, true);
+    document.removeEventListener("keydown", escape, true);
+  }
+  const outside = (e) => {
+    if (menu && !menu.contains(e.target)) closeMenu();
+  };
+  const escape = (e) => {
+    if (e.key === "Escape") closeMenu();
+  };
+  function openMenu(x, y) {
+    closeMenu();
+    const byId = new Map(columns.map((d) => [d.id, d]));
+    const only = layout.filter((l) => l.visible).length <= 1;
+    menu = h(
+      "div",
+      { class: "col-popup" },
+      ...layout.map((l) => {
+        const d = byId.get(l.id);
+        const box = h("input", { type: "checkbox", checked: l.visible, disabled: only && l.visible });
+        box.addEventListener("change", () => {
+          layout = setVisible(layout, l.id, box.checked);
+          relayout();
+          openMenu(x, y);
+        });
+        return h("label", {}, box, " ", d.name ?? (d.label || d.id));
+      }),
+      h("button", { onclick: () => { layout = resolveLayout(columns, null); relayout(); openMenu(x, y); } }, "Reset columns"),
+    );
+    document.body.append(menu);
+    menu.style.left = `${Math.max(0, Math.min(x, innerWidth - menu.offsetWidth - 4))}px`;
+    menu.style.top = `${Math.max(0, Math.min(y, innerHeight - menu.offsetHeight - 4))}px`;
+    document.addEventListener("mousedown", outside, true);
+    document.addEventListener("keydown", escape, true);
+  }
+
   const foot = h("div", { class: "foot" });
   const el = h("div", { class: "list" }, table, foot);
+  relayout(false);
 
   const spacer = (height) =>
     h("tr", { class: "spacer", "aria-hidden": "true", style: `height:${height}px` }, h("td", { colspan: cols.length, style: "padding:0;border:0" }));
 
   function renderRow(row, index) {
-    const cells = columns.map((c) => h("td", { class: c.cls }, c.cell(row, index)));
-    const box = checkbox ? h("td", {}, h("input", { type: "checkbox", checked: isSelected(row) })) : null;
-    const tr = h("tr", { class: `${onRow ? "clickable" : ""} ${isSelected(row) ? "sel" : ""}`, style: `height:${rowHeight}px` }, box, ...cells);
+    const cells = cols.map((c) => h("td", { class: c.cls }, c.cell(row, index)));
+    const tr = h("tr", { class: `${onRow ? "clickable" : ""} ${isSelected(row) ? "sel" : ""}`, style: `height:${rowHeight}px` }, ...cells);
     if (onRow) tr.addEventListener("click", (e) => onRow(row, index, e));
     return tr;
   }
@@ -198,11 +343,10 @@ export function grid({ columns, fetch, onRow, checkbox = false, isSelected = () 
       for (const [i, tr] of rendered) {
         const on = isSelected(rows[i]);
         tr.classList.toggle("sel", on);
-        const box = tr.querySelector("input[type=checkbox]");
-        if (box) box.checked = on;
       }
     },
     destroy() {
+      closeMenu();
       generation++;
     },
   };

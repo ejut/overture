@@ -5,6 +5,7 @@ import { grid } from "./grid.js";
 
 export function albumsView(toast, artistKey = null) {
   const g = grid({
+    layoutKey: "albums",
     rowHeight: 40,
     empty: "No albums yet.",
     onError: (err) => toast(err.message, true),
@@ -17,17 +18,17 @@ export function albumsView(toast, artistKey = null) {
     },
     columns: [
       {
-        label: "", width: "44px",
+        id: "cover", label: "", name: "Cover", width: 52,
         cell: (a) => (a.cover
           ? h("img", { class: "thumb", loading: "lazy", alt: "", src: `/api/albums/art${qs({ album_key: a.album_key, size: 64 })}` })
           : ""),
       },
-      { label: "Album", width: "34%", cell: (a) => a.album || "(no album)" },
-      { label: "Album artist", width: "26%", cell: (a) => a.album_artist },
-      { label: "Tracks", width: "56px", cls: "num", cell: (a) => a.track_count },
-      { label: "Folder", cls: "muted", cell: (a) => a.folder },
+      { id: "album", label: "Album", width: 300, cell: (a) => a.album || "(no album)" },
+      { id: "artist", label: "Album artist", width: 220, cell: (a) => a.album_artist },
+      { id: "tracks", label: "Tracks", width: 64, cls: "num", cell: (a) => a.track_count },
+      { id: "folder", label: "Folder", width: 360, cls: "muted", cell: (a) => a.folder },
       {
-        label: "", width: "70px",
+        id: "match", label: "", name: "Match button", width: 80,
         cell: (a) => (session.canWrite
           ? h("button", { onclick: (e) => { e.stopPropagation(); location.hash = `#/match/${encodeURIComponent(a.album_key)}`; } }, "Match")
           : ""),
