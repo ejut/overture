@@ -262,6 +262,11 @@ Album and artist names are sent to MusicBrainz, which is why this is never done 
 Not built: AcoustID fingerprinting, Discogs, genres from MusicBrainz tags, bulk matching of the whole
 library (the provider layer is plain functions, so it would be a job over `find_candidates`).
 
+**Artist summary** (`GET /api/enrich/artist?artist_key=`): opening an artist's albums (Artists tab) looks the
+artist up by exact name (case-insensitive; no guess when nothing matches) and shows type, area, active years, genres
+and links (website, Wikidata, Discogs, ...) from MusicBrainz. MusicBrainz has no biographies or images; those would
+come from the linked sites. Responses are cached like every other lookup; nothing is written to the files.
+
 ## Batch operations
 
 `ops/` holds pure functions that turn tracks plus parameters into tag patches; `POST /api/ops/{name}`
