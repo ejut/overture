@@ -72,9 +72,7 @@ def run_audit(engine: Engine, *, on_progress: ProgressFn | None = None) -> Audit
         total = int(conn.execute(select(func.count()).select_from(Track)).scalar_one())
         if on_progress:
             on_progress(0, total)  # so the UI knows the total from the start
-        stmt = select(
-            Track.id, Track.path, Track.folder, Track.album_key, Track.artist_key, Track.tags
-        ).order_by(Track.id)
+        stmt = select(Track.id, Track.path, Track.folder, Track.album_key, Track.artist_key, Track.tags).order_by(Track.id)
         for done, r in enumerate(conn.execution_options(yield_per=2000).execute(stmt), 1):
             row = Row(*r)
             for check in checks:

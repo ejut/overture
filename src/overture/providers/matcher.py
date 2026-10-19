@@ -41,9 +41,7 @@ def match_tracks(local: Sequence[LocalTrack], release: Release) -> dict[int, Rel
         if lt.track_number is None:
             continue
         remote = remaining.get((lt.disc_number or 1, lt.track_number))
-        if remote and (
-            not lt.title or similarity(lt.title, remote.title) >= POSITION_TITLE_THRESHOLD
-        ):
+        if remote and (not lt.title or similarity(lt.title, remote.title) >= POSITION_TITLE_THRESHOLD):
             take(lt, remote)
 
     # 2. identical titles (only when unambiguous among what is left)
@@ -56,12 +54,7 @@ def match_tracks(local: Sequence[LocalTrack], release: Release) -> dict[int, Rel
 
     # 3. close titles, best first
     pairs = sorted(
-        (
-            (similarity(lt.title, r.title), lt.id, r)
-            for lt in local
-            if lt.id not in matched
-            for r in remaining.values()
-        ),
+        ((similarity(lt.title, r.title), lt.id, r) for lt in local if lt.id not in matched for r in remaining.values()),
         key=lambda p: -p[0],
     )
     by_id = {lt.id: lt for lt in local}
@@ -81,9 +74,7 @@ class Assessment:
     score: float  # 0-1, higher is better
 
 
-def assess(
-    local: Sequence[LocalTrack], candidate: Candidate, release: Release | None
-) -> Assessment:
+def assess(local: Sequence[LocalTrack], candidate: Candidate, release: Release | None) -> Assessment:
     """How well a candidate fits the local album (cheap estimate if the release is not fetched)."""
     count_equal = candidate.track_count == len(local)
     biggest = max(candidate.track_count, len(local), 1)

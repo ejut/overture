@@ -46,9 +46,7 @@ def _client(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
-def _login(
-    response: Response, request: Request, engine: Engine, settings: Settings, user: auth.AuthUser
-) -> None:
+def _login(response: Response, request: Request, engine: Engine, settings: Settings, user: auth.AuthUser) -> None:
     token = auth.start_session(engine, user.id, settings.session_days)
     secure = settings.cookie_secure
     if secure is None:
@@ -82,9 +80,7 @@ def status(
     )
 
 
-@router.post(
-    "/setup", response_model=UserOut, status_code=201, dependencies=[Depends(require_client_header)]
-)
+@router.post("/setup", response_model=UserOut, status_code=201, dependencies=[Depends(require_client_header)])
 def setup(
     body: SetupIn,
     request: Request,

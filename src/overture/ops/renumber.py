@@ -7,9 +7,7 @@ from overture.ops import OpError, OpResult, OpTrack, patch
 ORDERS = ("path", "title", "current")
 
 
-def renumber(
-    tracks: list[OpTrack], *, order: str = "path", start: int = 1, set_total: bool = True
-) -> OpResult:
+def renumber(tracks: list[OpTrack], *, order: str = "path", start: int = 1, set_total: bool = True) -> OpResult:
     """Number the tracks of every (album, disc) 1..n in the chosen order.
 
     order: "path" (file names, natural order), "title", or "current" (existing numbers first,

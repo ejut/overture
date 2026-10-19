@@ -37,10 +37,7 @@ SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "same-origin",
-    "Content-Security-Policy": (
-        "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
-        "frame-ancestors 'none'"
-    ),
+    "Content-Security-Policy": ("default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'"),
 }
 
 
@@ -57,8 +54,7 @@ def _prepare_auth(app: FastAPI) -> None:
     if not security_auth.has_users(engine):
         app.state.setup_code = security_auth.make_setup_code()
         log.warning(
-            "no users yet. Open the web UI and create the administrator with setup code: %s "
-            "(or run `overture user add NAME --admin`)",
+            "no users yet. Open the web UI and create the administrator with setup code: %s (or run `overture user add NAME --admin`)",
             app.state.setup_code,
         )
 
@@ -101,9 +97,7 @@ def create_app() -> FastAPI:
     app.state.client_throttle = LoginThrottle(max_failures=30)
 
     @app.middleware("http")
-    async def security_headers(
-        request: Request, call_next: Callable[[Request], Awaitable[Response]]
-    ) -> Response:
+    async def security_headers(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
         response = await call_next(request)
         for name, value in SECURITY_HEADERS.items():
             response.headers.setdefault(name, value)

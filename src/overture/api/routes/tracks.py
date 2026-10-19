@@ -30,9 +30,7 @@ def list_tracks(
             album_key=album_key,
             artist_key=artist_key,
             folder=folder,
-            ids=[int(i) for i in ids.split(",") if i.strip().isdigit()]
-            if ids is not None
-            else None,
+            ids=[int(i) for i in ids.split(",") if i.strip().isdigit()] if ids is not None else None,
             sort=sort,
             descending=dir == "desc",
         )

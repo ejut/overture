@@ -33,9 +33,7 @@ def check_strength(password: str, username: str = "") -> None:
 
 
 def _derive(password: str, salt: bytes, n: int, r: int, p: int) -> bytes:
-    return hashlib.scrypt(
-        password.encode(), salt=salt, n=n, r=r, p=p, dklen=_KEYLEN, maxmem=256 * n * r
-    )
+    return hashlib.scrypt(password.encode(), salt=salt, n=n, r=r, p=p, dklen=_KEYLEN, maxmem=256 * n * r)
 
 
 def _b64(data: bytes) -> str:

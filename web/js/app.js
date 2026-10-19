@@ -26,30 +26,25 @@ const selection = new Selection();
 
 let toastTimer;
 function toast(text, isError = false) {
-  statusBar.textContent = text;
-  statusBar.classList.toggle("error", isError);
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(
-    () => (statusBar.textContent = ""),
-    isError ? 12000 : 6000,
-  );
+    statusBar.textContent = text;
+    statusBar.classList.toggle("error", isError);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => (statusBar.textContent = ""), isError ? 12000 : 6000);
 }
 
 const jobs = jobTracker(document.getElementById("job"), {
-  toast,
-  onDone: (job) => {
-    if (job.status === "succeeded") view?.reload?.();
-  },
+    toast,
+    onDone: (job) => {
+        if (job.status === "succeeded") view?.reload?.();
+    },
 });
 
 const editor = editorPanel(selection, {
-  toast,
-  onStaged: (cs) => {
-    toast(
-      `Staged changeset #${cs.id} (${Object.values(cs.counts).reduce((a, b) => a + b, 0)} files)`,
-    );
-    location.hash = `#/changes/${cs.id}`;
-  },
+    toast,
+    onStaged: (cs) => {
+        toast(`Staged changeset #${cs.id} (${Object.values(cs.counts).reduce((a, b) => a + b, 0)} files)`);
+        location.hash = `#/changes/${cs.id}`;
+    },
 });
 
 let view = null;
@@ -58,204 +53,186 @@ let started = false;
 // ---- authentication -------------------------------------------------------
 
 async function boot() {
-  try {
-    const status = await api("/auth/status");
-    session.authEnabled = status.auth_enabled;
-    if (status.setup_required || !status.user) return showAuth(status);
-    signedIn(status.user);
-  } catch (err) {
-    main.replaceChildren(
-      h("div", { class: "empty" }, `Cannot reach the server: ${err.message}`),
-    );
-  }
+    try {
+        const status = await api("/auth/status");
+        session.authEnabled = status.auth_enabled;
+        if (status.setup_required || !status.user) return showAuth(status);
+        signedIn(status.user);
+    } catch (err) {
+        main.replaceChildren(h("div", { class: "empty" }, `Cannot reach the server: ${err.message}`));
+    }
 }
 
 function showAuth(status) {
-  document.body.dataset.mode = "auth";
-  view?.destroy?.();
-  view = null;
-  jobs.stop();
-  selection.clear();
-  main.replaceChildren(authScreen(status, signedIn));
+    document.body.dataset.mode = "auth";
+    view?.destroy?.();
+    view = null;
+    jobs.stop();
+    selection.clear();
+    main.replaceChildren(authScreen(status, signedIn));
 }
 
 function signedIn(user) {
-  session.user = user;
-  document.body.dataset.mode = "app";
-  scanButton.style.display = session.canWrite ? "" : "none";
-  userBox.replaceChildren(
-    h(
-      "a",
-      { href: "#/account", title: "Account", style: "color:inherit" },
-      `${user.username}${session.canWrite ? "" : " (viewer)"}`,
-    ),
-  );
-  selection.clear();
-  editor.rerender?.();
-  jobs.start();
-  if (!started) {
-    started = true;
-    window.addEventListener("hashchange", route);
-  }
-  route();
+    session.user = user;
+    document.body.dataset.mode = "app";
+    scanButton.style.display = session.canWrite ? "" : "none";
+    userBox.replaceChildren(h("a", { href: "#/account", title: "Account", style: "color:inherit" }, `${user.username}${session.canWrite ? "" : " (viewer)"}`));
+    selection.clear();
+    editor.rerender?.();
+    jobs.start();
+    if (!started) {
+        started = true;
+        window.addEventListener("hashchange", route);
+    }
+    route();
 }
 
 async function signOut() {
-  try {
-    await api("/auth/logout", { method: "POST" });
-  } catch {
-    /* the cookie is cleared either way */
-  }
-  location.hash = "#/tracks";
-  boot();
+    try {
+        await api("/auth/logout", { method: "POST" });
+    } catch {
+        /* the cookie is cleared either way */
+    }
+    location.hash = "#/tracks";
+    boot();
 }
 
 // A request failed with 401: the session ended (expired, password changed, user removed).
 window.addEventListener("overture:unauthorized", () => {
-  if (document.body.dataset.mode === "app") boot();
+    if (document.body.dataset.mode === "app") boot();
 });
 
 // ---- routing --------------------------------------------------------------
 
 function parse() {
-  const [path, query = ""] = location.hash.replace(/^#/, "").split("?");
-  const parts = path.split("/").filter(Boolean);
-  return {
-    name: parts[0] || "overview",
-    id: parts[1],
-    params: new URLSearchParams(query),
-  };
+    const [path, query = ""] = location.hash.replace(/^#/, "").split("?");
+    const parts = path.split("/").filter(Boolean);
+    return {
+        name: parts[0] || "overview",
+        id: parts[1],
+        params: new URLSearchParams(query),
+    };
 }
 
 function route() {
-  if (document.body.dataset.mode !== "app") return;
-  const { name, id, params } = parse();
-  view?.destroy?.();
-  const q = name === "tracks" ? params.get("q") : null;
-  search.value = q ?? "";
-  tabs.replaceChildren(
-    ...[
-      ["overview", "Overview"],
-      ["tracks", "Tracks"],
-      ["artists", "Artists"],
-      ["albums", "Albums"],
-      ["changes", "Changes"],
-      ["audit", "Audit"],
-      ["suggestions", "Matches"],
-      ["jobs", "Jobs"],
-      ["account", "Account"],
-    ].map(([key, label]) =>
-      h("a", { href: `#/${key}`, class: key === name ? "active" : "" }, label),
-    ),
-  );
-
-  if (name === "changes") {
-    view = changesView(id ? Number(id) : null, { toast, jobs });
-    main.replaceChildren(view.el);
-  } else if (name === "suggestions") {
-    view = suggestionsView({ toast, jobs });
-    main.replaceChildren(view.el);
-  } else if (name === "jobs") {
-    view = jobsView({ toast });
-    main.replaceChildren(view.el);
-  } else if (name === "overview") {
-    view = overviewView({ toast });
-    main.replaceChildren(view.el);
-  } else if (name === "match") {
-    view = matchView(decodeURIComponent(id ?? ""), { toast });
-    main.replaceChildren(view.el);
-  } else if (name === "audit") {
-    view = auditView(id ?? null, { toast, jobs });
-    main.replaceChildren(view.el);
-  } else if (name === "albums") {
-    view = albumsView(toast, params.get("artist"));
-    main.replaceChildren(view.el);
-  } else if (name === "artists") {
-    view = artistsView(toast);
-    main.replaceChildren(view.el);
-  } else if (name === "account") {
-    view = accountView({ toast, onSignOut: signOut });
-    main.replaceChildren(view.el);
-  } else {
-    const albumKey = params.get("album");
-    const ids = params.get("ids");
-    view = tracksView(
-      {
-        albumKey,
-        q,
-        ids,
-        sort: params.get("sort") ?? "path",
-        dir: params.get("dir") ?? "asc",
-      },
-      selection,
-      toast,
+    if (document.body.dataset.mode !== "app") return;
+    const { name, id, params } = parse();
+    view?.destroy?.();
+    const q = name === "tracks" ? params.get("q") : null;
+    search.value = q ?? "";
+    tabs.replaceChildren(
+        ...[
+            ["overview", "Overview"],
+            ["tracks", "Tracks"],
+            ["artists", "Artists"],
+            ["albums", "Albums"],
+            ["changes", "Changes"],
+            ["audit", "Audit"],
+            ["suggestions", "Matches"],
+            ["jobs", "Jobs"],
+            ["account", "Account"],
+        ].map(([key, label]) => h("a", { href: `#/${key}`, class: key === name ? "active" : "" }, label)),
     );
-    const chip =
-      albumKey || ids
-        ? h(
-            "div",
-            { class: "chips" },
-            h(
-              "button",
-              {
-                title: "Show all tracks",
-                onclick: () => (location.hash = "#/tracks"),
-              },
-              "Clear filter ✕",
-            ),
-            albumKey && session.canWrite
-              ? h(
-                  "button",
-                  {
-                    onclick: () =>
-                      (location.hash = `#/match/${encodeURIComponent(albumKey)}`),
-                  },
-                  "Match on MusicBrainz…",
-                )
-              : null,
-          )
-        : null;
-    main.replaceChildren(h("div", { class: "pane" }, chip, view.el), editor.el);
-  }
+
+    if (name === "changes") {
+        view = changesView(id ? Number(id) : null, { toast, jobs });
+        main.replaceChildren(view.el);
+    } else if (name === "suggestions") {
+        view = suggestionsView({ toast, jobs });
+        main.replaceChildren(view.el);
+    } else if (name === "jobs") {
+        view = jobsView({ toast });
+        main.replaceChildren(view.el);
+    } else if (name === "overview") {
+        view = overviewView({ toast });
+        main.replaceChildren(view.el);
+    } else if (name === "match") {
+        view = matchView(decodeURIComponent(id ?? ""), { toast });
+        main.replaceChildren(view.el);
+    } else if (name === "audit") {
+        view = auditView(id ?? null, { toast, jobs });
+        main.replaceChildren(view.el);
+    } else if (name === "albums") {
+        view = albumsView(toast, params.get("artist"));
+        main.replaceChildren(view.el);
+    } else if (name === "artists") {
+        view = artistsView(toast);
+        main.replaceChildren(view.el);
+    } else if (name === "account") {
+        view = accountView({ toast, onSignOut: signOut });
+        main.replaceChildren(view.el);
+    } else {
+        const albumKey = params.get("album");
+        const ids = params.get("ids");
+        view = tracksView(
+            {
+                albumKey,
+                q,
+                ids,
+                sort: params.get("sort") ?? "path",
+                dir: params.get("dir") ?? "asc",
+            },
+            selection,
+            toast,
+        );
+        const chip =
+            albumKey || ids
+                ? h(
+                      "div",
+                      { class: "chips" },
+                      h(
+                          "button",
+                          {
+                              title: "Show all tracks",
+                              onclick: () => (location.hash = "#/tracks"),
+                          },
+                          "Clear filter ✕",
+                      ),
+                      albumKey && session.canWrite
+                          ? h(
+                                "button",
+                                {
+                                    onclick: () => (location.hash = `#/match/${encodeURIComponent(albumKey)}`),
+                                },
+                                "Match on MusicBrainz…",
+                            )
+                          : null,
+                  )
+                : null;
+        main.replaceChildren(h("div", { class: "pane" }, chip, view.el), editor.el);
+    }
 }
 
 // ---- header controls ------------------------------------------------------
 
 let searchTimer;
 search.addEventListener("input", () => {
-  clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => {
-    const q = search.value.trim();
-    location.hash = q ? `#/tracks?q=${encodeURIComponent(q)}` : "#/tracks";
-  }, 250);
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+        const q = search.value.trim();
+        location.hash = q ? `#/tracks?q=${encodeURIComponent(q)}` : "#/tracks";
+    }, 250);
 });
 
 scanButton.addEventListener("click", async () => {
-  try {
-    jobs.track(await api("/jobs/scan", { method: "POST" }));
-  } catch (err) {
-    toast(err.message, true);
-  }
+    try {
+        jobs.track(await api("/jobs/scan", { method: "POST" }));
+    } catch (err) {
+        toast(err.message, true);
+    }
 });
 
 document.addEventListener("keydown", (e) => {
-  if (document.body.dataset.mode !== "app") return;
-  const typing =
-    e.target instanceof HTMLInputElement ||
-    e.target instanceof HTMLSelectElement;
-  if (e.key === "Escape") typing ? e.target.blur() : selection.clear();
-  else if (
-    !typing &&
-    (e.metaKey || e.ctrlKey) &&
-    e.key === "a" &&
-    view?.selectAll
-  ) {
-    e.preventDefault();
-    view.selectAll();
-  } else if (!typing && e.key === "/") {
-    e.preventDefault();
-    search.focus();
-  }
+    if (document.body.dataset.mode !== "app") return;
+    const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement;
+    if (e.key === "Escape") typing ? e.target.blur() : selection.clear();
+    else if (!typing && (e.metaKey || e.ctrlKey) && e.key === "a" && view?.selectAll) {
+        e.preventDefault();
+        view.selectAll();
+    } else if (!typing && e.key === "/") {
+        e.preventDefault();
+        search.focus();
+    }
 });
 
 boot();

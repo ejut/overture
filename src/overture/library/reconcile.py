@@ -83,13 +83,7 @@ def reconcile(
         indexed = repo.load_index_for(conn, list(found), folders + gone)
 
     protected = [p for p, _ in walk_errors]
-    vanished = {
-        path: row
-        for path, row in indexed.items()
-        if path not in found
-        and any(_under(path, g) for g in folders + gone)
-        and not any(_under(path, p) for p in protected)
-    }
+    vanished = {path: row for path, row in indexed.items() if path not in found and any(_under(path, g) for g in folders + gone) and not any(_under(path, p) for p in protected)}
     appeared = {p: info for p, info in found.items() if p not in indexed}
     result.moved = len(moves.relocate(engine, indexed, vanished, appeared))
 

@@ -104,9 +104,7 @@ class Worker:
         try:
             if handler is None:
                 raise LookupError(f"unknown job kind: {kind}")
-            result = handler(
-                JobContext(self._engine, self._settings(), job_id, self._on_files_changed), params
-            )
+            result = handler(JobContext(self._engine, self._settings(), job_id, self._on_files_changed), params)
         except JobCancelled:
             status = "cancelled"
         except Exception as exc:

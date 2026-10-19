@@ -34,9 +34,7 @@ def test_relevant_filters_non_audio_files_but_keeps_folders_and_vanished(tmp_pat
     (tmp_path / "cover.jpg").write_bytes(b"x")
     (tmp_path / "a.flac").write_bytes(b"x")
     (tmp_path / "Album.2020").mkdir()
-    got = relevant(
-        str(tmp_path / n) for n in ("cover.jpg", "a.flac", "Album.2020", "deleted.mp3", "gone")
-    )
+    got = relevant(str(tmp_path / n) for n in ("cover.jpg", "a.flac", "Album.2020", "deleted.mp3", "gone"))
     assert {Path(p).name for p in got} == {"a.flac", "Album.2020", "deleted.mp3", "gone"}
 
 
@@ -63,9 +61,7 @@ def test_watcher_reports_real_changes_and_skips_hidden(library: Library) -> None
 def test_end_to_end_external_edits_reach_the_index(engine: Engine, library: Library) -> None:
     f = library.add("A/1.flac", title="One")
     scan(engine, [library.root])
-    settings = Settings(
-        library_roots=[library.root], watch_debounce_seconds=0.2, watch_enabled=True
-    )
+    settings = Settings(library_roots=[library.root], watch_debounce_seconds=0.2, watch_enabled=True)
     worker = Worker(engine, lambda: settings, HANDLERS, poll_seconds=0.05)
     worker.start()
     watcher = start_watching(engine, settings)
@@ -86,14 +82,9 @@ def test_end_to_end_external_edits_reach_the_index(engine: Engine, library: Libr
         worker.stop()
 
 
-def test_start_watching_is_off_when_disabled_or_root_missing(
-    engine: Engine, tmp_path: Path
-) -> None:
+def test_start_watching_is_off_when_disabled_or_root_missing(engine: Engine, tmp_path: Path) -> None:
     assert start_watching(engine, Settings(watch_enabled=False)) is None
-    assert (
-        start_watching(engine, Settings(library_roots=[tmp_path / "nope"], watch_enabled=True))
-        is None
-    )
+    assert start_watching(engine, Settings(library_roots=[tmp_path / "nope"], watch_enabled=True)) is None
     assert queue.list_jobs(engine) == []
 
 

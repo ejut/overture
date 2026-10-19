@@ -152,10 +152,7 @@ def test_normalize_shrinks_converts_and_leaves_good_images_alone() -> None:
 
     big_png = image(fmt="PNG", size=(2000, 1000))
     small_jpeg = image(size=(100, 50))
-    assert (
-        normalize(small_jpeg) is small_jpeg
-        and normalize(small_jpeg, max_px=500, jpeg=True) is small_jpeg
-    )
+    assert normalize(small_jpeg) is small_jpeg and normalize(small_jpeg, max_px=500, jpeg=True) is small_jpeg
 
     shrunk = normalize(big_png, max_px=500)
     info = inspect(shrunk)
@@ -174,12 +171,8 @@ def test_normalize_shrinks_converts_and_leaves_good_images_alone() -> None:
 
 def test_upload_endpoint_applies_normalization(client) -> None:  # type: ignore[no-untyped-def]
     big = image(fmt="PNG", size=(1600, 800))
-    r = client.post(
-        "/api/artwork?max_px=800&jpeg=true", content=big, headers={"content-type": "image/png"}
-    )
+    r = client.post("/api/artwork?max_px=800&jpeg=true", content=big, headers={"content-type": "image/png"})
     assert r.status_code == 201
     body = r.json()
     assert (body["mime"], body["width"], body["height"]) == ("image/jpeg", 800, 400)
-    assert (
-        client.post("/api/artwork?max_px=10", content=big).status_code == 422
-    )  # below the minimum
+    assert client.post("/api/artwork?max_px=10", content=big).status_code == 422  # below the minimum

@@ -26,9 +26,7 @@ class UploadOut(BaseModel):
     size: int
 
 
-def _image(
-    sha: str, data: bytes, size: int | None, *, cache: str, etag_suffix: str = ""
-) -> Response:
+def _image(sha: str, data: bytes, size: int | None, *, cache: str, etag_suffix: str = "") -> Response:
     mime = "image/jpeg"
     if size is not None:
         if size not in thumbs.SIZES:
@@ -81,9 +79,7 @@ def _serve_track_cover(request: Request, sha: str, path: Path, size: int | None)
 
 
 @router.get("/tracks/{track_id}/art")
-def track_art(
-    track_id: int, request: Request, size: Size = None, session: Session = Depends(session_dep)
-) -> Response:
+def track_art(track_id: int, request: Request, size: Size = None, session: Session = Depends(session_dep)) -> Response:
     """The embedded cover of one track (optionally as a thumbnail)."""
     sha, path = _track_cover(session, track_id)
     return _serve_track_cover(request, sha, path, size)
@@ -97,11 +93,7 @@ def album_art(
     session: Session = Depends(session_dep),
 ) -> Response:
     """A cover for an album: the one embedded in its lowest-numbered track that has one."""
-    track_id = session.execute(
-        select(func.min(Track.id)).where(
-            Track.album_key == album_key, func.json_extract(Track.tags, "$.cover").is_not(None)
-        )
-    ).scalar()
+    track_id = session.execute(select(func.min(Track.id)).where(Track.album_key == album_key, func.json_extract(Track.tags, "$.cover").is_not(None))).scalar()
     if track_id is None:
         raise HTTPException(404, "no cover for this album")
     sha, path = _track_cover(session, track_id)
@@ -117,9 +109,7 @@ def artwork(sha: str, size: Size = None) -> Response:
     return _image(sha, data, size, cache="private, max-age=31536000, immutable")
 
 
-@router.post(
-    "/artwork", response_model=UploadOut, status_code=201, dependencies=[Depends(require_admin)]
-)
+@router.post("/artwork", response_model=UploadOut, status_code=201, dependencies=[Depends(require_admin)])
 async def upload(
     request: Request,
     max_px: int | None = Query(None, ge=64, le=10000, description="shrink to fit this many pixels"),
@@ -140,6 +130,4 @@ async def upload(
         info = get_store().put_validated(normalize(bytes(body), max_px=max_px, jpeg=jpeg))
     except ArtworkError as exc:
         raise HTTPException(422, str(exc)) from exc
-    return UploadOut(
-        sha=info.sha, mime=info.mime, width=info.width, height=info.height, size=info.size
-    )
+    return UploadOut(sha=info.sha, mime=info.mime, width=info.width, height=info.height, size=info.size)

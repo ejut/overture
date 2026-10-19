@@ -20,9 +20,7 @@ class ResponseCache:
 
     def get(self, key: str) -> dict[str, Any] | None:
         with self._engine.connect() as conn:
-            row = conn.execute(
-                select(ProviderCache.body, ProviderCache.fetched_at).where(ProviderCache.key == key)
-            ).first()
+            row = conn.execute(select(ProviderCache.body, ProviderCache.fetched_at).where(ProviderCache.key == key)).first()
         if row is None or _now() - row.fetched_at > self._ttl:
             return None
         body: dict[str, Any] = row.body

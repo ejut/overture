@@ -50,20 +50,12 @@ def test_random_text_survives_every_format(audio: Path, seed: int) -> None:
     tags = read_tags(audio)
     for field, expected in values.items():
         actual = getattr(tags, field)
-        normalized = (
-            [unicodedata.normalize("NFC", v).strip() for v in expected]
-            if isinstance(expected, list)
-            else expected.strip()
-        )
-        assert actual == normalized, (
-            f"{audio.suffix} {field}: wrote {normalized!r}, read {actual!r}"
-        )
+        normalized = [unicodedata.normalize("NFC", v).strip() for v in expected] if isinstance(expected, list) else expected.strip()
+        assert actual == normalized, f"{audio.suffix} {field}: wrote {normalized!r}, read {actual!r}"
 
 
 def test_very_long_and_awkward_values(audio: Path) -> None:
     long_title = "A" * 3000
-    write_tags(
-        audio, TagPatch(path=audio, set={"title": long_title, "comment": "line one\nline two"})
-    )
+    write_tags(audio, TagPatch(path=audio, set={"title": long_title, "comment": "line one\nline two"}))
     tags = read_tags(audio)
     assert tags.title == long_title and tags.comment == "line one\nline two"

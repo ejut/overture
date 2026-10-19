@@ -180,11 +180,7 @@ class ID3Handler(BaseHandler):
         if super()._matches(path, field, expected, actual):
             return True
         # v2.3 joins multiple values with "/" on save.
-        if (
-            isinstance(expected, list)
-            and isinstance(actual, list)
-            and self._tags(path).version[1] == 3
-        ):
+        if isinstance(expected, list) and isinstance(actual, list) and self._tags(path).version[1] == 3:
             return "/".join(expected) == "/".join(actual)
         return False
 

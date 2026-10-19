@@ -149,12 +149,7 @@ def search_statement(parsed: ParsedQuery, limit: int) -> Any:
     if fts is not None:
         from overture.library.queries import _fts  # the FTS table construct
 
-        stmt = (
-            select(Track)
-            .join(_fts, _fts.c.rowid == Track.id)
-            .where(fts, *parsed.filters)
-            .order_by(_fts.c.rank)
-        )
+        stmt = select(Track).join(_fts, _fts.c.rowid == Track.id).where(fts, *parsed.filters).order_by(_fts.c.rank)
     else:
         stmt = select(Track).where(*parsed.filters).order_by(Track.path)
     return stmt.limit(limit)

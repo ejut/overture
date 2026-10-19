@@ -18,9 +18,7 @@ def count(engine: Engine) -> int:
         return int(conn.execute(select(func.count()).select_from(Track)).scalar_one())
 
 
-def test_odd_files_are_reported_and_good_ones_still_indexed(
-    engine: Engine, library: Library
-) -> None:
+def test_odd_files_are_reported_and_good_ones_still_indexed(engine: Engine, library: Library) -> None:
     library.add("good.flac", title="Good")
     root = library.root
     (root / "empty.mp3").write_bytes(b"")  # zero bytes
@@ -37,9 +35,7 @@ def test_odd_files_are_reported_and_good_ones_still_indexed(
 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root ignores file permissions")
-def test_unreadable_files_and_folders_do_not_stop_the_scan(
-    engine: Engine, library: Library
-) -> None:
+def test_unreadable_files_and_folders_do_not_stop_the_scan(engine: Engine, library: Library) -> None:
     library.add("ok/1.flac", title="One")
     secret = library.add("locked/2.flac", title="Two")
     secret.chmod(0)
@@ -73,9 +69,7 @@ def test_rows_under_an_unreadable_folder_are_kept(engine: Engine, library: Libra
         keep.chmod(0o755)
 
 
-def test_file_names_that_are_not_valid_utf8_are_skipped_not_fatal(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_file_names_that_are_not_valid_utf8_are_skipped_not_fatal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Linux allows arbitrary bytes in names; SQLite and JSON do not. Such files are reported."""
     bad = "bad\udcff.flac"  # what os.fsdecode gives for the byte 0xff
 
@@ -97,9 +91,7 @@ def test_file_names_that_are_not_valid_utf8_are_skipped_not_fatal(
             return None
 
     real_scandir = os.scandir
-    monkeypatch.setattr(
-        os, "scandir", lambda p: FakeScandir() if str(p) == str(tmp_path) else real_scandir(p)
-    )
+    monkeypatch.setattr(os, "scandir", lambda p: FakeScandir() if str(p) == str(tmp_path) else real_scandir(p))
     errors: list[tuple[str, str]] = []
     found = [Path(p).name for p, _ in walk_audio(tmp_path, errors)]
     assert found == ["fine.flac"] and "UTF-8" in errors[0][1]

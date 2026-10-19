@@ -24,9 +24,7 @@ def suggest(date: str) -> str | None:
 class InvalidDate(Check):
     name = "invalid_date"
     title = "Malformed date"
-    description = (
-        "Dates that are not YYYY, YYYY-MM or YYYY-MM-DD. Fix offered for simple separators."
-    )
+    description = "Dates that are not YYYY, YYYY-MM or YYYY-MM-DD. Fix offered for simple separators."
     fixable = True
 
     def observe(self, row: Row) -> Iterable[Finding]:

@@ -83,9 +83,7 @@ class _CoverResolver:
             return conn.execute(select(Track.path).where(Track.id == track_id)).scalar()
 
 
-def stage_fixes(
-    engine: Engine, findings: Sequence[Any], roots: Sequence[Path], *, label: str
-) -> int:
+def stage_fixes(engine: Engine, findings: Sequence[Any], roots: Sequence[Path], *, label: str) -> int:
     merged: dict[int, dict[str, Any]] = {}
     for finding in findings:
         for fix in finding.fix or []:

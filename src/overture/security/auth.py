@@ -178,22 +178,16 @@ def _require_user(conn: Any, user_id: int) -> Any:
     return row
 
 
-def set_password(
-    engine: Engine, user_id: int, new_password: str, *, keep_token: str | None = None
-) -> None:
+def set_password(engine: Engine, user_id: int, new_password: str, *, keep_token: str | None = None) -> None:
     """Change a password and sign the user out everywhere (except `keep_token`)."""
     with engine.begin() as conn:
         row = _require_user(conn, user_id)
         passwords.check_strength(new_password, row.username)
         repo.update_user(conn, user_id, password_hash=passwords.hash_password(new_password))
-        repo.delete_user_sessions(
-            conn, user_id, keep=hash_token(keep_token) if keep_token else None
-        )
+        repo.delete_user_sessions(conn, user_id, keep=hash_token(keep_token) if keep_token else None)
 
 
-def change_own_password(
-    engine: Engine, user: AuthUser, current: str, new: str, *, keep_token: str | None
-) -> bool:
+def change_own_password(engine: Engine, user: AuthUser, current: str, new: str, *, keep_token: str | None) -> bool:
     if authenticate(engine, user.username, current) is None:
         return False
     set_password(engine, user.id, new, keep_token=keep_token)

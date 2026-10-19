@@ -11,9 +11,7 @@ from collections import defaultdict, deque
 
 
 class LoginThrottle:
-    def __init__(
-        self, max_failures: int = 5, window: float = 300.0, max_keys: int = 10_000
-    ) -> None:
+    def __init__(self, max_failures: int = 5, window: float = 300.0, max_keys: int = 10_000) -> None:
         self._max = max_failures
         self._window = window
         self._max_keys = max_keys

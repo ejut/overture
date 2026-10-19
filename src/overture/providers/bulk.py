@@ -37,13 +37,7 @@ class SuggestResult:
 def albums_to_look_up(engine: Engine, min_tracks: int = MIN_TRACKS) -> list[str]:
     """Albums with a title, no MusicBrainz release id on any track, and no earlier suggestion."""
     mbid = func.json_extract(Track.tags, "$.musicbrainz_albumid")
-    stmt = (
-        select(Track.album_key)
-        .where(Track.album_key.not_like("folder:%"))
-        .group_by(Track.album_key)
-        .having(func.count() >= min_tracks, func.max(mbid).is_(None))
-        .order_by(Track.album_key)
-    )
+    stmt = select(Track.album_key).where(Track.album_key.not_like("folder:%")).group_by(Track.album_key).having(func.count() >= min_tracks, func.max(mbid).is_(None)).order_by(Track.album_key)
     with engine.connect() as conn:
         known = repo.known_album_keys(conn)
         return [k for (k,) in conn.execute(stmt) if k not in known]

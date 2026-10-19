@@ -11,9 +11,7 @@ from overture.jobs import queue
 from overture.jobs.workers import JobContext, Worker
 
 
-def wait(
-    engine: Engine, job_id: int, *, until: tuple[str, ...] = ("succeeded", "failed", "cancelled")
-) -> dict[str, Any]:
+def wait(engine: Engine, job_id: int, *, until: tuple[str, ...] = ("succeeded", "failed", "cancelled")) -> dict[str, Any]:
     deadline = time.monotonic() + 10
     while time.monotonic() < deadline:
         job = queue.get(engine, job_id)
@@ -126,9 +124,7 @@ def test_cancel_running_job_stops_at_next_progress(engine: Engine, started: Any)
     assert done["status"] == "cancelled" and done["progress"] < 10_000
 
 
-def test_interrupted_job_is_requeued_then_failed_after_repeats(
-    engine: Engine, started: Any
-) -> None:
+def test_interrupted_job_is_requeued_then_failed_after_repeats(engine: Engine, started: Any) -> None:
     from overture.db.repositories import jobs as repo
 
     job = queue.enqueue(engine, "w")[0]
@@ -177,9 +173,7 @@ def test_apply_and_undo_jobs_signal_files_changed(engine: Engine, tmp_path: Any)
     cs_id = cs.stage(engine, [TagPatch(path=f, set={"title": "Uno"})], [lib.root])
 
     signals: list[int] = []
-    w = Worker(
-        engine, Settings, HANDLERS, poll_seconds=0.02, on_files_changed=lambda: signals.append(1)
-    )
+    w = Worker(engine, Settings, HANDLERS, poll_seconds=0.02, on_files_changed=lambda: signals.append(1))
     w.start()
     try:
         wait(engine, queue.enqueue(engine, "apply_changeset", {"changeset_id": cs_id})[0]["id"])

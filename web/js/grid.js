@@ -26,413 +26,368 @@ import { moveColumn, resolveLayout, setVisible, setWidth } from "./columns.js";
 const OVERSCAN = 30; // rows rendered beyond each edge of the viewport
 const PREFETCH = 120; // start loading the next page when this close to the end of the loaded rows
 
-export function grid({
-  columns: defs,
-  fetch,
-  onRow,
-  layoutKey,
-  isSelected = () => false,
-  empty,
-  onError,
-  sort,
-  onSort,
-  rowHeight = 22,
-  footAction,
-}) {
-  let rows = [];
-  let cursor = null;
-  let done = false;
-  let loading = false;
-  let generation = 0;
-  let rowH = 0; // measured
-  let range = { start: 0, end: 0 };
-  const rendered = new Map(); // row index -> <tr> currently in the DOM
+export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () => false, empty, onError, sort, onSort, rowHeight = 22, footAction }) {
+    let rows = [];
+    let cursor = null;
+    let done = false;
+    let loading = false;
+    let generation = 0;
+    let rowH = 0; // measured
+    let range = { start: 0, end: 0 };
+    const rendered = new Map(); // row index -> <tr> currently in the DOM
 
-  const columns = defs.map((c, i) => ({ id: String(i), ...c }));
-  const customizable = Boolean(layoutKey); // other lists keep fixed columns, with no drag/resize/menu
-  const storeKey = layoutKey ? `overture.columns.${layoutKey}` : null;
-  let layout = resolveLayout(columns, load());
-  let cols = []; // visible columns, in order
-  let dragging = null; // id of the column being dragged
-  let resizedAt = 0; // timestamp of the last resize, to swallow the click that ends it
+    const columns = defs.map((c, i) => ({ id: String(i), ...c }));
+    const customizable = Boolean(layoutKey); // other lists keep fixed columns, with no drag/resize/menu
+    const storeKey = layoutKey ? `overture.columns.${layoutKey}` : null;
+    let layout = resolveLayout(columns, load());
+    let cols = []; // visible columns, in order
+    let dragging = null; // id of the column being dragged
+    let resizedAt = 0; // timestamp of the last resize, to swallow the click that ends it
 
-  function load() {
-    try {
-      return storeKey ? JSON.parse(localStorage.getItem(storeKey)) : null;
-    } catch {
-      return null;
+    function load() {
+        try {
+            return storeKey ? JSON.parse(localStorage.getItem(storeKey)) : null;
+        } catch {
+            return null;
+        }
     }
-  }
-  function save() {
-    try {
-      if (storeKey) localStorage.setItem(storeKey, JSON.stringify(layout));
-    } catch {
-      /* storage unavailable: the layout just does not persist */
+    function save() {
+        try {
+            if (storeKey) localStorage.setItem(storeKey, JSON.stringify(layout));
+        } catch {
+            /* storage unavailable: the layout just does not persist */
+        }
     }
-  }
 
-  const arrow = (c) =>
-    sort && c.sort === sort.key ? (sort.dir === "desc" ? " ▼" : " ▲") : "";
-  const headCell = (c, i) => {
-    const sortable = c.sort && onSort;
-    const next =
-      sort && sort.key === c.sort && sort.dir === "asc" ? "desc" : "asc";
-    const grip = h("span", { class: "grip", title: "Drag to resize" });
-    grip.addEventListener("mousedown", (e) => startResize(e, c, th));
-    const th = h(
-      "th",
-      {
-        class: `${c.cls ?? ""} ${sortable ? "sortable" : ""}`,
-        title: sortable ? `Sort by ${c.label}` : undefined,
-        draggable: customizable ? "true" : undefined,
-      },
-      c.label,
-      arrow(c),
-      customizable && i === cols.length - 1
-        ? h(
-            "button",
+    const arrow = (c) => (sort && c.sort === sort.key ? (sort.dir === "desc" ? " ▼" : " ▲") : "");
+    const headCell = (c, i) => {
+        const sortable = c.sort && onSort;
+        const next = sort && sort.key === c.sort && sort.dir === "asc" ? "desc" : "asc";
+        const grip = h("span", { class: "grip", title: "Drag to resize" });
+        grip.addEventListener("mousedown", (e) => startResize(e, c, th));
+        const th = h(
+            "th",
             {
-              class: "col-menu",
-              title: "Columns",
-              onclick: (e) => {
-                e.stopPropagation();
-                openMenu(e.clientX, e.clientY);
-              },
+                class: `${c.cls ?? ""} ${sortable ? "sortable" : ""}`,
+                title: sortable ? `Sort by ${c.label}` : undefined,
+                draggable: customizable ? "true" : undefined,
             },
-            "⋯",
-          )
-        : null,
-      customizable ? grip : null,
-    );
-    th.addEventListener("click", () => {
-      if (sortable && Date.now() - resizedAt > 300) onSort(c.sort, next);
-    });
-    if (!customizable) return th;
-    th.addEventListener("dragstart", (e) => {
-      dragging = c.id;
-      e.dataTransfer.effectAllowed = "move";
-      e.dataTransfer.setData("text/plain", c.id);
-    });
-    th.addEventListener("dragend", () => {
-      dragging = null;
-      for (const t of thead.querySelectorAll("th"))
-        t.classList.remove("drop-before", "drop-after");
-    });
-    th.addEventListener("dragover", (e) => {
-      if (!dragging || dragging === c.id) return;
-      e.preventDefault();
-      const after = e.offsetX > th.offsetWidth / 2;
-      th.classList.toggle("drop-after", after);
-      th.classList.toggle("drop-before", !after);
-    });
-    th.addEventListener("dragleave", () =>
-      th.classList.remove("drop-before", "drop-after"),
-    );
-    th.addEventListener("drop", (e) => {
-      if (!dragging) return;
-      e.preventDefault();
-      const after = th.classList.contains("drop-after");
-      const target = after ? (cols[i + 1]?.id ?? null) : c.id;
-      layout = moveColumn(layout, dragging, target);
-      dragging = null;
-      relayout();
-    });
-    th.addEventListener("contextmenu", (e) => {
-      e.preventDefault();
-      openMenu(e.clientX, e.clientY);
-    });
-    return th;
-  };
-
-  function startResize(e, c, th) {
-    e.preventDefault();
-    e.stopPropagation();
-    th.draggable = false;
-    const startX = e.clientX;
-    const startW = th.offsetWidth;
-    const col = colgroup.children[cols.indexOf(c)];
-    let width = startW;
-    const move = (ev) => {
-      width = Math.max(40, startW + ev.clientX - startX);
-      col.style.width = `${width}px`;
-      table.style.width = `${tableWidth(c.id, width)}px`;
-    };
-    const up = () => {
-      document.removeEventListener("mousemove", move);
-      document.removeEventListener("mouseup", up);
-      th.draggable = true;
-      resizedAt = Date.now();
-      layout = setWidth(layout, c.id, width);
-      save();
-      relayout();
-    };
-    document.addEventListener("mousemove", move);
-    document.addEventListener("mouseup", up);
-  }
-
-  const tableWidth = (id, width) =>
-    cols.reduce((sum, c) => sum + (c.id === id ? width : c.width), 0);
-
-  const thead = h("thead");
-  const colgroup = h("colgroup");
-  const tbody = h("tbody");
-  const table = h("table", { class: "grid" }, colgroup, thead, tbody);
-
-  /** Rebuild header and column widths from `layout`, and repaint the rows. */
-  function relayout(persist = true) {
-    const byId = new Map(columns.map((d) => [d.id, d]));
-    cols = layout
-      .filter((l) => l.visible)
-      .map((l) => ({ ...byId.get(l.id), width: l.width }));
-    colgroup.replaceChildren(
-      ...cols.map((c) =>
-        h("col", {
-          style: `width:${typeof c.width === "number" ? `${c.width}px` : (c.width ?? "auto")}`,
-        }),
-      ),
-    );
-    table.style.width = customizable ? `${tableWidth(null, 0)}px` : "100%";
-    thead.replaceChildren(h("tr", {}, ...cols.map(headCell)));
-    if (persist) save();
-    if (rowH) paint(true);
-  }
-
-  let menu = null;
-  function closeMenu() {
-    menu?.remove();
-    menu = null;
-    document.removeEventListener("mousedown", outside, true);
-    document.removeEventListener("keydown", escape, true);
-  }
-  const outside = (e) => {
-    if (menu && !menu.contains(e.target)) closeMenu();
-  };
-  const escape = (e) => {
-    if (e.key === "Escape") closeMenu();
-  };
-  function openMenu(x, y) {
-    closeMenu();
-    const byId = new Map(columns.map((d) => [d.id, d]));
-    const only = layout.filter((l) => l.visible).length <= 1;
-    menu = h(
-      "div",
-      { class: "col-popup" },
-      ...layout.map((l) => {
-        const d = byId.get(l.id);
-        const box = h("input", {
-          type: "checkbox",
-          checked: l.visible,
-          disabled: only && l.visible,
+            c.label,
+            arrow(c),
+            customizable && i === cols.length - 1
+                ? h(
+                      "button",
+                      {
+                          class: "col-menu",
+                          title: "Columns",
+                          onclick: (e) => {
+                              e.stopPropagation();
+                              openMenu(e.clientX, e.clientY);
+                          },
+                      },
+                      "⋯",
+                  )
+                : null,
+            customizable ? grip : null,
+        );
+        th.addEventListener("click", () => {
+            if (sortable && Date.now() - resizedAt > 300) onSort(c.sort, next);
         });
-        box.addEventListener("change", () => {
-          layout = setVisible(layout, l.id, box.checked);
-          relayout();
-          openMenu(x, y);
+        if (!customizable) return th;
+        th.addEventListener("dragstart", (e) => {
+            dragging = c.id;
+            e.dataTransfer.effectAllowed = "move";
+            e.dataTransfer.setData("text/plain", c.id);
         });
-        return h("label", {}, box, " ", d.name ?? (d.label || d.id));
-      }),
-      h(
-        "button",
-        {
-          onclick: () => {
-            layout = resolveLayout(columns, null);
+        th.addEventListener("dragend", () => {
+            dragging = null;
+            for (const t of thead.querySelectorAll("th")) t.classList.remove("drop-before", "drop-after");
+        });
+        th.addEventListener("dragover", (e) => {
+            if (!dragging || dragging === c.id) return;
+            e.preventDefault();
+            const after = e.offsetX > th.offsetWidth / 2;
+            th.classList.toggle("drop-after", after);
+            th.classList.toggle("drop-before", !after);
+        });
+        th.addEventListener("dragleave", () => th.classList.remove("drop-before", "drop-after"));
+        th.addEventListener("drop", (e) => {
+            if (!dragging) return;
+            e.preventDefault();
+            const after = th.classList.contains("drop-after");
+            const target = after ? (cols[i + 1]?.id ?? null) : c.id;
+            layout = moveColumn(layout, dragging, target);
+            dragging = null;
             relayout();
-            openMenu(x, y);
-          },
-        },
-        "Reset columns",
-      ),
-    );
-    document.body.append(menu);
-    menu.style.left = `${Math.max(0, Math.min(x, innerWidth - menu.offsetWidth - 4))}px`;
-    menu.style.top = `${Math.max(0, Math.min(y, innerHeight - menu.offsetHeight - 4))}px`;
-    document.addEventListener("mousedown", outside, true);
-    document.addEventListener("keydown", escape, true);
-  }
+        });
+        th.addEventListener("contextmenu", (e) => {
+            e.preventDefault();
+            openMenu(e.clientX, e.clientY);
+        });
+        return th;
+    };
 
-  const foot = h("div", { class: "foot" });
-  const el = h("div", { class: "list" }, table, foot);
-  relayout(false);
-
-  const spacer = (height) =>
-    h(
-      "tr",
-      { class: "spacer", "aria-hidden": "true", style: `height:${height}px` },
-      h("td", { colspan: cols.length, style: "padding:0;border:0" }),
-    );
-
-  function renderRow(row, index) {
-    const cells = cols.map((c) =>
-      h("td", { class: c.cls }, c.cell(row, index)),
-    );
-    const tr = h(
-      "tr",
-      {
-        class: `${onRow ? "clickable" : ""} ${isSelected(row) ? "sel" : ""}`,
-        style: `height:${rowHeight}px`,
-      },
-      ...cells,
-    );
-    if (onRow) tr.addEventListener("click", (e) => onRow(row, index, e));
-    return tr;
-  }
-
-  /** Which row indexes are on screen right now. */
-  function visible() {
-    const headH = thead.offsetHeight;
-    const top = Math.max(0, el.scrollTop - headH);
-    const first = Math.floor(top / rowH);
-    const last = Math.ceil((top + el.clientHeight) / rowH);
-    return { first, last: Math.min(rows.length, last) };
-  }
-
-  function paint(force = false) {
-    if (!rowH || !rows.length) return;
-    const { first, last } = visible();
-    const stale =
-      force ||
-      (first < range.start + 4 && range.start > 0) ||
-      (last > range.end - 4 && range.end < rows.length);
-    if (!stale && range.end > 0) return;
-    const start = Math.max(0, first - OVERSCAN);
-    const end = Math.min(rows.length, last + OVERSCAN);
-    rendered.clear();
-    const trs = [];
-    for (let i = start; i < end; i++) {
-      const tr = renderRow(rows[i], i);
-      rendered.set(i, tr);
-      trs.push(tr);
+    function startResize(e, c, th) {
+        e.preventDefault();
+        e.stopPropagation();
+        th.draggable = false;
+        const startX = e.clientX;
+        const startW = th.offsetWidth;
+        const col = colgroup.children[cols.indexOf(c)];
+        let width = startW;
+        const move = (ev) => {
+            width = Math.max(40, startW + ev.clientX - startX);
+            col.style.width = `${width}px`;
+            table.style.width = `${tableWidth(c.id, width)}px`;
+        };
+        const up = () => {
+            document.removeEventListener("mousemove", move);
+            document.removeEventListener("mouseup", up);
+            th.draggable = true;
+            resizedAt = Date.now();
+            layout = setWidth(layout, c.id, width);
+            save();
+            relayout();
+        };
+        document.addEventListener("mousemove", move);
+        document.addEventListener("mouseup", up);
     }
-    tbody.replaceChildren(
-      spacer(start * rowH),
-      ...trs,
-      spacer((rows.length - end) * rowH),
-    );
-    range = { start, end };
-  }
 
-  function measure() {
-    // Render a first batch, read the real row height, then window properly.
-    const first = Math.min(rows.length, 40);
-    tbody.replaceChildren(...rows.slice(0, first).map(renderRow));
-    const tr = tbody.querySelector("tr");
-    rowH = tr ? tr.getBoundingClientRect().height || 22 : 22;
-    range = { start: 0, end: 0 };
-    paint(true);
-  }
+    const tableWidth = (id, width) => cols.reduce((sum, c) => sum + (c.id === id ? width : c.width), 0);
 
-  function renderFoot() {
-    if (rows.length === 0)
-      return foot.replaceChildren(done ? (empty ?? "Nothing here.") : "");
-    if (done) return foot.replaceChildren(`${rows.length} shown`);
-    foot.replaceChildren(
-      `${rows.length} loaded `,
-      footAction
-        ? h(
-            "button",
-            { onclick: () => footAction.onClick(api) },
-            footAction.label,
-          )
-        : null,
-    );
-  }
+    const thead = h("thead");
+    const colgroup = h("colgroup");
+    const tbody = h("tbody");
+    const table = h("table", { class: "grid" }, colgroup, thead, tbody);
 
-  function maybeLoadMore() {
-    if (done || loading) return;
-    const { last } = rowH ? visible() : { last: 0 };
-    if (!rowH || last > rows.length - PREFETCH) loadMore();
-  }
-
-  async function loadMore() {
-    if (loading || done) return;
-    loading = true;
-    const mine = generation;
-    try {
-      const page = await fetch(cursor);
-      if (mine !== generation) return;
-      rows.push(...page.items);
-      cursor = page.next;
-      done = !page.next;
-      if (!rowH) measure();
-      else paint(true);
-      renderFoot();
-    } catch (err) {
-      if (mine === generation) {
-        done = true;
-        foot.textContent = "";
-        onError?.(err);
-      }
-    } finally {
-      if (mine === generation) loading = false;
+    /** Rebuild header and column widths from `layout`, and repaint the rows. */
+    function relayout(persist = true) {
+        const byId = new Map(columns.map((d) => [d.id, d]));
+        cols = layout.filter((l) => l.visible).map((l) => ({ ...byId.get(l.id), width: l.width }));
+        colgroup.replaceChildren(
+            ...cols.map((c) =>
+                h("col", {
+                    style: `width:${typeof c.width === "number" ? `${c.width}px` : (c.width ?? "auto")}`,
+                }),
+            ),
+        );
+        table.style.width = customizable ? `${tableWidth(null, 0)}px` : "100%";
+        thead.replaceChildren(h("tr", {}, ...cols.map(headCell)));
+        if (persist) save();
+        if (rowH) paint(true);
     }
-    if (mine === generation) requestAnimationFrame(maybeLoadMore); // a tall viewport may need another page
-  }
 
-  let frame = 0;
-  el.addEventListener("scroll", () => {
-    if (frame) return;
-    frame = requestAnimationFrame(() => {
-      frame = 0;
-      paint();
-      maybeLoadMore();
+    let menu = null;
+    function closeMenu() {
+        menu?.remove();
+        menu = null;
+        document.removeEventListener("mousedown", outside, true);
+        document.removeEventListener("keydown", escape, true);
+    }
+    const outside = (e) => {
+        if (menu && !menu.contains(e.target)) closeMenu();
+    };
+    const escape = (e) => {
+        if (e.key === "Escape") closeMenu();
+    };
+    function openMenu(x, y) {
+        closeMenu();
+        const byId = new Map(columns.map((d) => [d.id, d]));
+        const only = layout.filter((l) => l.visible).length <= 1;
+        menu = h(
+            "div",
+            { class: "col-popup" },
+            ...layout.map((l) => {
+                const d = byId.get(l.id);
+                const box = h("input", {
+                    type: "checkbox",
+                    checked: l.visible,
+                    disabled: only && l.visible,
+                });
+                box.addEventListener("change", () => {
+                    layout = setVisible(layout, l.id, box.checked);
+                    relayout();
+                    openMenu(x, y);
+                });
+                return h("label", {}, box, " ", d.name ?? (d.label || d.id));
+            }),
+            h(
+                "button",
+                {
+                    onclick: () => {
+                        layout = resolveLayout(columns, null);
+                        relayout();
+                        openMenu(x, y);
+                    },
+                },
+                "Reset columns",
+            ),
+        );
+        document.body.append(menu);
+        menu.style.left = `${Math.max(0, Math.min(x, innerWidth - menu.offsetWidth - 4))}px`;
+        menu.style.top = `${Math.max(0, Math.min(y, innerHeight - menu.offsetHeight - 4))}px`;
+        document.addEventListener("mousedown", outside, true);
+        document.addEventListener("keydown", escape, true);
+    }
+
+    const foot = h("div", { class: "foot" });
+    const el = h("div", { class: "list" }, table, foot);
+    relayout(false);
+
+    const spacer = (height) => h("tr", { class: "spacer", "aria-hidden": "true", style: `height:${height}px` }, h("td", { colspan: cols.length, style: "padding:0;border:0" }));
+
+    function renderRow(row, index) {
+        const cells = cols.map((c) => h("td", { class: c.cls }, c.cell(row, index)));
+        const tr = h(
+            "tr",
+            {
+                class: `${onRow ? "clickable" : ""} ${isSelected(row) ? "sel" : ""}`,
+                style: `height:${rowHeight}px`,
+            },
+            ...cells,
+        );
+        if (onRow) tr.addEventListener("click", (e) => onRow(row, index, e));
+        return tr;
+    }
+
+    /** Which row indexes are on screen right now. */
+    function visible() {
+        const headH = thead.offsetHeight;
+        const top = Math.max(0, el.scrollTop - headH);
+        const first = Math.floor(top / rowH);
+        const last = Math.ceil((top + el.clientHeight) / rowH);
+        return { first, last: Math.min(rows.length, last) };
+    }
+
+    function paint(force = false) {
+        if (!rowH || !rows.length) return;
+        const { first, last } = visible();
+        const stale = force || (first < range.start + 4 && range.start > 0) || (last > range.end - 4 && range.end < rows.length);
+        if (!stale && range.end > 0) return;
+        const start = Math.max(0, first - OVERSCAN);
+        const end = Math.min(rows.length, last + OVERSCAN);
+        rendered.clear();
+        const trs = [];
+        for (let i = start; i < end; i++) {
+            const tr = renderRow(rows[i], i);
+            rendered.set(i, tr);
+            trs.push(tr);
+        }
+        tbody.replaceChildren(spacer(start * rowH), ...trs, spacer((rows.length - end) * rowH));
+        range = { start, end };
+    }
+
+    function measure() {
+        // Render a first batch, read the real row height, then window properly.
+        const first = Math.min(rows.length, 40);
+        tbody.replaceChildren(...rows.slice(0, first).map(renderRow));
+        const tr = tbody.querySelector("tr");
+        rowH = tr ? tr.getBoundingClientRect().height || 22 : 22;
+        range = { start: 0, end: 0 };
+        paint(true);
+    }
+
+    function renderFoot() {
+        if (rows.length === 0) return foot.replaceChildren(done ? (empty ?? "Nothing here.") : "");
+        if (done) return foot.replaceChildren(`${rows.length} shown`);
+        foot.replaceChildren(`${rows.length} loaded `, footAction ? h("button", { onclick: () => footAction.onClick(api) }, footAction.label) : null);
+    }
+
+    function maybeLoadMore() {
+        if (done || loading) return;
+        const { last } = rowH ? visible() : { last: 0 };
+        if (!rowH || last > rows.length - PREFETCH) loadMore();
+    }
+
+    async function loadMore() {
+        if (loading || done) return;
+        loading = true;
+        const mine = generation;
+        try {
+            const page = await fetch(cursor);
+            if (mine !== generation) return;
+            rows.push(...page.items);
+            cursor = page.next;
+            done = !page.next;
+            if (!rowH) measure();
+            else paint(true);
+            renderFoot();
+        } catch (err) {
+            if (mine === generation) {
+                done = true;
+                foot.textContent = "";
+                onError?.(err);
+            }
+        } finally {
+            if (mine === generation) loading = false;
+        }
+        if (mine === generation) requestAnimationFrame(maybeLoadMore); // a tall viewport may need another page
+    }
+
+    let frame = 0;
+    el.addEventListener("scroll", () => {
+        if (frame) return;
+        frame = requestAnimationFrame(() => {
+            frame = 0;
+            paint();
+            maybeLoadMore();
+        });
     });
-  });
 
-  /** Scroll just enough to bring row `index` into view (works with the virtualized window). */
-  function scrollToIndex(index) {
-    if (!rowH) return;
-    const headH = thead.offsetHeight;
-    const top = headH + index * rowH;
-    if (top - headH < el.scrollTop) el.scrollTop = top - headH;
-    else if (top + rowH > el.scrollTop + el.clientHeight)
-      el.scrollTop = top + rowH - el.clientHeight;
-    paint();
-    maybeLoadMore();
-  }
-
-  /** Fetch pages until everything (or `max` rows) is loaded; resolves with the row count. */
-  async function loadAll(max, onProgress) {
-    const mine = generation;
-    while (!done && rows.length < max && mine === generation) {
-      if (loading) await new Promise((r) => setTimeout(r, 30));
-      else {
-        await loadMore();
-        onProgress?.(rows.length);
-      }
+    /** Scroll just enough to bring row `index` into view (works with the virtualized window). */
+    function scrollToIndex(index) {
+        if (!rowH) return;
+        const headH = thead.offsetHeight;
+        const top = headH + index * rowH;
+        if (top - headH < el.scrollTop) el.scrollTop = top - headH;
+        else if (top + rowH > el.scrollTop + el.clientHeight) el.scrollTop = top + rowH - el.clientHeight;
+        paint();
+        maybeLoadMore();
     }
-    return rows.length;
-  }
 
-  const api = {
-    el,
-    rows: () => rows,
-    loadAll,
-    scrollToIndex,
-    pageSize: () => Math.max(1, Math.floor(el.clientHeight / (rowH || 22)) - 1),
-    reload() {
-      generation++;
-      rows = [];
-      cursor = null;
-      done = false;
-      loading = false;
-      rowH = 0;
-      range = { start: 0, end: 0 };
-      rendered.clear();
-      tbody.replaceChildren();
-      foot.textContent = "";
-      el.scrollTop = 0;
-      return loadMore();
-    },
-    refreshSelection() {
-      for (const [i, tr] of rendered) {
-        const on = isSelected(rows[i]);
-        tr.classList.toggle("sel", on);
-      }
-    },
-    destroy() {
-      closeMenu();
-      generation++;
-    },
-  };
-  return api;
+    /** Fetch pages until everything (or `max` rows) is loaded; resolves with the row count. */
+    async function loadAll(max, onProgress) {
+        const mine = generation;
+        while (!done && rows.length < max && mine === generation) {
+            if (loading) await new Promise((r) => setTimeout(r, 30));
+            else {
+                await loadMore();
+                onProgress?.(rows.length);
+            }
+        }
+        return rows.length;
+    }
+
+    const api = {
+        el,
+        rows: () => rows,
+        loadAll,
+        scrollToIndex,
+        pageSize: () => Math.max(1, Math.floor(el.clientHeight / (rowH || 22)) - 1),
+        reload() {
+            generation++;
+            rows = [];
+            cursor = null;
+            done = false;
+            loading = false;
+            rowH = 0;
+            range = { start: 0, end: 0 };
+            rendered.clear();
+            tbody.replaceChildren();
+            foot.textContent = "";
+            el.scrollTop = 0;
+            return loadMore();
+        },
+        refreshSelection() {
+            for (const [i, tr] of rendered) {
+                const on = isSelected(rows[i]);
+                tr.classList.toggle("sel", on);
+            }
+        },
+        destroy() {
+            closeMenu();
+            generation++;
+        },
+    };
+    return api;
 }

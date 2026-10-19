@@ -21,9 +21,7 @@ def test_album_key_ignores_the_musicbrainz_id_and_falls_back_to_folder() -> None
     with_id = TrackTags(album="A", artists=["X"], musicbrainz_albumid=mbid)
     without = TrackTags(album="A", artists=["X"])
     assert album_key(with_id, "/m/x") == album_key(without, "/m/x") == "x|a"
-    other_id = TrackTags(
-        album="A", artists=["X"], musicbrainz_albumid="1b1b1b1b-2222-4333-8444-555566667777"
-    )
+    other_id = TrackTags(album="A", artists=["X"], musicbrainz_albumid="1b1b1b1b-2222-4333-8444-555566667777")
     assert album_key(other_id, "/m/x") == album_key(with_id, "/m/x")  # ids never split or merge
     # no title: the folder decides, even when only some tracks have an id
     assert album_key(TrackTags(musicbrainz_albumid=mbid), "/m/loose") == "folder:/m/loose"
@@ -42,12 +40,8 @@ def test_compilation_without_album_artist_groups_under_various_artists() -> None
     comp = TrackTags(artists=["Solo A"], album="Hits", compilation=True)
     other = TrackTags(artists=["Solo B"], album="Hits", compilation=True)
     assert effective_album_artist(comp) == "Various Artists"
-    assert album_key(comp, "/m/a") == album_key(
-        other, "/m/b"
-    )  # one album despite different artists
+    assert album_key(comp, "/m/a") == album_key(other, "/m/b")  # one album despite different artists
     plain = TrackTags(artists=["Solo A"], album="Hits")
     assert effective_album_artist(plain) == "Solo A"
-    explicit = TrackTags(
-        artists=["Solo A"], album_artists=["Curator"], album="Hits", compilation=True
-    )
+    explicit = TrackTags(artists=["Solo A"], album_artists=["Curator"], album="Hits", compilation=True)
     assert effective_album_artist(explicit) == "Curator"

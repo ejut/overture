@@ -95,12 +95,7 @@ def test_cover_edit_apply_serve_and_undo(client: TestClient, lib: Library) -> No
     assert albums["LP"]["cover"] == sha1(red) and albums["Other"]["cover"] is None
     by_album = client.get("/api/albums/art", params={"album_key": albums["LP"]["album_key"]})
     assert by_album.content == red
-    assert (
-        client.get(
-            "/api/albums/art", params={"album_key": albums["Other"]["album_key"]}
-        ).status_code
-        == 404
-    )
+    assert client.get("/api/albums/art", params={"album_key": albums["Other"]["album_key"]}).status_code == 404
 
     # replace, then undo: the original comes back byte for byte
     cs2 = stage_cover(client, [flac], upload(client, blue))
@@ -125,9 +120,7 @@ def test_track_without_cover_is_404(client: TestClient, lib: Library) -> None:
     assert client.get("/api/tracks/99999/art").status_code == 404
 
 
-def test_artwork_endpoints_need_login_and_admin_for_upload(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_artwork_endpoints_need_login_and_admin_for_upload(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("OVERTURE_AUTH_ENABLED", "true")
     monkeypatch.setenv("OVERTURE_DATA_DIR", str(tmp_path / "data"))
     get_settings.cache_clear()
@@ -149,9 +142,7 @@ def test_a_corrupt_file_does_not_break_the_cover_endpoint(client: TestClient, li
     flac = lib.root / "A/1.flac"
     cs = stage_cover(client, [flac], upload(client, png()))
     wait_job(client, client.post(f"/api/changesets/{cs}/apply"))
-    track = next(
-        t for t in client.get("/api/tracks").json()["items"] if t["path"].endswith("1.flac")
-    )
+    track = next(t for t in client.get("/api/tracks").json()["items"] if t["path"].endswith("1.flac"))
     flac.write_bytes(b"corrupt")
     # the image is in the blob store (staging put it there), so the cover still serves
     assert client.get(f"/api/tracks/{track['id']}/art").status_code == 200

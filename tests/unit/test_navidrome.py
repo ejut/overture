@@ -52,17 +52,12 @@ def test_transport_errors_do_not_leak_the_auth_token() -> None:
 
 def test_from_settings_requires_all_credentials() -> None:
     assert NavidromeClient.from_settings(Settings()) is None
-    assert (
-        NavidromeClient.from_settings(Settings(navidrome_url="http://x", navidrome_user="u"))
-        is None
-    )
+    assert NavidromeClient.from_settings(Settings(navidrome_url="http://x", navidrome_user="u")) is None
     full = Settings(navidrome_url="http://x", navidrome_user="u", navidrome_password="p")
     assert NavidromeClient.from_settings(full) is not None
 
 
-def notifier(
-    calls: list[int], *, debounce: float, max_wait: float = 60.0, fail: bool = False
-) -> RescanNotifier:
+def notifier(calls: list[int], *, debounce: float, max_wait: float = 60.0, fail: bool = False) -> RescanNotifier:
     def handler(request: httpx.Request) -> httpx.Response:
         calls.append(1)
         if fail:
@@ -78,9 +73,7 @@ def notifier(
     return RescanNotifier(
         lambda: settings,
         max_wait=max_wait,
-        client_factory=lambda s: NavidromeClient(
-            "http://nd", "u", "p", transport=httpx.MockTransport(handler)
-        ),
+        client_factory=lambda s: NavidromeClient("http://nd", "u", "p", transport=httpx.MockTransport(handler)),
     )
 
 

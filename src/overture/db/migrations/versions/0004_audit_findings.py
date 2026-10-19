@@ -37,9 +37,7 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id"),
     )
     with op.batch_alter_table("audit_findings", schema=None) as batch_op:
-        batch_op.create_index(
-            batch_op.f("ix_audit_findings_fingerprint"), ["fingerprint"], unique=False
-        )
+        batch_op.create_index(batch_op.f("ix_audit_findings_fingerprint"), ["fingerprint"], unique=False)
         batch_op.create_index("ix_findings_check", ["check_name", "id"], unique=False)
 
 

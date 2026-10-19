@@ -102,9 +102,7 @@ def handler(request: httpx.Request) -> httpx.Response:
     if GOOD in path:
         return httpx.Response(200, json=release_json(GOOD, TITLES))
     if BIG in path:
-        return httpx.Response(
-            200, json=release_json(BIG, [f"Other {i}" for i in range(27)], "2009")
-        )
+        return httpx.Response(200, json=release_json(BIG, [f"Other {i}" for i in range(27)], "2009"))
     return httpx.Response(404)
 
 
@@ -137,9 +135,7 @@ def album_key(c: TestClient) -> str:
     return str(c.get("/api/albums").json()["items"][0]["album_key"])
 
 
-def test_candidates_are_ranked_by_how_well_the_tracks_match(
-    client: TestClient, lib: Library
-) -> None:
+def test_candidates_are_ranked_by_how_well_the_tracks_match(client: TestClient, lib: Library) -> None:
     found = client.get("/api/enrich/candidates", params={"album_key": album_key(client)}).json()
     assert [c["id"] for c in found] == [GOOD, BIG]  # the 3-track release beats the 27-track one
     good, big = found
@@ -182,18 +178,8 @@ def test_stage_selected_fields(client: TestClient, lib: Library) -> None:
 
 def test_stage_errors(client: TestClient, lib: Library) -> None:
     key = album_key(client)
-    assert (
-        client.post(
-            "/api/enrich/stage", json={"album_key": key, "release_id": GOOD, "fields": []}
-        ).status_code
-        == 409
-    )
-    assert (
-        client.post(
-            "/api/enrich/stage", json={"album_key": key, "release_id": GOOD, "fields": ["nope"]}
-        ).status_code
-        == 409
-    )
+    assert client.post("/api/enrich/stage", json={"album_key": key, "release_id": GOOD, "fields": []}).status_code == 409
+    assert client.post("/api/enrich/stage", json={"album_key": key, "release_id": GOOD, "fields": ["nope"]}).status_code == 409
     missing = client.post(
         "/api/enrich/stage",
         json={"album_key": key, "release_id": "33333333-3333-4333-8333-333333333333"},
@@ -230,9 +216,7 @@ def test_unmatched_tracks_still_get_the_album_level_tags(client: TestClient, lib
     wait_job(client, client.post(f"/api/changesets/{body['changeset']['id']}/apply"))
     tags = read_tags(bonus)
     assert (tags.album, tags.date, tags.musicbrainz_albumid) == ("OK Computer", "1997-06-16", GOOD)
-    assert tags.album_artists == ["Radiohead"] and tags.artists == [
-        "Radiohead"
-    ]  # artists matched tracks share
+    assert tags.album_artists == ["Radiohead"] and tags.artists == ["Radiohead"]  # artists matched tracks share
     assert (tags.title, tags.track_number, tags.musicbrainz_recordingid) == (
         "Hidden Bonus",
         9,
@@ -248,9 +232,7 @@ def test_nothing_is_tagged_when_no_track_matches_at_all(client: TestClient, lib:
     assert r.status_code == 409 and "could be matched" in r.json()["detail"]
 
 
-def test_musicbrainz_needs_contact_details(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_musicbrainz_needs_contact_details(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     client.app.dependency_overrides.clear()  # type: ignore[attr-defined]
     for ua in ("Overture/0.1", "Overture/0.1 (you@example.com)"):
         monkeypatch.setenv("OVERTURE_MUSICBRAINZ_USER_AGENT", ua)
@@ -261,11 +243,7 @@ def test_musicbrainz_needs_contact_details(
     monkeypatch.setenv("OVERTURE_MUSICBRAINZ_USER_AGENT", "Overture/0.1 (me@example.org)")
     get_settings.cache_clear()
     status = client.get("/api/enrich/status").json()
-    assert (
-        status["configured"]
-        and "ids" in status["fields"]
-        and status["default_fields"] == ["ids", "album", "album_artists", "date"]
-    )
+    assert status["configured"] and "ids" in status["fields"] and status["default_fields"] == ["ids", "album", "album_artists", "date"]
 
 
 # ---- bulk suggestions ------------------------------------------------------------------------
@@ -281,9 +259,7 @@ def make_client() -> MusicBrainzClient:
     )
 
 
-def test_bulk_lookup_creates_a_suggestion_only_for_confident_matches(
-    client: TestClient, lib: Library
-) -> None:
+def test_bulk_lookup_creates_a_suggestion_only_for_confident_matches(client: TestClient, lib: Library) -> None:
     # a second album with nothing like it on "MusicBrainz", and a two-track EP below the minimum
     for i in range(3):
         lib.add(
@@ -299,9 +275,7 @@ def test_bulk_lookup_creates_a_suggestion_only_for_confident_matches(
     assert len(bulk.albums_to_look_up(get_engine())) == 2  # OK Computer and Obscure, not the EP
 
     progress: list[tuple[int, int]] = []
-    result = bulk.suggest_albums(
-        get_engine(), make_client(), on_progress=lambda d, t: progress.append((d, t))
-    )
+    result = bulk.suggest_albums(get_engine(), make_client(), on_progress=lambda d, t: progress.append((d, t)))
     assert (result.albums, result.suggested) == (2, 1) and result.unclear + result.not_found == 1
     assert progress[-1] == (2, 2)
 
@@ -312,9 +286,7 @@ def test_bulk_lookup_creates_a_suggestion_only_for_confident_matches(
     assert bulk.albums_to_look_up(get_engine()) == ["nobody|obscure"]
 
 
-def test_accepting_stages_one_changeset_and_rejecting_hides_a_suggestion(
-    client: TestClient, lib: Library
-) -> None:
+def test_accepting_stages_one_changeset_and_rejecting_hides_a_suggestion(client: TestClient, lib: Library) -> None:
     bulk.suggest_albums(get_engine(), make_client())
     (s,) = client.get("/api/enrich/suggestions").json()["items"]
     r = client.post("/api/enrich/suggestions/accept", json={"ids": [s["id"]]})
@@ -323,12 +295,8 @@ def test_accepting_stages_one_changeset_and_rejecting_hides_a_suggestion(
     wait_job(client, client.post(f"/api/changesets/{cs}/apply"))
     assert read_tags(lib.root / "Radiohead/OK/01.flac").musicbrainz_albumid == GOOD
     assert client.get("/api/enrich/suggestions").json()["items"] == []
-    assert client.get("/api/enrich/suggestions", params={"status": "accepted"}).json()[
-        "counts"
-    ] == {"accepted": 1}
-    assert (
-        client.post("/api/enrich/suggestions/accept", json={"ids": [s["id"]]}).status_code == 404
-    )  # already used
+    assert client.get("/api/enrich/suggestions", params={"status": "accepted"}).json()["counts"] == {"accepted": 1}
+    assert client.post("/api/enrich/suggestions/accept", json={"ids": [s["id"]]}).status_code == 404  # already used
     assert client.get("/api/enrich/suggestions", params={"status": "bogus"}).status_code == 422
 
 
@@ -340,9 +308,7 @@ def test_reject(client: TestClient, lib: Library) -> None:
     assert bulk.albums_to_look_up(get_engine()) == []  # a rejection is remembered
 
 
-def test_ambiguous_matches_are_not_suggested(
-    client: TestClient, lib: Library, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_ambiguous_matches_are_not_suggested(client: TestClient, lib: Library, monkeypatch: pytest.MonkeyPatch) -> None:
     def twins(request: httpx.Request) -> httpx.Response:
         if request.url.path.endswith("/release"):
             hits = [
@@ -356,9 +322,7 @@ def test_ambiguous_matches_are_not_suggested(
                 for i in (GOOD, BIG)
             ]
             return httpx.Response(200, json={"releases": hits})
-        return httpx.Response(
-            200, json=release_json(GOOD if GOOD in request.url.path else BIG, TITLES)
-        )
+        return httpx.Response(200, json=release_json(GOOD if GOOD in request.url.path else BIG, TITLES))
 
     twin_client = MusicBrainzClient(
         "UA (me@example.org)",
@@ -370,9 +334,7 @@ def test_ambiguous_matches_are_not_suggested(
     assert (result.suggested, result.unclear) == (0, 1)  # two identical candidates: no clear winner
 
 
-def test_rate_limit_stops_the_job_but_keeps_earlier_results(
-    client: TestClient, lib: Library
-) -> None:
+def test_rate_limit_stops_the_job_but_keeps_earlier_results(client: TestClient, lib: Library) -> None:
     from overture.providers.base import ProviderError
 
     for i in range(3):
@@ -404,9 +366,7 @@ def test_rate_limit_stops_the_job_but_keeps_earlier_results(
     assert len(client.get("/api/enrich/suggestions").json()["items"]) == 1  # OK Computer was kept
 
 
-def test_suggest_endpoint_queues_a_job_and_needs_contact_details(
-    client: TestClient, lib: Library, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_suggest_endpoint_queues_a_job_and_needs_contact_details(client: TestClient, lib: Library, monkeypatch: pytest.MonkeyPatch) -> None:
     r = client.post("/api/enrich/suggest")
     assert r.status_code == 202 and r.json()["kind"] == "suggest_matches"
     monkeypatch.setenv("OVERTURE_MUSICBRAINZ_USER_AGENT", "Overture/0.1")
@@ -414,9 +374,7 @@ def test_suggest_endpoint_queues_a_job_and_needs_contact_details(
     assert client.post("/api/enrich/suggest").status_code == 409
 
 
-def test_untagged_album_is_found_via_its_folder_name_and_the_search_can_be_overridden(
-    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_untagged_album_is_found_via_its_folder_name_and_the_search_can_be_overridden(client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     searches: list[str] = []
 
     def spy(request: httpx.Request) -> httpx.Response:
@@ -426,9 +384,7 @@ def test_untagged_album_is_found_via_its_folder_name_and_the_search_can_be_overr
 
     library = Library(tmp_path / "music")
     for i, t in enumerate(TITLES):
-        library.add(
-            f"Radiohead - OK Computer (1997) [FLAC]/{i + 1:02d}.flac", title=t, track_number=i + 1
-        )
+        library.add(f"Radiohead - OK Computer (1997) [FLAC]/{i + 1:02d}.flac", title=t, track_number=i + 1)
     monkeypatch.setenv("OVERTURE_LIBRARY_ROOTS", str(library.root))
     monkeypatch.setenv("OVERTURE_MUSICBRAINZ_USER_AGENT", "Overture-test/0.1 (me@example.org)")
     get_settings.cache_clear()
@@ -446,21 +402,15 @@ def test_untagged_album_is_found_via_its_folder_name_and_the_search_can_be_overr
         "year": "1997",
     }
     found = client.get("/api/enrich/candidates", params={"album_key": key}).json()
-    assert (
-        found and 'release:"OK Computer"' in searches[-1] and 'artist:"Radiohead"' in searches[-1]
-    )
+    assert found and 'release:"OK Computer"' in searches[-1] and 'artist:"Radiohead"' in searches[-1]
 
     client.get("/api/enrich/candidates", params={"album_key": key, "artist": "", "album": "Kid A"})
-    assert (
-        'release:"Kid A"' in searches[-1] and "artist:" not in searches[-1]
-    )  # empty artist: unconstrained
+    assert 'release:"Kid A"' in searches[-1] and "artist:" not in searches[-1]  # empty artist: unconstrained
     assert client.get("/api/enrich/guess", params={"album_key": "nope"}).status_code == 404
     client.app.dependency_overrides.clear()  # type: ignore[attr-defined]
 
 
-def test_year_hint_finds_and_ranks_the_original_release_first(
-    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_year_hint_finds_and_ranks_the_original_release_first(client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Many releases share a title and the local album has an extra (split) track."""
     queries: list[str] = []
     ORIGINAL, REISSUE = (
@@ -520,27 +470,18 @@ def test_year_hint_finds_and_ranks_the_original_release_first(
     key = album_key(client)
     found = client.get("/api/enrich/candidates", params={"album_key": key}).json()
     assert [c["id"] for c in found][0] == ORIGINAL  # the year search surfaced it and it ranks first
-    assert (
-        found[0]["matched"] == 13 and found[0]["total"] == 14
-    )  # the split track simply stays unmatched
+    assert found[0]["matched"] == 13 and found[0]["total"] == 14  # the split track simply stays unmatched
     assert any("date:1967" in q for q in queries)
     no_year = client.get("/api/enrich/candidates", params={"album_key": key, "year": ""}).json()
     assert [c["id"] for c in no_year] == [REISSUE]  # without the year hint the original is missed
     client.app.dependency_overrides.clear()  # type: ignore[attr-defined]
 
 
-def test_default_fields_tag_an_album_that_has_no_album_tag(
-    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_default_fields_tag_an_album_that_has_no_album_tag(client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Staging with the defaults (no fields given) must give untagged tracks album, album artist,
     date and release id, and leave track-level fields alone."""
     library = Library(tmp_path / "music")
-    paths = [
-        library.add(
-            f"The Who - Sell Out (1967)/{i + 1:02d}.mp3", title=t.lower(), track_number=i + 1
-        )
-        for i, t in enumerate(TITLES)
-    ]
+    paths = [library.add(f"The Who - Sell Out (1967)/{i + 1:02d}.mp3", title=t.lower(), track_number=i + 1) for i, t in enumerate(TITLES)]
     monkeypatch.setenv("OVERTURE_LIBRARY_ROOTS", str(library.root))
     monkeypatch.setenv("OVERTURE_MUSICBRAINZ_USER_AGENT", "Overture-test/0.1 (me@example.org)")
     get_settings.cache_clear()
@@ -562,17 +503,13 @@ def test_default_fields_tag_an_album_that_has_no_album_tag(
             ["Radiohead"],
             "1997-06-16",
         )
-        assert (
-            tags.musicbrainz_albumid == GOOD and tags.title == title.lower()
-        )  # track titles untouched
+        assert tags.musicbrainz_albumid == GOOD and tags.title == title.lower()  # track titles untouched
     albums = client.get("/api/albums").json()["items"]
     assert [(a["album"], a["track_count"]) for a in albums] == [("OK Computer", 3)]
     client.app.dependency_overrides.clear()  # type: ignore[attr-defined]
 
 
-def test_artist_info_matches_by_exact_name_and_keeps_safe_links(
-    client: TestClient, lib: Library
-) -> None:
+def test_artist_info_matches_by_exact_name_and_keeps_safe_links(client: TestClient, lib: Library) -> None:
     key = client.get("/api/artists").json()["items"][0]["artist_key"]
     info = client.get("/api/enrich/artist", params={"artist_key": key}).json()
     assert info["found"] and info["id"] == ARTIST

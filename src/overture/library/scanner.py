@@ -174,9 +174,7 @@ def ingest(
         if error is not None or tag_data is None:
             result.errors.append((path, error or "unreadable"))
         else:
-            batch.append(
-                {**track_row(path, found[path], TrackTags(**tag_data)), "length_s": length}
-            )
+            batch.append({**track_row(path, found[path], TrackTags(**tag_data)), "length_s": length})
             if path in indexed:
                 result.updated += 1
             else:
@@ -219,26 +217,17 @@ def scan(
     result.errors.extend(walk_errors)
 
     with engine.connect() as conn:
-        indexed = {
-            p: v for p, v in repo.load_index(conn).items() if any(_under(p, r) for r in root_strs)
-        }
+        indexed = {p: v for p, v in repo.load_index(conn).items() if any(_under(p, r) for r in root_strs)}
 
     for root in root_strs:
         had_rows = any(_under(p, root) for p in indexed)
         has_files = any(_under(p, root) for p in found)
         if had_rows and not has_files:
-            raise ScanError(
-                f"{root} is indexed but now contains no audio files; refusing to delete "
-                "everything (is the music volume mounted?)"
-            )
+            raise ScanError(f"{root} is indexed but now contains no audio files; refusing to delete everything (is the music volume mounted?)")
 
     # Never delete rows we couldn't see because a directory/file errored during the walk.
     protected = [p for p, _ in walk_errors]
-    vanished = {
-        p: row
-        for p, row in indexed.items()
-        if p not in found and not any(_under(p, q) for q in protected)
-    }
+    vanished = {p: row for p, row in indexed.items() if p not in found and not any(_under(p, q) for q in protected)}
     appeared = {p: info for p, info in found.items() if p not in indexed}
     result.moved = len(moves.relocate(engine, indexed, vanished, appeared))
 

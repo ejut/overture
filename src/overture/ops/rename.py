@@ -107,16 +107,10 @@ def validate_template(template: str, *, move: bool) -> list[str]:
     for placeholder in _PLACEHOLDER.findall(template):
         if not placeholder.strip():
             raise OpError("empty placeholder {}")
-        spec = (
-            placeholder.rpartition(":")[0]
-            if placeholder.rpartition(":")[2].isdigit()
-            else placeholder
-        )
+        spec = placeholder.rpartition(":")[0] if placeholder.rpartition(":")[2].isdigit() else placeholder
         for alt in spec.split("|")[:-1]:
             if alt not in FIELDS:
-                raise OpError(
-                    f"unknown field {alt!r} in {{{placeholder}}}; fields: {', '.join(FIELDS)}"
-                )
+                raise OpError(f"unknown field {alt!r} in {{{placeholder}}}; fields: {', '.join(FIELDS)}")
     if "{" not in template:
         raise OpError("the template needs at least one {placeholder}")
     return parts
@@ -131,13 +125,7 @@ def _companions(folder: str) -> list[str] | None:
         return None
     if any(e.is_dir() for e in entries):
         return None
-    return sorted(
-        e.name
-        for e in entries
-        if e.is_file()
-        and not e.name.startswith(".")
-        and os.path.splitext(e.name)[1].lower() not in SUPPORTED_EXTENSIONS
-    )
+    return sorted(e.name for e in entries if e.is_file() and not e.name.startswith(".") and os.path.splitext(e.name)[1].lower() not in SUPPORTED_EXTENSIONS)
 
 
 def rename_from_tags(
@@ -187,9 +175,7 @@ def _move_companions(
     for folder, members in by_folder.items():
         if context.audio_counts.get(folder) != len(members):
             continue  # some audio files stay behind (or are not part of this operation)
-        targets = {
-            os.path.dirname(result.renames[t.path]) for t in members if t.path in result.renames
-        }
+        targets = {os.path.dirname(result.renames[t.path]) for t in members if t.path in result.renames}
         if len(targets) != 1 or len(result.renames) == 0:
             continue
         if any(t.path not in result.renames for t in members):

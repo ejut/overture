@@ -1,48 +1,48 @@
 // Pure helpers (no DOM), unit-tested with `node --test web/test`.
 
 export const FIELDS = [
-  { key: "title", label: "Title" },
-  { key: "artists", label: "Artists", list: true },
-  { key: "album", label: "Album" },
-  { key: "album_artists", label: "Album artist", list: true },
-  { key: "genres", label: "Genres", list: true },
-  { key: "composers", label: "Composers", list: true },
-  { key: "comment", label: "Comment" },
-  { key: "compilation", label: "Compilation", bool: true },
-  { key: "track_number", label: "Track #", int: true },
-  { key: "track_total", label: "Track total", int: true },
-  { key: "disc_number", label: "Disc #", int: true },
-  { key: "disc_total", label: "Disc total", int: true },
-  { key: "date", label: "Date" },
-  { key: "musicbrainz_recordingid", label: "MB recording" },
-  { key: "musicbrainz_albumid", label: "MB release" },
+    { key: "title", label: "Title" },
+    { key: "artists", label: "Artists", list: true },
+    { key: "album", label: "Album" },
+    { key: "album_artists", label: "Album artist", list: true },
+    { key: "genres", label: "Genres", list: true },
+    { key: "composers", label: "Composers", list: true },
+    { key: "comment", label: "Comment" },
+    { key: "compilation", label: "Compilation", bool: true },
+    { key: "track_number", label: "Track #", int: true },
+    { key: "track_total", label: "Track total", int: true },
+    { key: "disc_number", label: "Disc #", int: true },
+    { key: "disc_total", label: "Disc total", int: true },
+    { key: "date", label: "Date" },
+    { key: "musicbrainz_recordingid", label: "MB recording" },
+    { key: "musicbrainz_albumid", label: "MB release" },
 ];
 
 const LIST_SEP = ";";
 
 export function formatValue(field, value) {
-  if (value == null) return "";
-  if (field.bool) return value ? "yes" : "";
-  return field.list ? value.join(`${LIST_SEP} `) : String(value);
+    if (value == null) return "";
+    if (field.bool) return value ? "yes" : "";
+    return field.list ? value.join(`${LIST_SEP} `) : String(value);
 }
 
 export function parseValue(field, text) {
-  if (field.bool) return /^(1|true|yes|y)$/i.test(text.trim());
-  const t = text.trim();
-  if (field.list)
-    return t
-      .split(LIST_SEP)
-      .map((s) => s.trim())
-      .filter(Boolean);
-  return t;
+    if (field.bool) return /^(1|true|yes|y)$/i.test(text.trim());
+    const t = text.trim();
+    if (field.list)
+        return t
+            .split(LIST_SEP)
+            .map((s) => s.trim())
+            .filter(Boolean);
+    return t;
 }
 
 /** The value shared by all tracks for a field: {same, value} (value is "" when mixed/empty). */
 export function commonValue(tracks, field) {
-  const shown = tracks.map((t) => formatValue(field, t.tags[field.key]));
-  const first = shown[0] ?? "";
-  const same = shown.every((s) => s === first);
-  return { same, value: same ? first : "" };
+    const shown = tracks.map((t) => formatValue(field, t.tags[field.key]));
+    const first = shown[0] ?? "";
+    const same = shown.every((s) => s === first);
+    return { same, value: same ? first : "" };
 }
 
 /**
@@ -50,77 +50,74 @@ export function commonValue(tracks, field) {
  * fields are absent. An empty text also means "remove the tag".
  */
 export function buildPatches(tracks, edits) {
-  const set = {};
-  const clear = [];
-  for (const field of FIELDS) {
-    const edit = edits[field.key];
-    if (!edit) continue;
-    const value = edit.clear ? "" : edit.text;
-    if (value.trim() === "") clear.push(field.key);
-    else set[field.key] = parseValue(field, value);
-  }
-  // The cover is an image id from /api/artwork (not free text), or a removal.
-  if (edits.cover?.clear) clear.push("cover");
-  else if (edits.cover?.sha) set.cover = edits.cover.sha;
-  return tracks.map((t) => ({
-    path: t.path,
-    set: { ...set },
-    clear: [...clear],
-  }));
+    const set = {};
+    const clear = [];
+    for (const field of FIELDS) {
+        const edit = edits[field.key];
+        if (!edit) continue;
+        const value = edit.clear ? "" : edit.text;
+        if (value.trim() === "") clear.push(field.key);
+        else set[field.key] = parseValue(field, value);
+    }
+    // The cover is an image id from /api/artwork (not free text), or a removal.
+    if (edits.cover?.clear) clear.push("cover");
+    else if (edits.cover?.sha) set.cover = edits.cover.sha;
+    return tracks.map((t) => ({
+        path: t.path,
+        set: { ...set },
+        clear: [...clear],
+    }));
 }
 
 /** Indexes between two rows, inclusive, whichever order. */
 export function rangeBetween(a, b) {
-  const [lo, hi] = a <= b ? [a, b] : [b, a];
-  return Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
+    const [lo, hi] = a <= b ? [a, b] : [b, a];
+    return Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
 }
 
 export const baseName = (path) => path.slice(path.lastIndexOf("/") + 1);
-export const dirName = (path) =>
-  path.slice(0, Math.max(0, path.lastIndexOf("/")));
+export const dirName = (path) => path.slice(0, Math.max(0, path.lastIndexOf("/")));
 export const extension = (path) => {
-  const name = baseName(path);
-  const i = name.lastIndexOf(".");
-  return i > 0 ? name.slice(i + 1).toLowerCase() : "";
+    const name = baseName(path);
+    const i = name.lastIndexOf(".");
+    return i > 0 ? name.slice(i + 1).toLowerCase() : "";
 };
 
 /** Duration as m:ss (h:mm:ss from an hour up); "" when unknown. */
 export function formatLength(seconds) {
-  if (!seconds) return "";
-  const total = Math.round(seconds);
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const s = String(total % 60).padStart(2, "0");
-  return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
+    if (!seconds) return "";
+    const total = Math.round(seconds);
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = String(total % 60).padStart(2, "0");
+    return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
 }
 
 /** Local date (YYYY-MM-DD) of a nanosecond epoch timestamp; "" when unknown. */
 export function formatAdded(ns) {
-  if (!ns) return "";
-  const d = new Date(ns / 1e6);
-  const p = (n) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+    if (!ns) return "";
+    const d = new Date(ns / 1e6);
+    const p = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
 /** File name of a track (the last path segment). */
 export function filename(t) {
-  return t.path.split("/").pop();
+    return t.path.split("/").pop();
 }
 
 /** Folders leading to a track's file ("" for a file at the root). */
 export function folder(t) {
-  const i = t.path.lastIndexOf("/");
-  return i < 0 ? "" : t.path.slice(0, i);
+    const i = t.path.lastIndexOf("/");
+    return i < 0 ? "" : t.path.slice(0, i);
 }
 
 export function trackLabel(t) {
-  const n = t.track_number
-    ? `${t.disc_number ? `${t.disc_number}-` : ""}${t.track_number}`
-    : "";
-  return n;
+    const n = t.track_number ? `${t.disc_number ? `${t.disc_number}-` : ""}${t.track_number}` : "";
+    return n;
 }
 
 export function describeValue(v) {
-  if (v == null) return "∅";
-  return Array.isArray(v) ? v.join("; ") : String(v);
+    if (v == null) return "∅";
+    return Array.isArray(v) ? v.join("; ") : String(v);
 }

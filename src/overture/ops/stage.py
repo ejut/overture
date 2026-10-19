@@ -56,13 +56,8 @@ def load_tracks(engine: Engine, ids: Sequence[int], roots: Sequence[Path] = ()) 
     rows = []
     with engine.connect() as conn:
         for i in range(0, len(wanted), 500):
-            chunk = select(Track.id, Track.path, Track.album_key, Track.tags).where(
-                Track.id.in_(wanted[i : i + 500])
-            )
-            rows += [
-                OpTrack(r.id, r.path, r.album_key, r.tags, _root_of(r.path, roots))
-                for r in conn.execute(chunk)
-            ]
+            chunk = select(Track.id, Track.path, Track.album_key, Track.tags).where(Track.id.in_(wanted[i : i + 500]))
+            rows += [OpTrack(r.id, r.path, r.album_key, r.tags, _root_of(r.path, roots)) for r in conn.execute(chunk)]
     return sorted(rows, key=lambda t: t.id)
 
 
@@ -71,11 +66,7 @@ def _context(engine: Engine, tracks: Sequence[OpTrack]) -> OpContext:
     counts: dict[str, int] = {}
     with engine.connect() as conn:
         for i in range(0, len(folders), 500):
-            rows = conn.execute(
-                select(Track.folder, func.count())
-                .where(Track.folder.in_(folders[i : i + 500]))
-                .group_by(Track.folder)
-            )
+            rows = conn.execute(select(Track.folder, func.count()).where(Track.folder.in_(folders[i : i + 500])).group_by(Track.folder))
             counts.update({folder: n for folder, n in rows})
     return OpContext(counts)
 
@@ -101,7 +92,5 @@ def stage_operation(
         reason = f" ({len(result.skipped)} files skipped)" if result.skipped else ""
         raise NothingToDoError(f"{title} would not change anything{reason}")
     count = len(result.patches) + len(set(result.renames) - {str(p.path) for p in result.patches})
-    cs = changes.stage(
-        engine, result.patches, roots, label=f"{title} ({count} tracks)", renames=result.renames
-    )
+    cs = changes.stage(engine, result.patches, roots, label=f"{title} ({count} tracks)", renames=result.renames)
     return StagedOp(cs, count, result.skipped)

@@ -35,10 +35,7 @@ def _scan(args: argparse.Namespace) -> int:
     except ScanError as exc:
         print(f"scan refused: {exc}", file=sys.stderr)
         return 1
-    print(
-        f"added {result.added}, updated {result.updated}, removed {result.removed}, "
-        f"moved {result.moved}, unchanged {result.unchanged}, errors {len(result.errors)}"
-    )
+    print(f"added {result.added}, updated {result.updated}, removed {result.removed}, moved {result.moved}, unchanged {result.unchanged}, errors {len(result.errors)}")
     for path, message in result.errors:
         print(f"  ! {path}: {message}", file=sys.stderr)
     return 0
@@ -86,9 +83,7 @@ def _user(args: argparse.Namespace) -> int:
 def _serve(args: argparse.Namespace) -> int:
     import uvicorn
 
-    uvicorn.run(
-        "overture.main:app", host=args.host, port=args.port, proxy_headers=args.proxy_headers
-    )
+    uvicorn.run("overture.main:app", host=args.host, port=args.port, proxy_headers=args.proxy_headers)
     return 0
 
 
@@ -107,13 +102,7 @@ def _backup(args: argparse.Namespace) -> int:
         elif args.action == "prune":
             print(f"removed {store.prune()} old changeset backup(s)")
         elif args.action == "restore":
-            if (
-                not args.yes
-                and input(
-                    f"Overwrite the files of changeset {args.changeset} with their backups? [y/N] "
-                ).lower()
-                != "y"
-            ):
+            if not args.yes and input(f"Overwrite the files of changeset {args.changeset} with their backups? [y/N] ").lower() != "y":
                 print("cancelled")
                 return 1
             restored = store.restore(args.changeset)
@@ -130,9 +119,7 @@ def main(argv: list[str] | None = None) -> int:
 
     scan_cmd = sub.add_parser("scan", help="index the library (incremental)")
     scan_cmd.add_argument("--workers", type=int, help="tag-reading processes")
-    scan_cmd.add_argument(
-        "--full", action="store_true", help="re-read every file, not just changed ones"
-    )
+    scan_cmd.add_argument("--full", action="store_true", help="re-read every file, not just changed ones")
     scan_cmd.set_defaults(run=_scan)
 
     user_cmd = sub.add_parser("user", help="manage accounts (works while the server is down)")
@@ -149,14 +136,10 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--password-stdin", action="store_true", help="read the password from stdin")
     user_cmd.set_defaults(run=_user)
 
-    serve_cmd = sub.add_parser(
-        "serve", help="run the web server (same as uvicorn overture.main:app)"
-    )
+    serve_cmd = sub.add_parser("serve", help="run the web server (same as uvicorn overture.main:app)")
     serve_cmd.add_argument("--host", default="127.0.0.1")
     serve_cmd.add_argument("--port", type=int, default=8000)
-    serve_cmd.add_argument(
-        "--proxy-headers", action="store_true", help="trust X-Forwarded-* from 127.0.0.1"
-    )
+    serve_cmd.add_argument("--proxy-headers", action="store_true", help="trust X-Forwarded-* from 127.0.0.1")
     serve_cmd.set_defaults(run=_serve)
 
     backup_cmd = sub.add_parser("backup", help="inspect and restore pre-write file backups")

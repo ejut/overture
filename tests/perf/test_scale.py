@@ -101,9 +101,6 @@ def test_scale(engine: Engine, tmp_path: Path) -> None:
 
     t0 = time.perf_counter()
     audit = run_audit(engine)
-    print(
-        f"audit: {audit.findings} findings over {audit.tracks} tracks "
-        f"in {time.perf_counter() - t0:.1f}s"
-    )
+    print(f"audit: {audit.findings} findings over {audit.tracks} tracks in {time.perf_counter() - t0:.1f}s")
 
     assert again_s < first_s

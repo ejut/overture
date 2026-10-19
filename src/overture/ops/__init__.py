@@ -41,7 +41,5 @@ class OpResult:
     skipped: list[tuple[str, str]] = field(default_factory=list)  # (path, why)
 
 
-def patch(
-    track: OpTrack, set_: dict[str, Any] | None = None, clear: list[str] | None = None
-) -> TagPatch:
+def patch(track: OpTrack, set_: dict[str, Any] | None = None, clear: list[str] | None = None) -> TagPatch:
     return TagPatch(path=Path(track.path), set=set_ or {}, clear=clear or [])

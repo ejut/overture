@@ -36,12 +36,8 @@ def _out(s: changes.Summary) -> ChangesetOut:
     return ChangesetOut(**s.__dict__)
 
 
-@router.post(
-    "", dependencies=[Depends(require_admin)], response_model=ChangesetOut, status_code=201
-)
-def stage(
-    body: StageIn, engine: Engine = Depends(engine_dep), settings: Settings = Depends(settings_dep)
-) -> ChangesetOut:
+@router.post("", dependencies=[Depends(require_admin)], response_model=ChangesetOut, status_code=201)
+def stage(body: StageIn, engine: Engine = Depends(engine_dep), settings: Settings = Depends(settings_dep)) -> ChangesetOut:
     """Validate tag patches against the index and store them as a changeset. All or nothing (HTTP
     422 lists every rejected patch)."""
     patches = [TagPatch(path=Path(p.path), set=p.set, clear=p.clear) for p in body.patches]
@@ -100,22 +96,14 @@ def _enqueue(cs_id: int, kind: str, *, undo: bool, engine: Engine, settings: Set
     return JobOut(**job)
 
 
-@router.post(
-    "/{cs_id}/apply", dependencies=[Depends(require_admin)], response_model=JobOut, status_code=202
-)
-def apply(
-    cs_id: int, engine: Engine = Depends(engine_dep), settings: Settings = Depends(settings_dep)
-) -> JobOut:
+@router.post("/{cs_id}/apply", dependencies=[Depends(require_admin)], response_model=JobOut, status_code=202)
+def apply(cs_id: int, engine: Engine = Depends(engine_dep), settings: Settings = Depends(settings_dep)) -> JobOut:
     """Queue the apply; follow it at /api/jobs/{id}."""
     return _enqueue(cs_id, "apply_changeset", undo=False, engine=engine, settings=settings)
 
 
-@router.post(
-    "/{cs_id}/undo", dependencies=[Depends(require_admin)], response_model=JobOut, status_code=202
-)
-def undo(
-    cs_id: int, engine: Engine = Depends(engine_dep), settings: Settings = Depends(settings_dep)
-) -> JobOut:
+@router.post("/{cs_id}/undo", dependencies=[Depends(require_admin)], response_model=JobOut, status_code=202)
+def undo(cs_id: int, engine: Engine = Depends(engine_dep), settings: Settings = Depends(settings_dep)) -> JobOut:
     """Queue the undo of every applied item; follow it at /api/jobs/{id}."""
     return _enqueue(cs_id, "undo_changeset", undo=True, engine=engine, settings=settings)
 

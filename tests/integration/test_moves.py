@@ -20,10 +20,7 @@ from tests.conftest import Library
 def rows(engine: Engine) -> dict[str, tuple[int, str, str]]:
     """path -> (id, title, folder)"""
     with engine.connect() as conn:
-        return {
-            p: (i, t, f)
-            for p, i, t, f in conn.execute(select(Track.path, Track.id, Track.title, Track.folder))
-        }
+        return {p: (i, t, f) for p, i, t, f in conn.execute(select(Track.path, Track.id, Track.title, Track.folder))}
 
 
 @pytest.fixture
@@ -57,9 +54,7 @@ def test_renamed_folder_keeps_all_rows_and_regroups_albums(engine: Engine, lib: 
     assert ids(engine) == before
     # no-album files are grouped by folder: album_key must follow the move
     with engine.connect() as conn:
-        keys = {
-            k for (k,) in conn.execute(select(Track.album_key).where(Track.folder.endswith("New")))
-        }
+        keys = {k for (k,) in conn.execute(select(Track.album_key).where(Track.folder.endswith("New")))}
     assert len(keys) == 1 and next(iter(keys)).endswith("New")
 
 
@@ -93,9 +88,7 @@ def test_renamed_and_rewritten_file_is_not_trusted_as_a_move(engine: Engine, lib
     assert (result.moved, result.added, result.removed) == (0, 1, 1)
 
 
-def test_cross_filesystem_style_move_matches_on_name_size_and_mtime(
-    engine: Engine, lib: Library
-) -> None:
+def test_cross_filesystem_style_move_matches_on_name_size_and_mtime(engine: Engine, lib: Library) -> None:
     before = ids(engine)
     src = lib.root / "Old/1.flac"
     dst = lib.root / "Moved/1.flac"
@@ -137,9 +130,7 @@ def test_ambiguous_matches_are_not_moves() -> None:
     assert detect_moves(linked, {"/n": FileInfo(1, 1, 1, 5)}) == {}
 
 
-def test_legacy_rows_without_inodes_are_backfilled_by_the_next_scan(
-    engine: Engine, lib: Library
-) -> None:
+def test_legacy_rows_without_inodes_are_backfilled_by_the_next_scan(engine: Engine, lib: Library) -> None:
     from sqlalchemy import update
 
     with engine.begin() as conn:
@@ -179,14 +170,10 @@ def test_reconcile_detects_a_rename_from_one_event_batch(engine: Engine, lib: Li
     assert ids(engine)["renamed.flac"] == before["1.flac"]
 
 
-def test_reconcile_folder_rename_of_many_files_does_not_escalate(
-    engine: Engine, lib: Library, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_reconcile_folder_rename_of_many_files_does_not_escalate(engine: Engine, lib: Library, monkeypatch: pytest.MonkeyPatch) -> None:
     from overture.library import reconcile as rec
 
     monkeypatch.setattr(rec, "REMOVE_LIMIT", 1)  # 2 files would have escalated as removals
     (lib.root / "Old").rename(lib.root / "New")
-    out = reconcile(
-        engine, [lib.root], [str((lib.root / "Old").resolve()), str((lib.root / "New").resolve())]
-    )
+    out = reconcile(engine, [lib.root], [str((lib.root / "Old").resolve()), str((lib.root / "New").resolve())])
     assert not out.needs_full_scan and out.scan.moved == 2

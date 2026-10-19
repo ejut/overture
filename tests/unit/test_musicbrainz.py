@@ -59,9 +59,7 @@ def transport(seen: list[httpx.Request] | None = None, status: int = 200, body: 
             seen.append(request)
         if status != 200:
             return httpx.Response(status)
-        payload = (
-            body if body is not None else (RELEASE if "/release/" in request.url.path else SEARCH)
-        )
+        payload = body if body is not None else (RELEASE if "/release/" in request.url.path else SEARCH)
         return httpx.Response(200, json=payload)
 
     return httpx.MockTransport(handler)
@@ -114,9 +112,7 @@ def test_get_release_rejects_non_uuid_ids() -> None:
         client(transport()).get_release("../../etc")
 
 
-@pytest.mark.parametrize(
-    "status,text", [(503, "rate"), (429, "rate"), (404, "does not know"), (500, "500")]
-)
+@pytest.mark.parametrize("status,text", [(503, "rate"), (429, "rate"), (404, "does not know"), (500, "500")])
 def test_http_errors_become_provider_errors(status: int, text: str) -> None:
     with pytest.raises(ProviderError, match=text):
         client(transport(status=status)).get_release(RID)
@@ -143,9 +139,7 @@ def test_a_throttled_request_is_retried_once_then_gives_up() -> None:
 
     calls.clear()
     always = httpx.MockTransport(lambda r: (calls.append(1), httpx.Response(503))[1])
-    c2 = MusicBrainzClient(
-        "UA (t@example.org)", limiter=RateLimiter(0), transport=always, sleep=sleeps.append
-    )
+    c2 = MusicBrainzClient("UA (t@example.org)", limiter=RateLimiter(0), transport=always, sleep=sleeps.append)
     with pytest.raises(ProviderError, match="rate"):
         c2.get_release(RID)
     assert len(calls) == 2 and sleeps[-1] == 2.0
@@ -203,16 +197,12 @@ def release(*titles: str, discs: int = 1) -> Release:
                 recording_id=f"r{i}",
             )
         )
-    return Release(
-        "rel", "LP", ["A"], "2000", None, tracks, {d + 1: per_disc for d in range(discs)}
-    )
+    return Release("rel", "LP", ["A"], "2000", None, tracks, {d + 1: per_disc for d in range(discs)})
 
 
 def test_similarity() -> None:
     assert similarity("Crème Brûlée", "creme brulee") == 1.0
-    assert (
-        similarity("", "x") == 0.0 and 0.8 < similarity("Paranoid Android", "Paranoid Androyd") < 1
-    )
+    assert similarity("", "x") == 0.0 and 0.8 < similarity("Paranoid Android", "Paranoid Androyd") < 1
 
 
 def test_matcher_by_position_title_and_fuzzy() -> None:
@@ -336,9 +326,7 @@ def test_year_is_added_to_the_search_only_when_it_is_a_year() -> None:
         seen.append(request.url.params.get("query", ""))
         return httpx.Response(200, json=SEARCH)
 
-    c = MusicBrainzClient(
-        "UA (t@example.org)", limiter=RateLimiter(0), transport=httpx.MockTransport(spy)
-    )
+    c = MusicBrainzClient("UA (t@example.org)", limiter=RateLimiter(0), transport=httpx.MockTransport(spy))
     c.search_releases("The Who", "Sell Out", year="1967")
     c.search_releases("The Who", "Sell Out", year="19x7")
     c.search_releases("The Who", "Sell Out")
@@ -348,9 +336,7 @@ def test_year_is_added_to_the_search_only_when_it_is_a_year() -> None:
 def test_find_artist_requires_an_exact_name() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path.endswith("/artist"):
-            return httpx.Response(
-                200, json={"artists": [{"id": RID, "name": "Radiohead Tribute", "score": 100}]}
-            )
+            return httpx.Response(200, json={"artists": [{"id": RID, "name": "Radiohead Tribute", "score": 100}]})
         raise AssertionError("must not look up a near miss")
 
     assert client(httpx.MockTransport(handler)).find_artist("Radiohead") is None

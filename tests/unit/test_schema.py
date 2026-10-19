@@ -9,9 +9,7 @@ def patch(**kw):
 
 
 def test_normalizes_values() -> None:
-    changes = coerce_patch(
-        patch(set={"title": "  Hi  ", "artists": "Solo", "track_number": "03", "date": "2020-05"})
-    )
+    changes = coerce_patch(patch(set={"title": "  Hi  ", "artists": "Solo", "track_number": "03", "date": "2020-05"}))
     assert changes == {"title": "Hi", "artists": ["Solo"], "track_number": 3, "date": "2020-05"}
 
 

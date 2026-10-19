@@ -45,9 +45,7 @@ def test_changed_file_is_updated_unchanged_is_skipped(engine: Engine, lib: Libra
     out = run(engine, lib, f, lib.root / "A/2.mp3")
     assert (out.scan.updated, out.scan.unchanged) == (1, 1)
     with engine.connect() as conn:
-        assert (
-            conn.execute(select(Track.title).where(Track.path.endswith("1.flac"))).scalar() == "Uno"
-        )
+        assert conn.execute(select(Track.title).where(Track.path.endswith("1.flac"))).scalar() == "Uno"
 
 
 def test_deleted_file_and_deleted_folder(engine: Engine, lib: Library) -> None:
@@ -71,9 +69,7 @@ def test_folder_event_adds_everything_inside(engine: Engine, lib: Library) -> No
     assert run(engine, lib, lib.root / "C").scan.added == 2
 
 
-def test_ignores_hidden_non_audio_and_outside_paths(
-    engine: Engine, lib: Library, tmp_path: Path
-) -> None:
+def test_ignores_hidden_non_audio_and_outside_paths(engine: Engine, lib: Library, tmp_path: Path) -> None:
     hidden = lib.add(".A/.1.flac")
     cover = lib.root / "A/cover.jpg"
     cover.write_bytes(b"x")
@@ -88,9 +84,7 @@ def test_root_event_escalates_without_touching_the_index(engine: Engine, lib: Li
     assert out.needs_full_scan and len(paths_in_index(engine)) == 3
 
 
-def test_mass_removal_escalates_instead_of_deleting(
-    engine: Engine, lib: Library, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_mass_removal_escalates_instead_of_deleting(engine: Engine, lib: Library, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(rec, "REMOVE_LIMIT", 1)
     shutil.rmtree(lib.root / "A")
     out = run(engine, lib, lib.root / "A")

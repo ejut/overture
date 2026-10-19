@@ -7,223 +7,158 @@ const PAGE = 100;
 
 /** Changesets: review the diff, apply, undo or discard. */
 export function changesView(selectedId, { toast, jobs }) {
-  const list = h("div", { class: "cs-list" });
-  const detail = h(
-    "div",
-    { class: "detail" },
-    h("div", { class: "empty" }, "Select a changeset."),
-  );
-  const el = h("div", { class: "split" }, list, detail);
-  let current = selectedId ?? null;
+    const list = h("div", { class: "cs-list" });
+    const detail = h("div", { class: "detail" }, h("div", { class: "empty" }, "Select a changeset."));
+    const el = h("div", { class: "split" }, list, detail);
+    let current = selectedId ?? null;
 
-  async function loadList() {
-    try {
-      const sets = await api("/changesets?limit=100");
-      list.replaceChildren(
-        ...(sets.length
-          ? sets.map(listItem)
-          : [
-              h(
-                "div",
-                { class: "empty" },
-                "No changesets yet. Select tracks, edit fields and stage.",
-              ),
-            ]),
-      );
-      if (current == null && sets.length) open(sets[0].id);
-    } catch (err) {
-      toast(err.message, true);
+    async function loadList() {
+        try {
+            const sets = await api("/changesets?limit=100");
+            list.replaceChildren(...(sets.length ? sets.map(listItem) : [h("div", { class: "empty" }, "No changesets yet. Select tracks, edit fields and stage.")]));
+            if (current == null && sets.length) open(sets[0].id);
+        } catch (err) {
+            toast(err.message, true);
+        }
     }
-  }
 
-  function listItem(cs) {
-    return h(
-      "div",
-      {
-        class: `cs ${cs.id === current ? "sel" : ""}`,
-        onclick: () => (location.hash = `#/changes/${cs.id}`),
-      },
-      h("div", {}, `#${cs.id} ${cs.label}`),
-      h(
-        "div",
-        { class: "muted" },
-        h("span", { class: `s-${cs.status}` }, cs.status),
-        ` · ${total(cs.counts)} files`,
-      ),
-    );
-  }
-
-  const total = (counts) => Object.values(counts).reduce((a, b) => a + b, 0);
-
-  async function open(id) {
-    current = id;
-    list.querySelectorAll(".cs").forEach((n) => n.classList.remove("sel"));
-    try {
-      const cs = await api(`/changesets/${id}`);
-      const body = h("tbody");
-      const more = h("button", {}, "Load more");
-      let after = 0;
-      let first = true;
-
-      const loadItems = async () => {
-        const page = await api(
-          `/changesets/${id}/items${qs({ after, limit: PAGE })}`,
-        );
-        body.append(...page.items.map(itemRow));
-        after = page.next_after ?? 0;
-        more.style.display = page.next_after ? "" : "none";
-        if (first && !page.items.length)
-          body.append(
-            h("tr", {}, h("td", { colspan: 3, class: "empty" }, "No items.")),
-          );
-        first = false;
-      };
-      more.addEventListener("click", () =>
-        loadItems().catch((e) => toast(e.message, true)),
-      );
-
-      detail.replaceChildren(
-        header(cs),
-        h(
-          "table",
-          { class: "grid" },
-          h(
-            "colgroup",
-            {},
-            h("col", { style: "width:34%" }),
-            h("col"),
-            h("col", { style: "width:110px" }),
-          ),
-          h(
-            "thead",
-            {},
-            h(
-              "tr",
-              {},
-              h("th", {}, "File"),
-              h("th", {}, "Changes"),
-              h("th", {}, "Status"),
-            ),
-          ),
-          body,
-        ),
-        h("div", { class: "foot" }, more),
-      );
-      await loadItems();
-      loadList();
-    } catch (err) {
-      toast(err.message, true);
-    }
-  }
-
-  function header(cs) {
-    const c = cs.counts;
-    const open_ = (c.pending ?? 0) + (c.conflict ?? 0) + (c.failed ?? 0);
-    const undoable = (c.applied ?? 0) + (c.undo_conflict ?? 0);
-    const run = (kind) => async () => {
-      try {
-        jobs.track(
-          await api(`/changesets/${cs.id}/${kind}`, { method: "POST" }),
-        );
-      } catch (err) {
-        toast(err.message, true);
-      }
-    };
-    const discard = async () => {
-      if (!confirm(`Discard changeset #${cs.id}?`)) return;
-      try {
-        await api(`/changesets/${cs.id}`, { method: "DELETE" });
-        location.hash = "#/changes";
-      } catch (err) {
-        toast(err.message, true);
-      }
-    };
-    return h(
-      "div",
-      { class: "bar" },
-      h("strong", {}, `#${cs.id} ${cs.label}`),
-      h("span", { class: `badge s-${cs.status}` }, cs.status),
-      h(
-        "span",
-        { class: "muted" },
-        Object.entries(c)
-          .map(([k, v]) => `${v} ${k}`)
-          .join(", "),
-      ),
-      h("span", { class: "spacer" }),
-      session.canWrite && open_
-        ? h("button", { class: "primary", onclick: run("apply") }, "Apply")
-        : null,
-      session.canWrite && undoable
-        ? h("button", { onclick: run("undo") }, "Undo")
-        : null,
-      session.canWrite && cs.status === "staged" && !undoable
-        ? h("button", { class: "danger", onclick: discard }, "Discard")
-        : null,
-    );
-  }
-
-  // Cover edits are image ids; show the images (the old one is only available after apply).
-  function coverCell(sha, cls) {
-    if (!sha) return h("span", { class: cls }, "none");
-    return h("img", {
-      class: "thumb",
-      alt: sha.slice(0, 8),
-      title: sha,
-      src: `/api/artwork/${sha}?size=64`,
-      onerror: (e) =>
-        e.target.replaceWith(h("span", { class: cls }, sha.slice(0, 8))),
-    });
-  }
-
-  function itemRow(item) {
-    const fields = Object.keys(item.patch);
-    return h(
-      "tr",
-      {},
-      h(
-        "td",
-        { title: item.path },
-        h("span", {}, baseName(item.path)),
-        " ",
-        h("span", { class: "muted" }, dirName(item.path)),
-      ),
-      h(
-        "td",
-        { class: "wrap" },
-        ...fields.map((f) =>
-          h(
+    function listItem(cs) {
+        return h(
             "div",
-            {},
-            h("span", { class: "diff-field" }, `${f}: `),
-            f === "cover"
-              ? [
-                  coverCell(item.before[f], "old"),
-                  " → ",
-                  coverCell(item.patch[f], "new"),
-                ]
-              : [
-                  h("span", { class: "old" }, describeValue(item.before[f])),
-                  " → ",
-                  h("span", { class: "new" }, describeValue(item.patch[f])),
-                ],
-          ),
-        ),
-        item.error ? h("div", { class: "err" }, item.error) : null,
-        !fields.length ? h("span", { class: "muted" }, "no change") : null,
-      ),
-      h("td", {}, h("span", { class: `s-${item.status}` }, item.status)),
-    );
-  }
+            {
+                class: `cs ${cs.id === current ? "sel" : ""}`,
+                onclick: () => (location.hash = `#/changes/${cs.id}`),
+            },
+            h("div", {}, `#${cs.id} ${cs.label}`),
+            h("div", { class: "muted" }, h("span", { class: `s-${cs.status}` }, cs.status), ` · ${total(cs.counts)} files`),
+        );
+    }
 
-  loadList();
-  if (current != null) open(current);
-  return {
-    el,
-    reload: () => {
-      loadList();
-      if (current != null) open(current);
-    },
-    destroy() {},
-  };
+    const total = (counts) => Object.values(counts).reduce((a, b) => a + b, 0);
+
+    async function open(id) {
+        current = id;
+        list.querySelectorAll(".cs").forEach((n) => n.classList.remove("sel"));
+        try {
+            const cs = await api(`/changesets/${id}`);
+            const body = h("tbody");
+            const more = h("button", {}, "Load more");
+            let after = 0;
+            let first = true;
+
+            const loadItems = async () => {
+                const page = await api(`/changesets/${id}/items${qs({ after, limit: PAGE })}`);
+                body.append(...page.items.map(itemRow));
+                after = page.next_after ?? 0;
+                more.style.display = page.next_after ? "" : "none";
+                if (first && !page.items.length) body.append(h("tr", {}, h("td", { colspan: 3, class: "empty" }, "No items.")));
+                first = false;
+            };
+            more.addEventListener("click", () => loadItems().catch((e) => toast(e.message, true)));
+
+            detail.replaceChildren(
+                header(cs),
+                h(
+                    "table",
+                    { class: "grid" },
+                    h("colgroup", {}, h("col", { style: "width:34%" }), h("col"), h("col", { style: "width:110px" })),
+                    h("thead", {}, h("tr", {}, h("th", {}, "File"), h("th", {}, "Changes"), h("th", {}, "Status"))),
+                    body,
+                ),
+                h("div", { class: "foot" }, more),
+            );
+            await loadItems();
+            loadList();
+        } catch (err) {
+            toast(err.message, true);
+        }
+    }
+
+    function header(cs) {
+        const c = cs.counts;
+        const open_ = (c.pending ?? 0) + (c.conflict ?? 0) + (c.failed ?? 0);
+        const undoable = (c.applied ?? 0) + (c.undo_conflict ?? 0);
+        const run = (kind) => async () => {
+            try {
+                jobs.track(await api(`/changesets/${cs.id}/${kind}`, { method: "POST" }));
+            } catch (err) {
+                toast(err.message, true);
+            }
+        };
+        const discard = async () => {
+            if (!confirm(`Discard changeset #${cs.id}?`)) return;
+            try {
+                await api(`/changesets/${cs.id}`, { method: "DELETE" });
+                location.hash = "#/changes";
+            } catch (err) {
+                toast(err.message, true);
+            }
+        };
+        return h(
+            "div",
+            { class: "bar" },
+            h("strong", {}, `#${cs.id} ${cs.label}`),
+            h("span", { class: `badge s-${cs.status}` }, cs.status),
+            h(
+                "span",
+                { class: "muted" },
+                Object.entries(c)
+                    .map(([k, v]) => `${v} ${k}`)
+                    .join(", "),
+            ),
+            h("span", { class: "spacer" }),
+            session.canWrite && open_ ? h("button", { class: "primary", onclick: run("apply") }, "Apply") : null,
+            session.canWrite && undoable ? h("button", { onclick: run("undo") }, "Undo") : null,
+            session.canWrite && cs.status === "staged" && !undoable ? h("button", { class: "danger", onclick: discard }, "Discard") : null,
+        );
+    }
+
+    // Cover edits are image ids; show the images (the old one is only available after apply).
+    function coverCell(sha, cls) {
+        if (!sha) return h("span", { class: cls }, "none");
+        return h("img", {
+            class: "thumb",
+            alt: sha.slice(0, 8),
+            title: sha,
+            src: `/api/artwork/${sha}?size=64`,
+            onerror: (e) => e.target.replaceWith(h("span", { class: cls }, sha.slice(0, 8))),
+        });
+    }
+
+    function itemRow(item) {
+        const fields = Object.keys(item.patch);
+        return h(
+            "tr",
+            {},
+            h("td", { title: item.path }, h("span", {}, baseName(item.path)), " ", h("span", { class: "muted" }, dirName(item.path))),
+            h(
+                "td",
+                { class: "wrap" },
+                ...fields.map((f) =>
+                    h(
+                        "div",
+                        {},
+                        h("span", { class: "diff-field" }, `${f}: `),
+                        f === "cover"
+                            ? [coverCell(item.before[f], "old"), " → ", coverCell(item.patch[f], "new")]
+                            : [h("span", { class: "old" }, describeValue(item.before[f])), " → ", h("span", { class: "new" }, describeValue(item.patch[f]))],
+                    ),
+                ),
+                item.error ? h("div", { class: "err" }, item.error) : null,
+                !fields.length ? h("span", { class: "muted" }, "no change") : null,
+            ),
+            h("td", {}, h("span", { class: `s-${item.status}` }, item.status)),
+        );
+    }
+
+    loadList();
+    if (current != null) open(current);
+    return {
+        el,
+        reload: () => {
+            loadList();
+            if (current != null) open(current);
+        },
+        destroy() {},
+    };
 }

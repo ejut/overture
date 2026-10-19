@@ -197,9 +197,7 @@ class SearchError(ValueError):
     """The query used a filter incorrectly (message is safe to show)."""
 
 
-def search_page(
-    session: Session, query: str, *, cursor: str | None = None, limit: int = 100
-) -> TrackPage:
+def search_page(session: Session, query: str, *, cursor: str | None = None, limit: int = 100) -> TrackPage:
     """One page of search results; see library.search for the query language.
 
     Text queries are ordered by relevance, filter-only queries by path; either way the cursor

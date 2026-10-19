@@ -32,9 +32,7 @@ def operations() -> dict[str, str]:
     return {name: title for name, (title, _) in ops.OPERATIONS.items()}
 
 
-@router.post(
-    "/{name}", response_model=OpOut, status_code=201, dependencies=[Depends(require_admin)]
-)
+@router.post("/{name}", response_model=OpOut, status_code=201, dependencies=[Depends(require_admin)])
 def run(
     name: str,
     body: OpIn,

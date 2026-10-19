@@ -34,10 +34,7 @@ def audit(engine: Engine, lib: Library) -> None:
 
 
 def album(lib: Library, name: str, n: int, **common: object) -> list[Path]:
-    return [
-        lib.add(f"{name}/{i:02d}.flac", title=f"T{i}", track_number=i, album=name, **common)
-        for i in range(1, n + 1)
-    ]
+    return [lib.add(f"{name}/{i:02d}.flac", title=f"T{i}", track_number=i, album=name, **common) for i in range(1, n + 1)]
 
 
 def with_cover(paths: list[Path], color: str = "red") -> str:
@@ -59,9 +56,7 @@ def with_cover(paths: list[Path], color: str = "red") -> str:
 
 
 def test_clean_library_has_no_blocking_findings(engine: Engine, library: Library) -> None:
-    paths = album(
-        library, "LP", 3, artists=["Band"], album_artists=["Band"], date="2001", genres=["Rock"]
-    )
+    paths = album(library, "LP", 3, artists=["Band"], album_artists=["Band"], date="2001", genres=["Rock"])
     with_cover(paths)
     audit(engine, library)
     assert findings(engine) == []
@@ -69,9 +64,7 @@ def test_clean_library_has_no_blocking_findings(engine: Engine, library: Library
 
 def test_missing_tags(engine: Engine, library: Library) -> None:
     library.add("bare.flac")
-    library.add(
-        "ok.flac", title="x", artists=["a"], album="l", track_number=1, date="2000", genres=["g"]
-    )
+    library.add("ok.flac", title="x", artists=["a"], album="l", track_number=1, date="2000", genres=["g"])
     audit(engine, library)
     names = sorted(f["check_name"] for f in findings(engine))
     assert names == [
@@ -119,9 +112,7 @@ def _stage(engine: Engine, lib: Library, finding_id: int) -> int:
 
 def test_artist_spelling_uses_the_majority_spelling(engine: Engine, library: Library) -> None:
     for i in range(3):
-        library.add(
-            f"a/{i}.flac", title=f"t{i}", artists=["Beyoncé"], album="A", track_number=i + 1
-        )
+        library.add(f"a/{i}.flac", title=f"t{i}", artists=["Beyoncé"], album="A", track_number=i + 1)
     odd = library.add("a/9.flac", title="t9", artists=["Beyonce"], album="A", track_number=9)
     audit(engine, library)
     (finding,) = findings(engine, "artist_spelling")
@@ -139,9 +130,7 @@ def test_a_tie_gets_a_finding_but_no_automatic_fix(engine: Engine, library: Libr
 
 
 def test_album_consistency_flags_outliers(engine: Engine, library: Library) -> None:
-    paths = album(
-        library, "LP", 4, artists=["Band"], album_artists=["Band"], date="1999", genres=["g"]
-    )
+    paths = album(library, "LP", 4, artists=["Band"], album_artists=["Band"], date="1999", genres=["g"])
     from overture.domain.models import TagPatch
     from overture.tagio.registry import write_tags
 
@@ -213,12 +202,7 @@ def test_dismissals_survive_a_rerun_and_can_be_restored(engine: Engine, library:
     with engine.connect() as conn:
         open_ = {(c, s): n for c, s, n in repo.counts(conn)}
         assert ("missing_date", "info") not in open_ and repo.dismissed_count(conn) == 1
-        assert [
-            r.id
-            for r in repo.list_page(
-                conn, check="missing_date", severity=None, dismissed=True, after_id=0, limit=10
-            )
-        ]
+        assert [r.id for r in repo.list_page(conn, check="missing_date", severity=None, dismissed=True, after_id=0, limit=10)]
     with engine.begin() as conn:
         repo.restore(conn, first["fingerprint"])
     with engine.connect() as conn:
@@ -293,9 +277,7 @@ def test_genre_spelling_uses_the_majority_spelling(engine: Engine, library: Libr
     assert read_tags(odd).genres == ["Hip-Hop", "Rock"]
 
 
-def test_compilation_flag_detects_many_artist_albums_and_fixes_them(
-    engine: Engine, library: Library
-) -> None:
+def test_compilation_flag_detects_many_artist_albums_and_fixes_them(engine: Engine, library: Library) -> None:
     paths = [
         library.add(
             f"V/{i}.flac",
@@ -308,48 +290,35 @@ def test_compilation_flag_detects_many_artist_albums_and_fixes_them(
         )
         for i in range(5)
     ]
-    solo = album(
-        library, "Solo", 5, artists=["One"], album_artists=["One"], date="2001", genres=["x"]
-    )
+    solo = album(library, "Solo", 5, artists=["One"], album_artists=["One"], date="2001", genres=["x"])
     audit(engine, library)
     (finding,) = findings(engine, "compilation_flag")
     assert "5 different artists" in finding["message"] and len(finding["track_ids"]) == 5
     cs.apply(engine, _stage(engine, library, finding["id"]))
-    assert all(
-        read_tags(p).compilation and read_tags(p).album_artists == ["Various Artists"]
-        for p in paths
-    )
+    assert all(read_tags(p).compilation and read_tags(p).album_artists == ["Various Artists"] for p in paths)
     run_audit(engine)
     assert findings(engine, "compilation_flag") == []
     del solo
 
 
-def test_missing_cover_fix_embeds_the_folder_image_and_skips_folders_without_one(
-    engine: Engine, library: Library
-) -> None:
+def test_missing_cover_fix_embeds_the_folder_image_and_skips_folders_without_one(engine: Engine, library: Library) -> None:
     import io
 
     from PIL import Image
 
     from overture.audit.fixes import stage_fixes
 
-    with_art = [
-        library.add(f"A/{i}.flac", title=f"t{i}", artists=["X"], album="A") for i in range(3)
-    ]
+    with_art = [library.add(f"A/{i}.flac", title=f"t{i}", artists=["X"], album="A") for i in range(3)]
     bare = library.add("B/1.flac", title="b", artists=["Y"], album="B")
     out = io.BytesIO()
     Image.new("RGB", (1800, 1200), "green").save(out, "PNG")
-    (library.root / "A" / "Cover.PNG").write_bytes(
-        out.getvalue()
-    )  # name and extension case ignored
+    (library.root / "A" / "Cover.PNG").write_bytes(out.getvalue())  # name and extension case ignored
     audit(engine, library)
     with engine.connect() as conn:
         rows = repo.fixable_for_check(conn, "missing_cover", None, 100)
     assert len(rows) == 4
     cs_id = stage_fixes(engine, rows, [library.root], label="covers")
-    assert cs.summary(engine, cs_id).counts == {
-        "pending": 3
-    }  # the folder without an image is skipped
+    assert cs.summary(engine, cs_id).counts == {"pending": 3}  # the folder without an image is skipped
     cs.apply(engine, cs_id)
     covers = {read_tags(p).cover for p in with_art}
     assert len(covers) == 1 and None not in covers and read_tags(bare).cover is None
@@ -362,9 +331,7 @@ def test_missing_cover_fix_embeds_the_folder_image_and_skips_folders_without_one
 def test_cover_mismatch_fix_copies_the_majority_cover(engine: Engine, library: Library) -> None:
     from overture.audit.fixes import stage_fixes
 
-    paths = album(
-        library, "Mixed", 4, artists=["B"], album_artists=["B"], date="2000", genres=["g"]
-    )
+    paths = album(library, "Mixed", 4, artists=["B"], album_artists=["B"], date="2000", genres=["g"])
     red = with_cover(paths[:2], "red")
     with_cover(paths[2:3], "blue")  # minority; the fourth has none
     audit(engine, library)
