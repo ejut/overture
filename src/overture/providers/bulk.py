@@ -39,7 +39,7 @@ def albums_to_look_up(engine: Engine, min_tracks: int = MIN_TRACKS) -> list[str]
     mbid = func.json_extract(Track.tags, "$.musicbrainz_albumid")
     stmt = (
         select(Track.album_key)
-        .where(Track.album_key.not_like("folder:%"), Track.album_key.not_like("mb:%"))
+        .where(Track.album_key.not_like("folder:%"))
         .group_by(Track.album_key)
         .having(func.count() >= min_tracks, func.max(mbid).is_(None))
         .order_by(Track.album_key)

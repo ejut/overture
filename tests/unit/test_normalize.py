@@ -16,9 +16,17 @@ def test_album_key_merges_multidisc_and_separates_artists() -> None:
     assert album_key(a, "/m/x") != album_key(c, "/m/x")
 
 
-def test_album_key_prefers_musicbrainz_and_falls_back_to_folder() -> None:
-    mb = TrackTags(album="A", musicbrainz_albumid="0a0a0a0a-2222-4333-8444-555566667777")
-    assert album_key(mb, "/m/x").startswith("mb:")
+def test_album_key_ignores_the_musicbrainz_id_and_falls_back_to_folder() -> None:
+    mbid = "0a0a0a0a-2222-4333-8444-555566667777"
+    with_id = TrackTags(album="A", artists=["X"], musicbrainz_albumid=mbid)
+    without = TrackTags(album="A", artists=["X"])
+    assert album_key(with_id, "/m/x") == album_key(without, "/m/x") == "x|a"
+    other_id = TrackTags(
+        album="A", artists=["X"], musicbrainz_albumid="1b1b1b1b-2222-4333-8444-555566667777"
+    )
+    assert album_key(other_id, "/m/x") == album_key(with_id, "/m/x")  # ids never split or merge
+    # no title: the folder decides, even when only some tracks have an id
+    assert album_key(TrackTags(musicbrainz_albumid=mbid), "/m/loose") == "folder:/m/loose"
     assert album_key(TrackTags(), "/m/loose") == "folder:/m/loose"
 
 

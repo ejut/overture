@@ -33,8 +33,9 @@ Flow: edit / batch rule / enrichment -> TagPatch -> Changeset (staged) -> previe
   pagination (`cursor` is opaque). `GET /api/tracks` sorts by `path`, `title`, `artist`, `album`,
   `album_artist` or `track` (`dir=asc|desc`); the cursor carries the sort values plus the row id, so
   ties are exact, and text sorts are case-insensitive and index-backed (migration 0005). A cursor
-  only works with the sort that produced it (HTTP 422 otherwise). Album identity: MusicBrainz release id, else
-  album artist + album title, else the folder (`domain/normalize.py`).
+  only works with the sort that produced it (HTTP 422 otherwise). Album identity (`domain/normalize.py`): main artist (album artist, else the first track artist) + album
+  title; a track without a title is grouped by its folder. The MusicBrainz release id is deliberately not part
+  of it, so a stray or missing id on some tracks can never split or merge albums.
 - Measured on a synthetic library of 50 000 tiny files (`pytest -m perf -s`): first scan 5 s, no-change
   rescan 0.5 s, a page of any sort order 1-4 ms even 500 pages deep, search 7 ms, a full audit 2.3 s.
   Real files with large embedded art will be slower on first scan (I/O bound); rescans stay cheap.

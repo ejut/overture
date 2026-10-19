@@ -34,12 +34,12 @@ def artist_key(tags: TrackTags) -> str:
 def album_key(tags: TrackTags, folder: str) -> str:
     """Identity of the album a track belongs to.
 
-    Prefers the MusicBrainz release id. Otherwise album artist + album title, so multi-disc
+    Main artist (album artist, else the first track artist) plus album title, so multi-disc
     albums split across folders merge and same-titled albums by different artists don't.
-    Untitled albums are grouped by folder.
+    Untitled albums are grouped by folder. The MusicBrainz release id is deliberately not part
+    of it: grouping follows the tags a person can see and edit, and a stray or missing id on
+    some tracks must not split an album.
     """
-    if tags.musicbrainz_albumid:
-        return f"mb:{tags.musicbrainz_albumid}"
     title = normalize_key(tags.album or "")
     if not title:
         return f"folder:{folder}"
