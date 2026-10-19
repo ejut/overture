@@ -170,7 +170,7 @@ def test_stage_errors(client: TestClient, lib: Library) -> None:
 
 def test_unmatched_tracks_still_get_the_album_level_tags(client: TestClient, lib: Library) -> None:
     """A split song or a bonus track has no release track to copy from, so it gets only the
-    album-level tags: release id, album, album artist, date and the artist the matched tracks share."""
+    album-level tags: release id, album, album artist, date, and the artist the others share."""
     bonus = lib.add(
         "Radiohead/OK/09.flac",
         title="Hidden Bonus",
