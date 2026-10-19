@@ -238,24 +238,51 @@ def _album_patches(
     album_key: str,
     release_id: str,
     fields: Sequence[str],
-) -> tuple[list[TagPatch], Release, int]:
-    """Patches that bring one local album in line with a release, the release, and how many of
-    the album's tracks could not be matched (those are left alone)."""
+) -> tuple[list[TagPatch], Release, int, int]:
+    """Patches that bring one local album in line with a release, the release, how many tracks
+    were matched to a release track, and how many were not.
+
+    Unmatched tracks (a song split in two, a bonus track) cannot get track-level data (title, no.,
+    recording id) but still belong to the album, so they get the album-level fields that were
+    chosen: release id, album title, album artist, date, and the artist the matched tracks share.
+    If nothing matched at all, nothing is tagged: the release is probably the wrong one."""
     rows = _album_tracks(engine, album_key)
     try:
         release = client.get_release(release_id)
     except ProviderError as exc:
         raise EnrichError(str(exc)) from exc
     mapping = match_tracks(_local(rows), release)
+    if not mapping:
+        return [], release, 0, len(rows)
+    shared_artists = Counter(tuple(r.artists) for r in mapping.values() if r.artists)
+    common = list(shared_artists.most_common(1)[0][0]) if shared_artists else []
     patches = []
     for row in rows:
         remote = mapping.get(row.id)
-        if remote is None:
-            continue
-        values = _patch_for(row, release, remote, fields)
+        values = (
+            _patch_for(row, release, remote, fields)
+            if remote is not None
+            else _album_level(release, fields, common)
+        )
         if values:
             patches.append(TagPatch(path=Path(os.fspath(row.path)), set=values))
-    return patches, release, len(rows) - len(patches)
+    return patches, release, len(mapping), len(rows) - len(mapping)
+
+
+def _album_level(release: Release, fields: Sequence[str], artists: list[str]) -> dict[str, Any]:
+    """The part of a release that applies to every track of the album, matched or not."""
+    values: dict[str, Any] = {}
+    if "ids" in fields:
+        values["musicbrainz_albumid"] = release.id
+    if "album" in fields:
+        values["album"] = release.title
+    if "album_artists" in fields and release.artists:
+        values["album_artists"] = release.artists
+    if "date" in fields and release.date:
+        values["date"] = release.date
+    if "artists" in fields and artists:
+        values["artists"] = artists
+    return values
 
 
 def _check_fields(fields: Sequence[str]) -> None:
@@ -275,11 +302,13 @@ def stage_match(
     fields: Sequence[str],
 ) -> StagedMatch:
     _check_fields(fields)
-    patches, release, unmatched = _album_patches(engine, client, album_key, release_id, fields)
-    if not patches:
+    patches, release, matched, unmatched = _album_patches(
+        engine, client, album_key, release_id, fields
+    )
+    if not matched:
         raise EnrichError("none of the tracks could be matched to that release")
     cs_id = changes.stage(engine, patches, roots, label=f"MusicBrainz: {release.title}")
-    return StagedMatch(cs_id, len(patches), unmatched)
+    return StagedMatch(cs_id, matched, unmatched)
 
 
 def stage_matches(
@@ -292,14 +321,17 @@ def stage_matches(
     """Several albums at once, as one changeset. `matches` is [(album_key, release_id)]."""
     _check_fields(fields)
     patches: list[TagPatch] = []
-    unmatched = 0
+    matched = unmatched = 0
     for album_key, release_id in matches:
-        album_patches, _, missed = _album_patches(engine, client, album_key, release_id, fields)
+        album_patches, _, found, missed = _album_patches(
+            engine, client, album_key, release_id, fields
+        )
         patches += album_patches
+        matched += found
         unmatched += missed
-    if not patches:
+    if not matched:
         raise EnrichError("none of the tracks could be matched")
     cs_id = changes.stage(
         engine, patches, roots, label=f"MusicBrainz: {len(matches)} albums (accepted suggestions)"
     )
-    return StagedMatch(cs_id, len(patches), unmatched)
+    return StagedMatch(cs_id, matched, unmatched)

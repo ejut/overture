@@ -168,19 +168,50 @@ def test_stage_errors(client: TestClient, lib: Library) -> None:
     assert client.get("/api/enrich/candidates", params={"album_key": "nope"}).status_code == 404
 
 
-def test_unmatched_tracks_are_left_alone(client: TestClient, lib: Library) -> None:
-    lib.add(
+def test_unmatched_tracks_still_get_the_album_level_tags(client: TestClient, lib: Library) -> None:
+    """A split song or a bonus track has no release track to copy from, so it gets only the
+    album-level tags: release id, album, album artist, date and the artist the matched tracks share."""
+    bonus = lib.add(
         "Radiohead/OK/09.flac",
         title="Hidden Bonus",
-        artists=["Radiohead"],
+        artists=["Wrong"],
+        album_artists=["Radiohead"],
         album="OK Computer",
+        date="2000",
         track_number=9,
     )
     scan(get_engine(), [lib.root])
     r = client.post(
-        "/api/enrich/stage", json={"album_key": album_key(client), "release_id": GOOD}
-    ).json()
-    assert (r["matched"], r["unmatched"]) == (3, 1)
+        "/api/enrich/stage",
+        json={
+            "album_key": album_key(client),
+            "release_id": GOOD,
+            "fields": ["ids", "title", "artists", "album", "album_artists", "date", "numbers"],
+        },
+    )
+    assert r.status_code == 201, r.text
+    body = r.json()
+    assert (body["matched"], body["unmatched"]) == (3, 1)
+    assert body["changeset"]["counts"] == {"pending": 4}
+    wait_job(client, client.post(f"/api/changesets/{body['changeset']['id']}/apply"))
+    tags = read_tags(bonus)
+    assert (tags.album, tags.date, tags.musicbrainz_albumid) == ("OK Computer", "1997-06-16", GOOD)
+    assert tags.album_artists == ["Radiohead"] and tags.artists == [
+        "Radiohead"
+    ]  # artists matched tracks share
+    assert (tags.title, tags.track_number, tags.musicbrainz_recordingid) == (
+        "Hidden Bonus",
+        9,
+        None,
+    )
+
+
+def test_nothing_is_tagged_when_no_track_matches_at_all(client: TestClient, lib: Library) -> None:
+    r = client.post(
+        "/api/enrich/stage",
+        json={"album_key": album_key(client), "release_id": BIG, "fields": ["ids", "album"]},
+    )
+    assert r.status_code == 409 and "could be matched" in r.json()["detail"]
 
 
 def test_musicbrainz_needs_contact_details(

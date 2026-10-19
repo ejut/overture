@@ -93,7 +93,7 @@ export function matchView(albumKey, { toast }) {
       stageButton.disabled = true;
       try {
         const out = await api("/enrich/stage", { method: "POST", body: { album_key: albumKey, release_id: selected.id, fields: [...chosen] } });
-        toast(`Staged ${out.matched} tracks${out.unmatched ? ` (${out.unmatched} unmatched left alone)` : ""}`);
+        toast(`Staged ${out.matched} matched tracks${out.unmatched ? ` and ${out.unmatched} unmatched ones (album-level tags only)` : ""}`);
         location.hash = `#/changes/${out.changeset.id}`;
       } catch (err) {
         toast(err.message, true);

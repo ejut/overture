@@ -244,7 +244,9 @@ Interactive and album-scoped: nothing contacts MusicBrainz unless someone opens 
    matched against the local tracks, so the list shows "5/5 tracks matched" instead of bare names.
 2. **Matching** (`providers/matcher.py`): by disc and track number when the titles do not contradict
    it, then identical titles, then close titles (similarity above 0.85). Every release track is used
-   at most once, and local tracks that match nothing are left alone.
+   at most once. A local track that matches nothing (a song split in two, a bonus track) cannot get
+   track-level data, but it still gets the album-level fields you chose: release id, album title, album
+   artist, date, and the artist the matched tracks share. If *no* track matches, nothing is staged.
 3. **Stage** (`POST /api/enrich/stage`): the user picks which groups to take: MusicBrainz ids
    (default), titles, artists, album title, album artist, date, track/disc numbers and totals. The
    result is an ordinary changeset to review, apply and undo.
