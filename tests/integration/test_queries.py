@@ -134,3 +134,13 @@ def test_sorted_pages_use_the_index_not_a_full_sort(engine: Engine, library: Lib
             )
         )
     assert "ix_tracks_title_ci" in plan and "TEMP B-TREE" not in plan
+
+
+def test_artists_group_with_counts_and_paginate(engine: Engine, library: Library) -> None:
+    seed(engine, library)
+    with Session(engine) as s:
+        first = queries.list_artists(s, limit=2)
+        rest = queries.list_artists(s, cursor=first.next_cursor, limit=2)
+    found = {a.artist: (a.album_count, a.track_count) for a in first.items + rest.items}
+    assert found == {"Artist": (1, 25), "Café Tacvba": (1, 1), "Someone": (1, 1)}
+    assert first.next_cursor and rest.next_cursor is None

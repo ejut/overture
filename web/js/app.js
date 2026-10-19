@@ -1,6 +1,7 @@
 import { api } from "./api.js";
 import { accountView } from "./account.js";
 import { albumsView } from "./albums.js";
+import { artistsView } from "./artists.js";
 import { auditView } from "./audit.js";
 import { authScreen } from "./auth.js";
 import { changesView } from "./changes.js";
@@ -116,7 +117,7 @@ function route() {
   const q = name === "tracks" ? params.get("q") : null;
   search.value = q ?? "";
   tabs.replaceChildren(
-    ...[["overview", "Overview"], ["tracks", "Tracks"], ["albums", "Albums"], ["changes", "Changes"], ["audit", "Audit"], ["suggestions", "Matches"], ["jobs", "Jobs"], ["account", "Account"]].map(([key, label]) =>
+    ...[["overview", "Overview"], ["tracks", "Tracks"], ["artists", "Artists"], ["albums", "Albums"], ["changes", "Changes"], ["audit", "Audit"], ["suggestions", "Matches"], ["jobs", "Jobs"], ["account", "Account"]].map(([key, label]) =>
       h("a", { href: `#/${key}`, class: key === name ? "active" : "" }, label)),
   );
 
@@ -139,7 +140,10 @@ function route() {
     view = auditView(id ?? null, { toast, jobs });
     main.replaceChildren(view.el);
   } else if (name === "albums") {
-    view = albumsView(toast);
+    view = albumsView(toast, params.get("artist"));
+    main.replaceChildren(view.el);
+  } else if (name === "artists") {
+    view = artistsView(toast);
     main.replaceChildren(view.el);
   } else if (name === "account") {
     view = accountView({ toast, onSignOut: signOut });

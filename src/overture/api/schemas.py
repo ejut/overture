@@ -44,6 +44,20 @@ class AlbumPageOut(BaseModel):
     next_cursor: str | None
 
 
+class ArtistOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    artist_key: str
+    artist: str
+    album_count: int
+    track_count: int
+
+
+class ArtistPageOut(BaseModel):
+    items: list[ArtistOut]
+    next_cursor: str | None
+
+
 class PatchIn(BaseModel):
     path: str
     set: dict[str, Any] = {}

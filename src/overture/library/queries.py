@@ -43,6 +43,20 @@ class AlbumPage:
     next_cursor: str | None
 
 
+@dataclass
+class ArtistSummary:
+    artist_key: str
+    artist: str
+    album_count: int
+    track_count: int
+
+
+@dataclass
+class ArtistPage:
+    items: list[ArtistSummary]
+    next_cursor: str | None
+
+
 class InvalidCursorError(ValueError):
     pass
 
@@ -152,6 +166,28 @@ def list_albums(
     more = len(rows) > limit
     rows = rows[:limit]
     return AlbumPage(rows, rows[-1].album_key if more else None)
+
+
+def list_artists(session: Session, *, cursor: str | None = None, limit: int = 100) -> ArtistPage:
+    """Main artists (album artist, else first track artist) with album and track counts."""
+    limit = _clamp(limit)
+    stmt = (
+        select(
+            Track.artist_key,
+            func.min(Track.album_artist),
+            func.count(func.distinct(Track.album_key)),
+            func.count(),
+        )
+        .group_by(Track.artist_key)
+        .order_by(Track.artist_key)
+        .limit(limit + 1)
+    )
+    if cursor is not None:
+        stmt = stmt.where(Track.artist_key > cursor)
+    rows = [ArtistSummary(*r) for r in session.execute(stmt)]
+    more = len(rows) > limit
+    rows = rows[:limit]
+    return ArtistPage(rows, rows[-1].artist_key if more else None)
 
 
 class SearchError(ValueError):

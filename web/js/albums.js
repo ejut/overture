@@ -3,13 +3,13 @@ import { h } from "./dom.js";
 import { session } from "./session.js";
 import { grid } from "./grid.js";
 
-export function albumsView(toast) {
+export function albumsView(toast, artistKey = null) {
   const g = grid({
     rowHeight: 40,
     empty: "No albums yet.",
     onError: (err) => toast(err.message, true),
     fetch: async (cursor) => {
-      const page = await api(`/albums${qs({ cursor, limit: 200 })}`);
+      const page = await api(`/albums${qs({ cursor, limit: 200, artist_key: artistKey })}`);
       return { items: page.items, next: page.next_cursor };
     },
     onRow: (album) => {
@@ -35,5 +35,10 @@ export function albumsView(toast) {
     ],
   });
   g.reload();
-  return { el: g.el, reload: () => g.reload(), destroy: () => g.destroy() };
+  const chip = artistKey
+    ? h("div", { class: "chips" },
+      h("button", { title: "Show all albums", onclick: () => (location.hash = "#/albums") }, "Clear filter ✕"),
+      h("button", { onclick: () => (location.hash = "#/artists") }, "← Artists"))
+    : null;
+  return { el: chip ? h("div", { class: "pane" }, chip, g.el) : g.el, reload: () => g.reload(), destroy: () => g.destroy() };
 }

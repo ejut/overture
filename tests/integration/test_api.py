@@ -33,6 +33,11 @@ def test_browse_and_search(client: TestClient, tmp_path: Path) -> None:
     albums = client.get("/api/albums").json()["items"]
     assert [(a["album"], a["track_count"]) for a in albums] == [("LP", 5)]
 
+    artists = client.get("/api/artists").json()["items"]
+    assert [(a["album_count"], a["track_count"]) for a in artists] == [(1, 5)]
+    key = artists[0]["artist_key"]
+    assert len(client.get("/api/albums", params={"artist_key": key}).json()["items"]) == 1
+
     # words only: the temp path is indexed too and contains digits that would match "3"
     hits = client.get("/api/search", params={"q": "charl"}).json()["items"]
     assert [h["title"] for h in hits] == ["Charlie"]

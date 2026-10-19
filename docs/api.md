@@ -13,6 +13,7 @@ cookie from `POST /api/auth/login`.
 |---|---|---|---|
 | GET | `/api/albums` | user | Albums, grouped by album identity, with track counts and a cover flag (keyset-paginated by `cursor`). |
 | GET | `/api/albums/art` | user | A cover for an album: the one embedded in its lowest-numbered track that has one. |
+| GET | `/api/artists` | user | Main artists with album and track counts (keyset-paginated by `cursor`). Pass an `artist_key` to `/albums` to list one artist's albums. |
 | POST | `/api/artwork` | admin | Upload a JPEG or PNG (raw request body), optionally shrunk and/or converted to JPEG. |
 | GET | `/api/artwork/{sha}` | user | An image from the artwork store by hash. Content-addressed, so cacheable forever. |
 | GET | `/api/audit/findings` | user | Findings of the last audit, filterable by check and severity (`dismissed=true` lists the dismissed ones). |
