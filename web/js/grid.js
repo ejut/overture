@@ -26,7 +26,7 @@ import { moveColumn, resolveLayout, setVisible, setWidth } from "./columns.js";
 const OVERSCAN = 30; // rows rendered beyond each edge of the viewport
 const PREFETCH = 120; // start loading the next page when this close to the end of the loaded rows
 
-export function grid({ columns, fetch, onRow, layoutKey, isSelected = () => false, empty, onError, sort, onSort, rowHeight = 22, footAction }) {
+export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () => false, empty, onError, sort, onSort, rowHeight = 22, footAction }) {
   let rows = [];
   let cursor = null;
   let done = false;
@@ -36,6 +36,8 @@ export function grid({ columns, fetch, onRow, layoutKey, isSelected = () => fals
   let range = { start: 0, end: 0 };
   const rendered = new Map(); // row index -> <tr> currently in the DOM
 
+  const columns = defs.map((c, i) => ({ id: String(i), ...c }));
+  const customizable = Boolean(layoutKey); // other lists keep fixed columns, with no drag/resize/menu
   const storeKey = layoutKey ? `overture.columns.${layoutKey}` : null;
   let layout = resolveLayout(columns, load());
   let cols = []; // visible columns, in order
@@ -60,7 +62,7 @@ export function grid({ columns, fetch, onRow, layoutKey, isSelected = () => fals
   const arrow = (c) => (sort && c.sort === sort.key ? (sort.dir === "desc" ? " ▼" : " ▲") : "");
   const headCell = (c, i) => {
     const sortable = c.sort && onSort;
-    const next = sort?.key === c.sort && sort.dir === "asc" ? "desc" : "asc";
+    const next = sort && sort.key === c.sort && sort.dir === "asc" ? "desc" : "asc";
     const grip = h("span", { class: "grip", title: "Drag to resize" });
     grip.addEventListener("mousedown", (e) => startResize(e, c, th));
     const th = h(
@@ -68,16 +70,17 @@ export function grid({ columns, fetch, onRow, layoutKey, isSelected = () => fals
       {
         class: `${c.cls ?? ""} ${sortable ? "sortable" : ""}`,
         title: sortable ? `Sort by ${c.label}` : undefined,
-        draggable: "true",
+        draggable: customizable ? "true" : undefined,
       },
       c.label,
       arrow(c),
-      i === cols.length - 1 ? h("button", { class: "col-menu", title: "Columns", onclick: (e) => { e.stopPropagation(); openMenu(e.clientX, e.clientY); } }, "⋯") : null,
-      grip,
+      customizable && i === cols.length - 1 ? h("button", { class: "col-menu", title: "Columns", onclick: (e) => { e.stopPropagation(); openMenu(e.clientX, e.clientY); } }, "⋯") : null,
+      customizable ? grip : null,
     );
     th.addEventListener("click", () => {
       if (sortable && Date.now() - resizedAt > 300) onSort(c.sort, next);
     });
+    if (!customizable) return th;
     th.addEventListener("dragstart", (e) => {
       dragging = c.id;
       e.dataTransfer.effectAllowed = "move";
@@ -148,8 +151,8 @@ export function grid({ columns, fetch, onRow, layoutKey, isSelected = () => fals
   function relayout(persist = true) {
     const byId = new Map(columns.map((d) => [d.id, d]));
     cols = layout.filter((l) => l.visible).map((l) => ({ ...byId.get(l.id), width: l.width }));
-    colgroup.replaceChildren(...cols.map((c) => h("col", { style: `width:${c.width}px` })));
-    table.style.width = `${tableWidth(null, 0)}px`;
+    colgroup.replaceChildren(...cols.map((c) => h("col", { style: `width:${typeof c.width === "number" ? `${c.width}px` : (c.width ?? "auto")}` })));
+    table.style.width = customizable ? `${tableWidth(null, 0)}px` : "100%";
     thead.replaceChildren(h("tr", {}, ...cols.map(headCell)));
     if (persist) save();
     if (rowH) paint(true);
