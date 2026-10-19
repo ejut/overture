@@ -44,7 +44,9 @@ def test_browse_and_search(client: TestClient, tmp_path: Path) -> None:
     assert client.get("/api/tracks", params={"limit": 9999}).status_code == 422
 
 
-def test_changeset_roundtrip(client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_changeset_roundtrip(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     lib = Library(tmp_path / "music")
     f = lib.add("A/1.flac", title="One", artists=["Band"], album="LP")
     monkeypatch.setenv("OVERTURE_LIBRARY_ROOTS", str(lib.root))
@@ -78,11 +80,15 @@ def test_changeset_roundtrip(client: TestClient, tmp_path: Path, monkeypatch: py
 
     monkeypatch.setenv("OVERTURE_READ_ONLY", "true")
     get_settings.cache_clear()
-    again = client.post("/api/changesets", json={"patches": [{"path": str(f), "set": {"title": "X"}}]}).json()["id"]
+    again = client.post(
+        "/api/changesets", json={"patches": [{"path": str(f), "set": {"title": "X"}}]}
+    ).json()["id"]
     assert client.post(f"/api/changesets/{again}/apply").status_code == 403
 
 
-def test_scan_job_with_progress_stream(client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_scan_job_with_progress_stream(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     lib = Library(tmp_path / "music")
     for i in range(3):
         lib.add(f"A/{i}.flac", title=f"S{i}")
@@ -120,7 +126,9 @@ def test_navidrome_endpoints(client: TestClient, monkeypatch: pytest.MonkeyPatch
     assert client.get("/api/integrations/navidrome").json()["last_rescan"]["ok"] is False
 
 
-def test_web_ui_is_served_without_shadowing_the_api(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_web_ui_is_served_without_shadowing_the_api(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     web = tmp_path / "web"
     web.mkdir()
     (web / "index.html").write_text("<title>Overture</title>")
@@ -155,7 +163,9 @@ def test_repo_web_ui_references_existing_files() -> None:
             assert (web / "js" / imp).is_file(), f"{module.name} imports {imp}"
 
 
-def test_audit_endpoints(client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_audit_endpoints(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     lib = Library(tmp_path / "music")
     padded = lib.add(
         "a.flac",
@@ -186,7 +196,9 @@ def test_audit_endpoints(client: TestClient, tmp_path: Path, monkeypatch: pytest
     page = client.get("/api/audit/findings", params={"check": "whitespace"}).json()
     (finding,) = page["items"]
     assert finding["fixable"] and page["next_after"] is None
-    tracks = client.get("/api/tracks", params={"ids": ",".join(map(str, finding["track_ids"]))}).json()
+    tracks = client.get(
+        "/api/tracks", params={"ids": ",".join(map(str, finding["track_ids"]))}
+    ).json()
     assert [t["path"] for t in tracks["items"]] == [str(lib.root.resolve() / "a.flac")]
 
     cs = client.post(f"/api/audit/findings/{finding['id']}/stage")
@@ -197,8 +209,17 @@ def test_audit_endpoints(client: TestClient, tmp_path: Path, monkeypatch: pytest
 
     assert client.post(f"/api/audit/findings/{nofix['id']}/dismiss").status_code == 204
     assert client.get("/api/audit/summary").json()["dismissed"] == 1
-    assert client.get("/api/audit/findings", params={"check": "missing_title"}).json()["items"] == []
-    assert len(client.get("/api/audit/findings", params={"check": "missing_title", "dismissed": True}).json()["items"]) == 1
+    assert (
+        client.get("/api/audit/findings", params={"check": "missing_title"}).json()["items"] == []
+    )
+    assert (
+        len(
+            client.get(
+                "/api/audit/findings", params={"check": "missing_title", "dismissed": True}
+            ).json()["items"]
+        )
+        == 1
+    )
     assert client.post(f"/api/audit/findings/{nofix['id']}/restore").status_code == 204
     assert client.post("/api/audit/findings/9999/dismiss").status_code == 404
 
@@ -213,7 +234,9 @@ def test_track_sorting_and_cursor_errors(client: TestClient, tmp_path: Path) -> 
         page = client.get("/api/tracks", params={"limit": 2, **params}).json()
         out = [t["title"] for t in page["items"]]
         if page["next_cursor"]:
-            more = client.get("/api/tracks", params={"limit": 2, "cursor": page["next_cursor"], **params})
+            more = client.get(
+                "/api/tracks", params={"limit": 2, "cursor": page["next_cursor"], **params}
+            )
             out += [t["title"] for t in more.json()["items"]]
         return out
 
@@ -225,25 +248,36 @@ def test_track_sorting_and_cursor_errors(client: TestClient, tmp_path: Path) -> 
     assert bad.status_code == 422
 
 
-def test_batch_operations_stage_changesets(client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_batch_operations_stage_changesets(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     from overture.tagio.registry import read_tags
 
     lib = Library(tmp_path / "music")
-    paths = [lib.add(f"A/0{i} - Band - Song {i}.flac", title=f"live: song {i}", artists=["Band"], album="LP") for i in (1, 2, 3)]
+    paths = [
+        lib.add(
+            f"A/0{i} - Band - Song {i}.flac", title=f"live: song {i}", artists=["Band"], album="LP"
+        )
+        for i in (1, 2, 3)
+    ]
     monkeypatch.setenv("OVERTURE_LIBRARY_ROOTS", str(lib.root))
     get_settings.cache_clear()
     scan(get_engine(), [lib.root])
     ids = [t["id"] for t in client.get("/api/tracks").json()["items"]]
 
     assert "find_replace" in client.get("/api/ops").json()
-    r = client.post("/api/ops/find_replace", json={"ids": ids, "params": {"field": "title", "find": "live: "}})
+    r = client.post(
+        "/api/ops/find_replace", json={"ids": ids, "params": {"field": "title", "find": "live: "}}
+    )
     assert r.status_code == 201, r.text
     cs = r.json()["changeset"]["id"]
     assert r.json()["patches"] == 3
     wait_job(client, client.post(f"/api/changesets/{cs}/apply"))
     assert read_tags(paths[0]).title == "song 1"
 
-    again = client.post("/api/ops/find_replace", json={"ids": ids, "params": {"field": "title", "find": "live: "}})
+    again = client.post(
+        "/api/ops/find_replace", json={"ids": ids, "params": {"field": "title", "find": "live: "}}
+    )
     assert again.status_code == 409  # nothing left to change
 
     pattern = {"pattern": "{track} - {artist} - Song {title}"}
@@ -252,7 +286,10 @@ def test_batch_operations_stage_changesets(client: TestClient, tmp_path: Path, m
 
     assert client.post("/api/ops/nope", json={"ids": ids}).status_code == 422
     assert client.post("/api/ops/renumber", json={"ids": []}).status_code == 422
-    assert client.post("/api/ops/renumber", json={"ids": ids, "params": {"bogus": 1}}).status_code == 422
+    assert (
+        client.post("/api/ops/renumber", json={"ids": ids, "params": {"bogus": 1}}).status_code
+        == 422
+    )
     assert (
         client.post(
             "/api/ops/find_replace",
@@ -262,7 +299,9 @@ def test_batch_operations_stage_changesets(client: TestClient, tmp_path: Path, m
     )
 
 
-def test_rename_operation_over_the_api(client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_rename_operation_over_the_api(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     lib = Library(tmp_path / "music")
     lib.add("x/old.flac", title="Nice Title", artists=["A"], album="LP", track_number=7)
     monkeypatch.setenv("OVERTURE_LIBRARY_ROOTS", str(lib.root))
@@ -270,18 +309,24 @@ def test_rename_operation_over_the_api(client: TestClient, tmp_path: Path, monke
     scan(get_engine(), [lib.root])
     ids = [client.get("/api/tracks").json()["items"][0]["id"]]
 
-    bad = client.post("/api/ops/rename_from_tags", json={"ids": ids, "params": {"template": "{nope|title}"}})
+    bad = client.post(
+        "/api/ops/rename_from_tags", json={"ids": ids, "params": {"template": "{nope|title}"}}
+    )
     assert bad.status_code == 422
     escape = client.post(
         "/api/ops/rename_from_tags",
         json={"ids": ids, "params": {"template": "../{title}", "move": True}},
     )
     assert escape.status_code == 422
-    r = client.post("/api/ops/rename_from_tags", json={"ids": ids, "params": {"template": "{track:02} {title}"}})
+    r = client.post(
+        "/api/ops/rename_from_tags", json={"ids": ids, "params": {"template": "{track:02} {title}"}}
+    )
     assert r.status_code == 201, r.text
     cs = r.json()["changeset"]["id"]
     item = client.get(f"/api/changesets/{cs}/items").json()["items"][0]
-    assert item["patch"]["path"].endswith("x/07 Nice Title.flac") and item["before"]["path"].endswith("x/old.flac")
+    assert item["patch"]["path"].endswith("x/07 Nice Title.flac") and item["before"][
+        "path"
+    ].endswith("x/old.flac")
     wait_job(client, client.post(f"/api/changesets/{cs}/apply"))
     assert (lib.root / "x/07 Nice Title.flac").is_file() and not (lib.root / "x/old.flac").exists()
     track = client.get("/api/tracks").json()["items"][0]
@@ -292,7 +337,9 @@ def test_rename_operation_over_the_api(client: TestClient, tmp_path: Path, monke
 
 def test_stats(client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     lib = Library(tmp_path / "music")
-    lib.add("a.flac", title="A", artists=["X"], album="LP", genres=["Rock", "Pop"], date="1994-05-01")
+    lib.add(
+        "a.flac", title="A", artists=["X"], album="LP", genres=["Rock", "Pop"], date="1994-05-01"
+    )
     lib.add("b.mp3", title="B", artists=["X"], album="LP", genres=["Rock"], date="2003")
     lib.add("c.m4a")
     scan(get_engine(), [lib.root])

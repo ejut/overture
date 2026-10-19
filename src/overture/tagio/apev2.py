@@ -85,7 +85,9 @@ class APEv2Handler(BaseHandler):
             values = _texts(tags, key, *aliases)
             data[field] = values if field in _LISTS else (values[0] if values else None)
         data["compilation"] = True if _texts(tags, "Compilation")[:1] == ["1"] else None
-        data["track_number"], data["track_total"] = parse_pair(next(iter(_texts(tags, "Track")), None))
+        data["track_number"], data["track_total"] = parse_pair(
+            next(iter(_texts(tags, "Track")), None)
+        )
         data["disc_number"], data["disc_total"] = parse_pair(next(iter(_texts(tags, "Disc")), None))
         item = _cover_item(tags)
         cover = _cover_bytes(item) if item is not None else None

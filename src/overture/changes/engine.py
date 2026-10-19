@@ -87,7 +87,9 @@ class Summary:
 def _lookup(conn: Connection, paths: list[str]) -> dict[str, Any]:
     found: dict[str, Any] = {}
     for i in range(0, len(paths), 500):
-        rows = conn.execute(select(Track.path, Track.tags).where(Track.path.in_(paths[i : i + 500])))
+        rows = conn.execute(
+            select(Track.path, Track.tags).where(Track.path.in_(paths[i : i + 500]))
+        )
         found.update({p: tags for p, tags in rows})
     return found
 
@@ -201,17 +203,25 @@ def _require(conn: Connection, cs_id: int) -> Any:
 def summary(engine: Engine, cs_id: int) -> Summary:
     with engine.connect() as conn:
         row = _require(conn, cs_id)
-        return Summary(row.id, row.label, row.status, row.created_at, row.updated_at, repo.counts(conn, cs_id))
+        return Summary(
+            row.id, row.label, row.status, row.created_at, row.updated_at, repo.counts(conn, cs_id)
+        )
 
 
-def list_changesets(engine: Engine, *, before_id: int | None = None, limit: int = 50) -> list[Summary]:
+def list_changesets(
+    engine: Engine, *, before_id: int | None = None, limit: int = 50
+) -> list[Summary]:
     with engine.connect() as conn:
         rows = repo.list_page(conn, before_id, limit)
         counts = repo.counts_for(conn, [r.id for r in rows])
-    return [Summary(r.id, r.label, r.status, r.created_at, r.updated_at, counts[r.id]) for r in rows]
+    return [
+        Summary(r.id, r.label, r.status, r.created_at, r.updated_at, counts[r.id]) for r in rows
+    ]
 
 
-def preview(engine: Engine, cs_id: int, *, after_id: int = 0, limit: int = 100, statuses: Sequence[str] = ()) -> list[Any]:
+def preview(
+    engine: Engine, cs_id: int, *, after_id: int = 0, limit: int = 100, statuses: Sequence[str] = ()
+) -> list[Any]:
     """A page of items (path, status, error, patch, before), ordered by item id."""
     with engine.connect() as conn:
         _require(conn, cs_id)
@@ -331,7 +341,9 @@ def _tidy_empty_dirs(start: Path, roots: Sequence[Path]) -> None:
     """Remove directories emptied by a move, up to (never including) the library root."""
     resolved_roots = {r.resolve() for r in roots}
     directory = start
-    while directory.resolve() not in resolved_roots and any(directory.resolve().is_relative_to(r) for r in resolved_roots):
+    while directory.resolve() not in resolved_roots and any(
+        directory.resolve().is_relative_to(r) for r in resolved_roots
+    ):
         try:
             directory.rmdir()  # fails (and we stop) as soon as something is still inside
         except OSError:
@@ -339,7 +351,9 @@ def _tidy_empty_dirs(start: Path, roots: Sequence[Path]) -> None:
         directory = directory.parent
 
 
-def _move_file(engine: Engine, path: str, dest: str, roots: Sequence[Path], *, indexed: bool = True) -> tuple[str, str | None]:
+def _move_file(
+    engine: Engine, path: str, dest: str, roots: Sequence[Path], *, indexed: bool = True
+) -> tuple[str, str | None]:
     """Rename `path` to `dest` (never overwriting) and carry the index row and other changeset
     items along. Returns (status, error)."""
     try:

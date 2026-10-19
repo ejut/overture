@@ -19,7 +19,9 @@ def test_old_hashes_keep_verifying_after_parameters_change(monkeypatch: pytest.M
     assert hash_password("secret-pass").split("$")[1] == str(2**6)
 
 
-@pytest.mark.parametrize("stored", ["", "plain", "bcrypt$1$2$3$4$5", "scrypt$x$8$1$AA==$AA==", "a$b"])
+@pytest.mark.parametrize(
+    "stored", ["", "plain", "bcrypt$1$2$3$4$5", "scrypt$x$8$1$AA==$AA==", "a$b"]
+)
 def test_malformed_hashes_never_verify_or_raise(stored: str) -> None:
     assert verify_password("anything", stored) is False
 

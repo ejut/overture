@@ -9,7 +9,10 @@ from overture.audit.checks import FOLDER_IMAGE, FROM_TRACK, Check, Finding, Row
 class MissingCover(Check):
     name = "missing_cover"
     title = "Missing cover art"
-    description = "Tracks with no embedded cover image. Fix: embed cover.jpg / folder.jpg from the track's folder (tracks whose folder has no such image are skipped)."
+    description = (
+        "Tracks with no embedded cover image. Fix: embed cover.jpg / folder.jpg from the track's "
+        "folder (tracks whose folder has no such image are skipped)."
+    )
     fixable = True
 
     def observe(self, row: Row) -> Iterable[Finding]:
@@ -27,11 +30,16 @@ class MissingCover(Check):
 class CoverMismatch(Check):
     name = "cover_mismatch"
     title = "Inconsistent covers"
-    description = "Tracks of one album that embed different images, or only some of them have one. Fix: copy the most common cover to the others."
+    description = (
+        "Tracks of one album that embed different images, or only some of them have one. "
+        "Fix: copy the most common cover to the others."
+    )
     fixable = True
 
     def __init__(self) -> None:
-        self._albums: dict[str, dict[str | None, list[int]]] = defaultdict(lambda: defaultdict(list))
+        self._albums: dict[str, dict[str | None, list[int]]] = defaultdict(
+            lambda: defaultdict(list)
+        )
         self._names: dict[str, str] = {}
 
     def observe(self, row: Row) -> Iterable[Finding]:

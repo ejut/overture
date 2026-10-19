@@ -40,7 +40,7 @@ filterwarnings = [
 ]
 
 [tool.ruff]
-line-length = 200
+line-length = 100
 src = ["src", "tests"]
 
 [tool.ruff.lint]

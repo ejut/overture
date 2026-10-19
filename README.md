@@ -105,8 +105,8 @@ node --test web/test      # UI logic tests (no npm install needed)
 (cd web/e2e && npm install) && node web/e2e/run.mjs   # drives the UI in Chrome (set CHROME_PATH)
 ```
 
-Formatting: 4 spaces, 200 columns. Python follows ruff (`pyproject.toml`, import sorting, `ruff check --fix`);
-JavaScript and JSON follow prettier (`.prettierrc.json`). Both tools read those files, so an editor that formats
+Formatting: 4 spaces. JavaScript and JSON are 200 columns, Python is 100. Python follows ruff (`pyproject.toml`, import sorting, `ruff check --fix`);
+JS and JSON follow prettier (`.prettierrc.json`). Both tools read those files, so an editor that formats
 on save picks the same rules up, provided it does not pass its own width (see `.editorconfig`).
 
 Schema changes need an Alembic migration (`alembic revision --autogenerate -m "..."`); see the notes in

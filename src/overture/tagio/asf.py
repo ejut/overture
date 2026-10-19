@@ -72,7 +72,9 @@ class ASFHandler(BaseHandler):
 
     @staticmethod
     def _front(pictures: list[tuple[Any, int, str, bytes]]) -> tuple[Any, int, str, bytes] | None:
-        return next((p for p in pictures if p[1] == _FRONT_COVER), pictures[0] if pictures else None)
+        return next(
+            (p for p in pictures if p[1] == _FRONT_COVER), pictures[0] if pictures else None
+        )
 
     def read_cover(self, path: Path) -> tuple[bytes, str] | None:
         front = self._front(_pictures(ASF(path).tags))
@@ -89,7 +91,9 @@ class ASFHandler(BaseHandler):
         track, track_of = parse_pair(next(iter(_texts(tags, "WM/TrackNumber")), None))
         data["track_number"] = track
         data["track_total"] = parse_int(next(iter(_texts(tags, "TotalTracks")), None)) or track_of
-        data["disc_number"], data["disc_total"] = parse_pair(next(iter(_texts(tags, "WM/PartOfSet")), None))
+        data["disc_number"], data["disc_total"] = parse_pair(
+            next(iter(_texts(tags, "WM/PartOfSet")), None)
+        )
         front = self._front(_pictures(tags))
         data["cover"] = sha1(front[3]) if front else None
         return TrackTags(**data)

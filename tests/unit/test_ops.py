@@ -14,7 +14,9 @@ def sets(result) -> dict[str, dict]:  # type: ignore[no-untyped-def,type-arg]
     return {p.path.name: p.set for p in result.patches}
 
 
-def test_find_replace_literal_is_case_insensitive_and_does_not_treat_backslashes_specially() -> None:
+def test_find_replace_literal_is_case_insensitive_and_does_not_treat_backslashes_specially() -> (
+    None
+):
     tracks = [
         track(1, title="Hello World"),
         track(2, title="nothing"),
@@ -29,7 +31,9 @@ def test_find_replace_literal_is_case_insensitive_and_does_not_treat_backslashes
 
 def test_find_replace_regex_groups_case_and_whole_value() -> None:
     tracks = [track(1, title="Track 07 - Song")]
-    out = find_replace(tracks, field="title", find=r"^Track (\d+) - (.*)$", replace=r"\2 [\1]", regex=True)
+    out = find_replace(
+        tracks, field="title", find=r"^Track (\d+) - (.*)$", replace=r"\2 [\1]", regex=True
+    )
     assert sets(out) == {"1.flac": {"title": "Song [07]"}}
     assert find_replace(tracks, field="title", find="track", case_sensitive=True).patches == []
     whole = find_replace(
@@ -91,7 +95,10 @@ def test_renumber_orders_start_and_total() -> None:
     ]
     by_title = {p.path.name: p.set["track_number"] for p in renumber(tracks, order="title").patches}
     assert by_title == {"y.flac": 1, "z.flac": 2, "x.flac": 3}
-    current = {p.path.name: p.set for p in renumber(tracks, order="current", start=0, set_total=False).patches}
+    current = {
+        p.path.name: p.set
+        for p in renumber(tracks, order="current", start=0, set_total=False).patches
+    }
     assert current == {
         "z.flac": {"track_number": 0},
         "x.flac": {"track_number": 1},
@@ -128,7 +135,9 @@ def test_from_filename_fills_tags_and_reports_misses() -> None:
         use_folder=False,
     )
     assert folder.patches == []
-    both = from_filename([track(3, "/m/LP/03 Song.flac")], pattern="{album}/{track} {title}", use_folder=True)
+    both = from_filename(
+        [track(3, "/m/LP/03 Song.flac")], pattern="{album}/{track} {title}", use_folder=True
+    )
     assert sets(both) == {"03 Song.flac": {"album": "LP", "track_number": 3, "title": "Song"}}
 
 
@@ -180,14 +189,18 @@ TAGS = {
 
 def test_render_placeholders_padding_and_fallbacks() -> None:
     assert render("{track:02} - {title}", TAGS) == "03 - Song: A/B?"
-    assert render("{albumartist|artist}", TAGS) == "Band"  # album artist falls back to the first artist
+    assert (
+        render("{albumartist|artist}", TAGS) == "Band"
+    )  # album artist falls back to the first artist
     assert render("{genre|Unknown}", {"genres": []}) == "Unknown"
     assert render("{year} {album} [{artists}]", TAGS) == "1999 The LP [Band, Guest]"
     assert render("{track:03}", {}) == "" and render("plain", TAGS) == "plain"
 
 
 def test_clean_component_makes_names_safe() -> None:
-    assert clean_component('AC/DC: "Back" in <Black>?') == 'AC_DC_ "Back" in _Black__'.replace('"', "_")
+    assert clean_component('AC/DC: "Back" in <Black>?') == 'AC_DC_ "Back" in _Black__'.replace(
+        '"', "_"
+    )
     assert clean_component("  ..hidden.. ") == "hidden" and clean_component("...") == "_"
     assert clean_component("a\x00b\tc") == "a_b_c"
     assert len(clean_component("é" * 500).encode()) <= 200
@@ -233,7 +246,9 @@ def test_rename_skips_collisions_and_unchanged_names() -> None:
     b = OpTrack(2, "/m/a/2.flac", "k", {"title": "Same"}, "/m")
     done = OpTrack(3, "/m/a/Keep.flac", "k", {"title": "Keep"}, "/m")
     taken = OpTrack(4, "/m/a/4.flac", "k", {"title": "Taken"}, "/m")
-    result = rename_from_tags([a, b, done, taken], template="{title}", exists=lambda p: p.endswith("Taken.flac"))
+    result = rename_from_tags(
+        [a, b, done, taken], template="{title}", exists=lambda p: p.endswith("Taken.flac")
+    )
     assert result.renames == {"/m/a/1.flac": "/m/a/Same.flac"}
     reasons = dict(result.skipped)
     assert "same target" in reasons["/m/a/2.flac"] and "already exists" in reasons["/m/a/4.flac"]

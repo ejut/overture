@@ -48,7 +48,9 @@ def delete_ids(conn: Connection, ids: Iterable[int]) -> None:
         conn.execute(delete(Track).where(Track.id.in_(pending[i : i + _CHUNK])))
 
 
-def load_index_for(conn: Connection, exact: Sequence[str], prefixes: Sequence[str]) -> dict[str, IndexedRow]:
+def load_index_for(
+    conn: Connection, exact: Sequence[str], prefixes: Sequence[str]
+) -> dict[str, IndexedRow]:
     """Like load_index, but only for the given paths and everything under the given folders."""
     out: dict[str, IndexedRow] = {}
     for i in range(0, len(exact), _CHUNK):
@@ -77,7 +79,9 @@ def set_identity(conn: Connection, rows: Sequence[dict[str, Any]]) -> None:
     """rows: {"b_id", "b_device", "b_inode"}. Refreshes filesystem identity only."""
     if rows:
         conn.execute(
-            update(Track).where(Track.id == bindparam("b_id")).values(device=bindparam("b_device"), inode=bindparam("b_inode")),
+            update(Track)
+            .where(Track.id == bindparam("b_id"))
+            .values(device=bindparam("b_device"), inode=bindparam("b_inode")),
             list(rows),
         )
 

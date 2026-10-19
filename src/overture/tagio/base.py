@@ -80,4 +80,6 @@ class BaseHandler(ABC):
             for field, expected in changes.items():
                 actual = getattr(written, field)
                 if not self._matches(tmp, field, expected, actual):
-                    raise TagWriteError(f"{path}: {field} did not round-trip (wrote {expected!r}, read {actual!r})")
+                    raise TagWriteError(
+                        f"{path}: {field} did not round-trip (wrote {expected!r}, read {actual!r})"
+                    )

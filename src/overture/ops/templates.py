@@ -98,7 +98,9 @@ def _title_case(text: str) -> str:
         if i not in (0, len(words) - 1) and lw in _SMALL:
             out.append(lw)
         else:
-            out.append(re.sub(r"[^\W\d_]+", lambda m: m.group(0).capitalize(), lw, count=1) if lw else lw)
+            out.append(
+                re.sub(r"[^\W\d_]+", lambda m: m.group(0).capitalize(), lw, count=1) if lw else lw
+            )
     return " ".join(out)
 
 

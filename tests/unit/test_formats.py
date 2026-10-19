@@ -38,7 +38,9 @@ def test_all_formats_are_registered() -> None:
 
 
 @pytest.mark.parametrize("fixture", ["ogg_file", "opus_file"])
-def test_ogg_keeps_other_pictures_and_survives_a_damaged_one(fixture: str, request: pytest.FixtureRequest) -> None:
+def test_ogg_keeps_other_pictures_and_survives_a_damaged_one(
+    fixture: str, request: pytest.FixtureRequest
+) -> None:
     path: Path = request.getfixturevalue(fixture)
     audio = (OggVorbis if fixture == "ogg_file" else OggOpus)(path)
     back = Picture()
@@ -215,7 +217,9 @@ def test_wma_keeps_other_pictures_when_replacing_the_front_cover(wma_file: Path)
     from tests.unit.test_artwork import image, put
 
     audio = ASF(wma_file)
-    back = ASFByteArrayAttribute(_encode_picture(image("green"), "image/jpeg").replace(b"\x03", b"\x04", 1))
+    back = ASFByteArrayAttribute(
+        _encode_picture(image("green"), "image/jpeg").replace(b"\x03", b"\x04", 1)
+    )
     audio.tags["WM/Picture"] = [back]  # a back cover (type 4) only
     audio.save()
     assert read_tags(wma_file).cover is not None  # falls back to the first picture
@@ -228,7 +232,9 @@ def test_dsf_and_tta_carry_id3(dsf_file: Path, tta_file: Path) -> None:
     from mutagen.trueaudio import TrueAudio
 
     for path, cls in ((dsf_file, DSF), (tta_file, TrueAudio)):
-        write_tags(path, TagPatch(path=path, set={"title": "Dì", "genres": ["x", "y"], "track_number": 2}))
+        write_tags(
+            path, TagPatch(path=path, set={"title": "Dì", "genres": ["x", "y"], "track_number": 2})
+        )
         assert [str(t) for t in cls(path).tags["TIT2"].text] == ["Dì"]
         assert read_tags(path).genres == ["x", "y"]
 

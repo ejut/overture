@@ -58,6 +58,9 @@ def upgrade(engine: Engine, revision: str = "head") -> None:
         if "alembic_version" not in tables and "tracks" in tables:
             # Created by the old create_all() bootstrap, before migrations existed.
             if not _matches_models(conn):
-                raise MigrationError("the database predates migrations and its schema is out of date; delete it (the index is rebuilt by a scan) and restart")
+                raise MigrationError(
+                    "the database predates migrations and its schema is out of date; "
+                    "delete it (the index is rebuilt by a scan) and restart"
+                )
             command.stamp(alembic_config(conn), "head")
         command.upgrade(alembic_config(conn), revision)

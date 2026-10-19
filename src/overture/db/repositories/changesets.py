@@ -31,33 +31,52 @@ def list_page(conn: Connection, before_id: int | None, limit: int) -> list[Row[A
 
 
 def counts(conn: Connection, cs_id: int) -> dict[str, int]:
-    rows = conn.execute(select(ChangesetItem.status, func.count()).where(ChangesetItem.changeset_id == cs_id).group_by(ChangesetItem.status))
+    rows = conn.execute(
+        select(ChangesetItem.status, func.count())
+        .where(ChangesetItem.changeset_id == cs_id)
+        .group_by(ChangesetItem.status)
+    )
     return {status: n for status, n in rows}
 
 
 def counts_for(conn: Connection, cs_ids: Sequence[int]) -> dict[int, dict[str, int]]:
     out: dict[int, dict[str, int]] = {i: {} for i in cs_ids}
     rows = conn.execute(
-        select(ChangesetItem.changeset_id, ChangesetItem.status, func.count()).where(ChangesetItem.changeset_id.in_(list(cs_ids))).group_by(ChangesetItem.changeset_id, ChangesetItem.status)
+        select(ChangesetItem.changeset_id, ChangesetItem.status, func.count())
+        .where(ChangesetItem.changeset_id.in_(list(cs_ids)))
+        .group_by(ChangesetItem.changeset_id, ChangesetItem.status)
     )
     for cs_id, status, n in rows:
         out[cs_id][status] = n
     return out
 
 
-def items_page(conn: Connection, cs_id: int, *, after_id: int, limit: int, statuses: Sequence[str] = ()) -> list[Row[Any]]:
-    stmt = select(ChangesetItem).where(ChangesetItem.changeset_id == cs_id, ChangesetItem.id > after_id).order_by(ChangesetItem.id).limit(limit)
+def items_page(
+    conn: Connection, cs_id: int, *, after_id: int, limit: int, statuses: Sequence[str] = ()
+) -> list[Row[Any]]:
+    stmt = (
+        select(ChangesetItem)
+        .where(ChangesetItem.changeset_id == cs_id, ChangesetItem.id > after_id)
+        .order_by(ChangesetItem.id)
+        .limit(limit)
+    )
     if statuses:
         stmt = stmt.where(ChangesetItem.status.in_(statuses))
     return list(conn.execute(stmt))
 
 
 def set_item(conn: Connection, item_id: int, status: str, error: str | None = None) -> None:
-    conn.execute(update(ChangesetItem).where(ChangesetItem.id == item_id).values(status=status, error=error))
+    conn.execute(
+        update(ChangesetItem).where(ChangesetItem.id == item_id).values(status=status, error=error)
+    )
 
 
 def set_status(conn: Connection, cs_id: int, status: str) -> None:
-    conn.execute(update(Changeset).where(Changeset.id == cs_id).values(status=status, updated_at=datetime.now(UTC)))
+    conn.execute(
+        update(Changeset)
+        .where(Changeset.id == cs_id)
+        .values(status=status, updated_at=datetime.now(UTC))
+    )
 
 
 def delete_changeset(conn: Connection, cs_id: int) -> None:

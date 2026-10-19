@@ -8,7 +8,9 @@ from tests.conftest import Library
 
 def seed(engine: Engine, library: Library, n: int = 25) -> None:
     for i in range(n):
-        library.add(f"Artist/Album/{i:02}.flac", title=f"Song {i}", artists=["Artist"], album="Album")
+        library.add(
+            f"Artist/Album/{i:02}.flac", title=f"Song {i}", artists=["Artist"], album="Album"
+        )
     library.add("Café/Noir/01.mp3", title="Crème brûlée", artists=["Café Tacvba"], album="Noir")
     library.add("Other/x.flac", title="Other", artists=["Someone"], album="Other Album")
     scan(engine, [library.root])
@@ -73,7 +75,9 @@ def test_search_follows_updates_and_deletes(engine: Engine, library: Library) ->
         assert queries.search_tracks(s, "different") == []
 
 
-def test_sorted_listing_is_stable_complete_and_case_insensitive(engine: Engine, library: Library) -> None:
+def test_sorted_listing_is_stable_complete_and_case_insensitive(
+    engine: Engine, library: Library
+) -> None:
     for i, title in enumerate(["banana", "Apple", "cherry", "apple", "Banana", "Cherry"]):
         library.add(f"{i}.flac", title=title, artists=[f"Art{i % 2}"], album="A", track_number=i)
     scan(engine, [library.root])
@@ -83,7 +87,9 @@ def test_sorted_listing_is_stable_complete_and_case_insensitive(engine: Engine, 
         cursor = None
         with Session(engine) as s:
             while True:
-                page = queries.list_tracks(s, cursor=cursor, limit=limit, sort=sort, descending=descending)
+                page = queries.list_tracks(
+                    s, cursor=cursor, limit=limit, sort=sort, descending=descending
+                )
                 out += [t.title for t in page.items]
                 cursor = page.next_cursor
                 if cursor is None:
@@ -92,7 +98,9 @@ def test_sorted_listing_is_stable_complete_and_case_insensitive(engine: Engine, 
     asc = walk("title", False, 2)
     assert [t.lower() for t in asc] == sorted(t.lower() for t in asc) and len(asc) == 6
     assert sorted(walk("title", True, 2)) == sorted(asc)  # every row exactly once
-    assert [t.lower() for t in walk("title", True, 5)] == sorted((t.lower() for t in asc), reverse=True)
+    assert [t.lower() for t in walk("title", True, 5)] == sorted(
+        (t.lower() for t in asc), reverse=True
+    )
     assert len(walk("artist", False, 1)) == 6 and len(walk("track", True, 3)) == 6
 
 
@@ -116,7 +124,15 @@ def test_sorted_pages_use_the_index_not_a_full_sort(engine: Engine, library: Lib
 
     seed(engine, library, 5)
     with engine.connect() as conn:
-        plan = " ".join(r[3] for r in conn.execute(text("EXPLAIN QUERY PLAN SELECT id FROM tracks ORDER BY title COLLATE NOCASE, id LIMIT 10")))
+        plan = " ".join(
+            r[3]
+            for r in conn.execute(
+                text(
+                    "EXPLAIN QUERY PLAN SELECT id FROM tracks "
+                    "ORDER BY title COLLATE NOCASE, id LIMIT 10"
+                )
+            )
+        )
     assert "ix_tracks_title_ci" in plan and "TEMP B-TREE" not in plan
 
 
@@ -130,7 +146,9 @@ def test_artists_group_with_counts_and_paginate(engine: Engine, library: Library
     assert first.next_cursor and rest.next_cursor is None
 
 
-def test_length_and_added_are_stored_sortable_and_survive_a_rescan(engine: Engine, library: Library) -> None:
+def test_length_and_added_are_stored_sortable_and_survive_a_rescan(
+    engine: Engine, library: Library
+) -> None:
     seed(engine, library, 5)
     with Session(engine) as s:
         first = queries.list_tracks(s, sort="length").items

@@ -41,7 +41,9 @@ class NavidromeClient:
     ) -> None:
         self._user = user
         self._password = password
-        self._http = httpx.Client(base_url=url.rstrip("/"), timeout=timeout, transport=transport, follow_redirects=True)
+        self._http = httpx.Client(
+            base_url=url.rstrip("/"), timeout=timeout, transport=transport, follow_redirects=True
+        )
 
     @classmethod
     def from_settings(cls, settings: Settings) -> "NavidromeClient | None":
@@ -105,7 +107,9 @@ class RescanNotifier:
         settings: Callable[[], Settings],
         *,
         max_wait: float = 60.0,
-        client_factory: Callable[[Settings], NavidromeClient | None] = NavidromeClient.from_settings,
+        client_factory: Callable[
+            [Settings], NavidromeClient | None
+        ] = NavidromeClient.from_settings,
     ) -> None:
         self._settings = settings
         self._max_wait = max_wait
@@ -125,7 +129,9 @@ class RescanNotifier:
                 self._timer.cancel()
             else:
                 self._first = now
-            delay = max(0.0, min(settings.rescan_debounce_seconds, self._first + self._max_wait - now))
+            delay = max(
+                0.0, min(settings.rescan_debounce_seconds, self._first + self._max_wait - now)
+            )
             self._timer = threading.Timer(delay, self._fire)
             self._timer.daemon = True
             self._timer.start()

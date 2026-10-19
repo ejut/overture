@@ -11,7 +11,9 @@ from overture.db.repositories import jobs as repo
 wake = threading.Event()
 
 
-def enqueue(engine: Engine, kind: str, params: dict[str, Any] | None = None) -> tuple[dict[str, Any], bool]:
+def enqueue(
+    engine: Engine, kind: str, params: dict[str, Any] | None = None
+) -> tuple[dict[str, Any], bool]:
     """Queue a job. If an identical job (same kind and params) is already queued or running,
     return that one instead. Returns (job, created)."""
     params = params or {}
@@ -31,7 +33,9 @@ def get(engine: Engine, job_id: int) -> dict[str, Any] | None:
     return dict(row._mapping) if row else None
 
 
-def list_jobs(engine: Engine, *, before_id: int | None = None, limit: int = 50, active_only: bool = False) -> list[dict[str, Any]]:
+def list_jobs(
+    engine: Engine, *, before_id: int | None = None, limit: int = 50, active_only: bool = False
+) -> list[dict[str, Any]]:
     with engine.connect() as conn:
         rows = repo.list_page(conn, before_id, limit, repo.ACTIVE if active_only else ())
     return [dict(r._mapping) for r in rows]

@@ -70,8 +70,18 @@ def test_upgrade_keeps_existing_data(tmp_path: Path) -> None:
                 "VALUES ('/m/a.flac', 1, 2, '{}', 'Crème brûlée', '', '', '', '', '', '/m')"
             )
         )
-        conn.execute(text("INSERT INTO changesets (label, status, created_at, updated_at) VALUES ('x', 'applied', '2026-01-01', '2026-01-01')"))
-        conn.execute(text("INSERT INTO changeset_items (changeset_id, path, patch, before, status) VALUES (1, '/m/a.flac', '{}', '{}', 'applied')"))
+        conn.execute(
+            text(
+                "INSERT INTO changesets (label, status, created_at, updated_at) "
+                "VALUES ('x', 'applied', '2026-01-01', '2026-01-01')"
+            )
+        )
+        conn.execute(
+            text(
+                "INSERT INTO changeset_items (changeset_id, path, patch, before, status) "
+                "VALUES (1, '/m/a.flac', '{}', '{}', 'applied')"
+            )
+        )
     migrate.upgrade(engine)
     with engine.connect() as conn:
         row = conn.execute(text("SELECT path, size, device, inode FROM tracks")).one()

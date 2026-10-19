@@ -32,7 +32,9 @@ def stage(engine: Engine, lib: Library, *names: str) -> int:
     return cs.stage(engine, patches, [lib.root])
 
 
-def test_apply_backs_up_the_original_file_byte_for_byte(engine: Engine, lib: Library, tmp_path: Path) -> None:
+def test_apply_backs_up_the_original_file_byte_for_byte(
+    engine: Engine, lib: Library, tmp_path: Path
+) -> None:
     f = lib.root / "A/1.flac"
     original = f.read_bytes()
     backups = store(lib, tmp_path)
@@ -52,7 +54,9 @@ def test_backup_is_a_hard_link_when_possible(engine: Engine, lib: Library, tmp_p
     assert copy.stat().st_ino == inode and f.stat().st_ino != inode  # the rewrite got a new inode
 
 
-def test_falls_back_to_copying_across_filesystems(engine: Engine, lib: Library, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_falls_back_to_copying_across_filesystems(
+    engine: Engine, lib: Library, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     def no_link(src: object, dst: object) -> None:
         raise OSError(18, "Invalid cross-device link")
 
@@ -64,7 +68,9 @@ def test_falls_back_to_copying_across_filesystems(engine: Engine, lib: Library, 
     assert copy.read_bytes() == original and copy.stat().st_ino != f.stat().st_ino
 
 
-def test_a_failed_backup_stops_the_write(engine: Engine, lib: Library, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_failed_backup_stops_the_write(
+    engine: Engine, lib: Library, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     backups = store(lib, tmp_path)
 
     def boom(*a: object, **k: object) -> None:
@@ -87,7 +93,9 @@ def test_retrying_an_apply_keeps_the_first_original(lib: Library, tmp_path: Path
     assert backups.backup(7, f) == first and read_tags(first).title == "One"
 
 
-def test_restore_puts_originals_back_and_prune_removes_old_backups(engine: Engine, lib: Library, tmp_path: Path) -> None:
+def test_restore_puts_originals_back_and_prune_removes_old_backups(
+    engine: Engine, lib: Library, tmp_path: Path
+) -> None:
     f1, f2 = lib.root / "A/1.flac", lib.root / "A/2.mp3"
     originals = {f: f.read_bytes() for f in (f1, f2)}
     backups = store(lib, tmp_path, keep=1)

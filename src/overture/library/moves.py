@@ -42,7 +42,9 @@ def _unique(items: Mapping[str, Any], key: Any) -> dict[Hashable, str]:
     return {k: paths[0] for k, paths in groups.items() if len(paths) == 1}
 
 
-def detect_moves(removed: Mapping[str, IndexedRow], added: Mapping[str, FileInfo]) -> dict[str, str]:
+def detect_moves(
+    removed: Mapping[str, IndexedRow], added: Mapping[str, FileInfo]
+) -> dict[str, str]:
     """Pair vanished index rows with new files. Returns {old_path: new_path}."""
     pairs: dict[str, str] = {}
 

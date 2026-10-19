@@ -196,7 +196,9 @@ def test_changing_own_password_signs_out_other_sessions(make_client) -> None:  #
         json={"current_password": "wrong-wrong", "new_password": "a brand new one"},
     )
     assert r.status_code == 403
-    r = c.post("/api/auth/password", headers=CSRF, json={"current_password": PW, "new_password": "short"})
+    r = c.post(
+        "/api/auth/password", headers=CSRF, json={"current_password": PW, "new_password": "short"}
+    )
     assert r.status_code == 422
     r = c.post(
         "/api/auth/password",
@@ -216,16 +218,31 @@ def test_user_management_guards(make_client) -> None:  # type: ignore[no-untyped
     setup_admin(c)
     admin_id = c.get("/api/auth/me").json()["id"]
     vera = add_user(c, "Vera")
-    assert c.post("/api/users", headers=CSRF, json={"username": "vera", "password": PW}).status_code == 409
-    assert c.post("/api/users", headers=CSRF, json={"username": "x", "password": "short"}).status_code == 422
-    assert c.post("/api/users", headers=CSRF, json={"username": "x", "password": PW, "role": "root"}).status_code == 422
+    assert (
+        c.post("/api/users", headers=CSRF, json={"username": "vera", "password": PW}).status_code
+        == 409
+    )
+    assert (
+        c.post("/api/users", headers=CSRF, json={"username": "x", "password": "short"}).status_code
+        == 422
+    )
+    assert (
+        c.post(
+            "/api/users", headers=CSRF, json={"username": "x", "password": PW, "role": "root"}
+        ).status_code
+        == 422
+    )
     assert [u["username"] for u in c.get("/api/users").json()] == ["admin", "vera"]
 
     assert c.delete(f"/api/users/{admin_id}", headers=CSRF).status_code == 400  # not yourself
-    assert c.patch(f"/api/users/{admin_id}", headers=CSRF, json={"role": "viewer"}).status_code == 409
+    assert (
+        c.patch(f"/api/users/{admin_id}", headers=CSRF, json={"role": "viewer"}).status_code == 409
+    )
     assert c.patch("/api/users/999", headers=CSRF, json={"role": "viewer"}).status_code == 404
     assert c.patch(f"/api/users/{vera}", headers=CSRF, json={"role": "admin"}).status_code == 204
-    assert c.patch(f"/api/users/{admin_id}", headers=CSRF, json={"role": "viewer"}).status_code == 204
+    assert (
+        c.patch(f"/api/users/{admin_id}", headers=CSRF, json={"role": "viewer"}).status_code == 204
+    )
 
 
 def test_deleting_or_resetting_a_user_kills_their_sessions(make_client) -> None:  # type: ignore[no-untyped-def]
@@ -235,7 +252,12 @@ def test_deleting_or_resetting_a_user_kills_their_sessions(make_client) -> None:
     v = TestClient(c.app)
     login(v, "vera")
     assert v.get("/api/tracks").status_code == 200
-    assert c.patch(f"/api/users/{vera_id}", headers=CSRF, json={"password": "reset by admin!"}).status_code == 204
+    assert (
+        c.patch(
+            f"/api/users/{vera_id}", headers=CSRF, json={"password": "reset by admin!"}
+        ).status_code
+        == 204
+    )
     assert v.get("/api/tracks").status_code == 401
     login(v, "vera", "reset by admin!")
     assert v.get("/api/tracks").status_code == 200
@@ -267,7 +289,9 @@ def test_security_headers_are_set(make_client) -> None:  # type: ignore[no-untyp
     assert "frame-ancestors 'none'" in r.headers["content-security-policy"]
 
 
-def test_disabled_auth_means_everyone_is_admin(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_disabled_auth_means_everyone_is_admin(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setenv("OVERTURE_DATA_DIR", str(tmp_path / "data"))
     get_settings.cache_clear()
     get_engine.cache_clear()
@@ -286,7 +310,9 @@ def test_disabled_auth_means_everyone_is_admin(tmp_path: Path, monkeypatch: pyte
         get_engine.cache_clear()
 
 
-def test_cli_user_management(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys, io=None) -> None:  # type: ignore[no-untyped-def]
+def test_cli_user_management(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys, io=None
+) -> None:  # type: ignore[no-untyped-def]
     import io as iomod
 
     from overture.cli import main

@@ -34,7 +34,10 @@ class AlbumConsistency(Check):
 
     name = "album_consistency"
     title = "Inconsistent albums"
-    description = "Tracks of one album with different dates, titles or album artists. Fix: use the most common value."
+    description = (
+        "Tracks of one album with different dates, titles or album artists. "
+        "Fix: use the most common value."
+    )
     fixable = True
 
     _FIELDS = {"date": "date", "album": "title", "album_artists": "album artist"}
@@ -60,7 +63,9 @@ class AlbumConsistency(Check):
                 counts: dict[Any, int] = defaultdict(int)
                 for v in values:
                     counts[v] += 1
-                detail = ", ".join(f"{_show(v)} ({c})" for v, c in sorted(counts.items(), key=lambda kv: -kv[1]))
+                detail = ", ".join(
+                    f"{_show(v)} ({c})" for v, c in sorted(counts.items(), key=lambda kv: -kv[1])
+                )
                 value = list(best) if isinstance(best, tuple) else best
                 album = tracks[0].tags.get("album") or album_key
                 yield Finding(
@@ -69,7 +74,9 @@ class AlbumConsistency(Check):
                     f"Album {album!r}: {label} varies: {detail}",
                     f"album_consistency:{album_key}:{fld}",
                     [t.id for t in (outliers if clear else tracks)],
-                    [{"track_id": t.id, "set": {fld: value}, "clear": []} for t in outliers] if clear else None,
+                    [{"track_id": t.id, "set": {fld: value}, "clear": []} for t in outliers]
+                    if clear
+                    else None,
                 )
 
 
@@ -85,7 +92,9 @@ class TrackNumbers(Check):
 
     def observe(self, row: Row) -> Iterable[Finding]:
         if row.tags.get("track_number"):
-            self._discs[(row.album_key, row.tags.get("disc_number") or 1)].append(_T(row.id, row.tags))
+            self._discs[(row.album_key, row.tags.get("disc_number") or 1)].append(
+                _T(row.id, row.tags)
+            )
         return ()
 
     def finish(self) -> Iterable[Finding]:
@@ -141,7 +150,10 @@ class CompilationFlag(Check):
 
     name = "compilation_flag"
     title = "Unmarked compilations"
-    description = "Albums whose tracks are by many different artists but carry no compilation flag or 'Various Artists' album artist. Fix: set both."
+    description = (
+        "Albums whose tracks are by many different artists but carry no compilation flag or "
+        "'Various Artists' album artist. Fix: set both."
+    )
     fixable = True
 
     MIN_TRACKS = 4
@@ -163,7 +175,9 @@ class CompilationFlag(Check):
             if any(t.tags.get("compilation") for t in tracks):
                 continue
             artists = {normalize_key(t.tags["artists"][0]) for t in tracks if t.tags.get("artists")}
-            album_artists = {normalize_key(a) for t in tracks for a in (t.tags.get("album_artists") or [])}
+            album_artists = {
+                normalize_key(a) for t in tracks for a in (t.tags.get("album_artists") or [])
+            }
             if "various artists" in album_artists or len(album_artists) == 1:
                 continue  # already handled, or a single explicit album artist
             if len(artists) < max(3, 0.6 * len(tracks)):
@@ -172,7 +186,8 @@ class CompilationFlag(Check):
             yield Finding(
                 self.name,
                 "info",
-                f"Album {name!r} has {len(artists)} different artists across {len(tracks)} tracks but is not marked as a compilation",
+                f"Album {name!r} has {len(artists)} different artists across {len(tracks)} tracks "
+                "but is not marked as a compilation",
                 f"compilation_flag:{album_key}",
                 [t.id for t in tracks],
                 [

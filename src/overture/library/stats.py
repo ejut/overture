@@ -36,7 +36,10 @@ def library_stats(engine: Engine, *, use_cache: bool = True) -> dict[str, Any]:
         return hit[1]
 
     formats = case(
-        *[(func.lower(Track.path).like(f"%{ext}"), ext.lstrip(".")) for ext in sorted(SUPPORTED_EXTENSIONS)],
+        *[
+            (func.lower(Track.path).like(f"%{ext}"), ext.lstrip("."))
+            for ext in sorted(SUPPORTED_EXTENSIONS)
+        ],
         else_="other",
     )
     decade = func.substr(func.json_extract(Track.tags, "$.date"), 1, 3)
@@ -50,9 +53,23 @@ def library_stats(engine: Engine, *, use_cache: bool = True) -> dict[str, Any]:
                 *[func.coalesce(func.sum(_missing(f)), 0) for f in _MISSING_FIELDS],
             )
         ).one()
-        by_format = conn.execute(select(formats, func.count(), func.coalesce(func.sum(Track.size), 0)).group_by(formats).order_by(func.count().desc())).all()
-        by_decade = conn.execute(select(decade, func.count()).where(decade.is_not(None)).group_by(decade).order_by(decade)).all()
-        genres = conn.execute(text("SELECT value, count(*) AS n FROM tracks, json_each(tracks.tags, '$.genres') GROUP BY value ORDER BY n DESC, value LIMIT 12")).all()
+        by_format = conn.execute(
+            select(formats, func.count(), func.coalesce(func.sum(Track.size), 0))
+            .group_by(formats)
+            .order_by(func.count().desc())
+        ).all()
+        by_decade = conn.execute(
+            select(decade, func.count())
+            .where(decade.is_not(None))
+            .group_by(decade)
+            .order_by(decade)
+        ).all()
+        genres = conn.execute(
+            text(
+                "SELECT value, count(*) AS n FROM tracks, json_each(tracks.tags, '$.genres') "
+                "GROUP BY value ORDER BY n DESC, value LIMIT 12"
+            )
+        ).all()
 
     tracks, albums, artists, size, *missing = totals
     stats = {

@@ -50,7 +50,9 @@ def test_noop_patch_is_unchanged(engine: Engine, lib: Library) -> None:
         cs.apply(engine, cs_id)
 
 
-def test_stage_rejects_everything_on_any_error(engine: Engine, lib: Library, tmp_path: Path) -> None:
+def test_stage_rejects_everything_on_any_error(
+    engine: Engine, lib: Library, tmp_path: Path
+) -> None:
     good = patch(lib.root / "A/1.flac", title="X")
     with pytest.raises(cs.StageError) as exc:
         stage(
@@ -194,13 +196,17 @@ def test_failed_write_leaves_file_and_marks_item(engine: Engine, lib: Library) -
 
 
 def test_progress_callback(engine: Engine, lib: Library) -> None:
-    cs_id = stage(engine, lib, patch(lib.root / "A/1.flac", title="x"), patch(lib.root / "A/2.mp3", title="y"))
+    cs_id = stage(
+        engine, lib, patch(lib.root / "A/1.flac", title="x"), patch(lib.root / "A/2.mp3", title="y")
+    )
     seen: list[tuple[int, int]] = []
     cs.apply(engine, cs_id, on_progress=lambda d, t: seen.append((d, t)))
     assert seen == [(1, 2), (2, 2)]
 
 
-def test_a_corrupt_file_fails_its_item_but_not_the_whole_apply(engine: Engine, lib: Library) -> None:
+def test_a_corrupt_file_fails_its_item_but_not_the_whole_apply(
+    engine: Engine, lib: Library
+) -> None:
     f1, f2 = lib.root / "A/1.flac", lib.root / "A/2.mp3"
     cs_id = stage(engine, lib, patch(f1, title="Uno"), patch(f2, title="Dos"))
     f1.write_bytes(b"this is not a flac file at all")  # corrupted after staging

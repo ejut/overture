@@ -7,7 +7,9 @@ from overture.api.deps import current_user, require_admin, settings_dep
 from overture.config import Settings
 from overture.integrations.navidrome import NavidromeClient, NavidromeError, RescanNotifier
 
-router = APIRouter(prefix="/integrations/navidrome", tags=["integrations"], dependencies=[Depends(current_user)])
+router = APIRouter(
+    prefix="/integrations/navidrome", tags=["integrations"], dependencies=[Depends(current_user)]
+)
 
 
 class RescanOut(BaseModel):

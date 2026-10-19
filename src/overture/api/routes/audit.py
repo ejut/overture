@@ -118,8 +118,12 @@ def findings(
     """Findings of the last audit, filterable by check and severity (`dismissed=true` lists the
     dismissed ones)."""
     with engine.connect() as conn:
-        rows = repo.list_page(conn, check=check, severity=severity, dismissed=dismissed, after_id=after, limit=limit)
-    return FindingPage(items=[_finding(r) for r in rows], next_after=rows[-1].id if len(rows) == limit else None)
+        rows = repo.list_page(
+            conn, check=check, severity=severity, dismissed=dismissed, after_id=after, limit=limit
+        )
+    return FindingPage(
+        items=[_finding(r) for r in rows], next_after=rows[-1].id if len(rows) == limit else None
+    )
 
 
 def _get(engine: Engine, finding_id: int) -> Any:
@@ -130,7 +134,9 @@ def _get(engine: Engine, finding_id: int) -> Any:
     return row
 
 
-@router.post("/findings/{finding_id}/dismiss", status_code=204, dependencies=[Depends(require_admin)])
+@router.post(
+    "/findings/{finding_id}/dismiss", status_code=204, dependencies=[Depends(require_admin)]
+)
 def dismiss(finding_id: int, engine: Engine = Depends(engine_dep)) -> None:
     """Hide a finding; it stays hidden across audit runs."""
     row = _get(engine, finding_id)
@@ -138,7 +144,9 @@ def dismiss(finding_id: int, engine: Engine = Depends(engine_dep)) -> None:
         repo.dismiss(conn, row.fingerprint)
 
 
-@router.post("/findings/{finding_id}/restore", status_code=204, dependencies=[Depends(require_admin)])
+@router.post(
+    "/findings/{finding_id}/restore", status_code=204, dependencies=[Depends(require_admin)]
+)
 def restore(finding_id: int, engine: Engine = Depends(engine_dep)) -> None:
     """Show a dismissed finding again."""
     row = _get(engine, finding_id)
@@ -162,7 +170,9 @@ def stage_one(
     return _stage(engine, settings, [row], f"Fix: {row.message[:60]}")
 
 
-@router.post("/stage", response_model=ChangesetOut, status_code=201, dependencies=[Depends(require_admin)])
+@router.post(
+    "/stage", response_model=ChangesetOut, status_code=201, dependencies=[Depends(require_admin)]
+)
 def stage_check(
     body: BulkStage,
     engine: Engine = Depends(engine_dep),

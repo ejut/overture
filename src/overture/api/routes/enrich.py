@@ -138,7 +138,9 @@ def candidates(
     ]
 
 
-@router.post("/stage", response_model=StageOut, status_code=201, dependencies=[Depends(require_admin)])
+@router.post(
+    "/stage", response_model=StageOut, status_code=201, dependencies=[Depends(require_admin)]
+)
 def stage(
     body: StageIn,
     engine: Engine = Depends(engine_dep),
@@ -147,7 +149,9 @@ def stage(
 ) -> StageOut:
     """Stage the chosen release's data for the album's matched tracks as a changeset."""
     try:
-        staged = enrich.stage_match(engine, client, settings.library_roots, body.album_key, body.release_id, body.fields)
+        staged = enrich.stage_match(
+            engine, client, settings.library_roots, body.album_key, body.release_id, body.fields
+        )
         summary = changes.summary(engine, staged.changeset_id)
     except changes.StageError as exc:
         raise HTTPException(422, [{"path": p, "error": e} for p, e in exc.errors]) from exc
@@ -185,8 +189,12 @@ class AcceptIn(BaseModel):
     fields: list[str] = list(enrich.BULK_FIELDS)
 
 
-@router.post("/suggest", response_model=JobOut, status_code=202, dependencies=[Depends(require_admin)])
-def suggest(engine: Engine = Depends(engine_dep), settings: Settings = Depends(settings_dep)) -> JobOut:
+@router.post(
+    "/suggest", response_model=JobOut, status_code=202, dependencies=[Depends(require_admin)]
+)
+def suggest(
+    engine: Engine = Depends(engine_dep), settings: Settings = Depends(settings_dep)
+) -> JobOut:
     """Start a background lookup of confident MusicBrainz matches for albums without a release id.
 
     Slow (about a second per request, a few requests per album) and resumable; nothing is written
@@ -211,7 +219,9 @@ def suggestions(
         rows = suggestions_repo.list_page(conn, status=status, after_id=after, limit=limit)
         counts = suggestions_repo.counts(conn)
     return SuggestionPage(
-        items=[SuggestionOut(**{k: r._mapping[k] for k in SuggestionOut.model_fields}) for r in rows],
+        items=[
+            SuggestionOut(**{k: r._mapping[k] for k in SuggestionOut.model_fields}) for r in rows
+        ],
         next_after=rows[-1].id if len(rows) == limit else None,
         counts=counts,
     )
@@ -289,7 +299,9 @@ def artist_info(
     """What MusicBrainz knows about one of the library's artists (type, country, active years,
     genres, links to Wikipedia and others). Matched by exact name; `found` is false when
     MusicBrainz has no artist with that name. Contacts MusicBrainz (cached)."""
-    name = session.execute(select(func.min(Track.album_artist)).where(Track.artist_key == artist_key)).scalar_one()
+    name = session.execute(
+        select(func.min(Track.album_artist)).where(Track.artist_key == artist_key)
+    ).scalar_one()
     if not name:
         raise HTTPException(404, "no such artist")
     try:

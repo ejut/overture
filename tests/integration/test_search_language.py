@@ -36,7 +36,9 @@ def lib(library: Library, engine: Engine) -> Library:
         genres=["Electronic"],
         track_number=1,
     )
-    library.add("c/1.opus", title="So What", artists=["Miles Davis"], album="Kind of Blue", date="1959")
+    library.add(
+        "c/1.opus", title="So What", artists=["Miles Davis"], album="Kind of Blue", date="1959"
+    )
     library.add("c/2.m4a", title="Air Mail", artists=["Someone"], album="Radiohead Tribute")
     scan(engine, [library.root])
     return library
@@ -82,7 +84,9 @@ def test_year_genre_format_filters(engine: Engine, lib: Library) -> None:
 def test_has_missing_and_negation(engine: Engine, lib: Library) -> None:
     assert titles(engine, "missing:genre") == ["Air Mail", "So What"]
     assert titles(engine, "has:genre year:1997") == ["Airbag", "Hunter", "Paranoid Android"]
-    assert titles(engine, "missing:cover") == sorted(["Airbag", "Paranoid Android", "Hunter", "So What", "Air Mail"])
+    assert titles(engine, "missing:cover") == sorted(
+        ["Airbag", "Paranoid Android", "Hunter", "So What", "Air Mail"]
+    )
     assert titles(engine, "has:cover") == []
     assert titles(engine, "year:1997 -genre:rock") == ["Hunter"]
     assert titles(engine, "-format:flac artist:radiohead") == ["Paranoid Android"]
@@ -101,7 +105,9 @@ def test_bad_filters_are_reported_not_guessed(engine: Engine, lib: Library) -> N
             queries.search_tracks(s, q)
 
 
-def test_unknown_prefixes_are_plain_text_and_hostile_input_is_inert(engine: Engine, lib: Library) -> None:
+def test_unknown_prefixes_are_plain_text_and_hostile_input_is_inert(
+    engine: Engine, lib: Library
+) -> None:
     assert titles(engine, "foo:bar") == []
     for hostile in (
         '"; DROP TABLE tracks; --',
@@ -121,7 +127,9 @@ def test_unknown_prefixes_are_plain_text_and_hostile_input_is_inert(engine: Engi
 
 def test_parser_output_shape() -> None:
     p = search.parse('artist:"the beatles" abbey road -has:cover year:1969')
-    assert p.fts == 'artist : "the beatles" "abbey"* "road"*' and len(p.filters) == 2 and not p.errors
+    assert (
+        p.fts == 'artist : "the beatles" "abbey"* "road"*' and len(p.filters) == 2 and not p.errors
+    )
     assert search.parse("albumartist:bjork").fts == 'album_artist : "bjork"*'
     assert search.parse("").fts is None and search.parse("-x").fts == '"x"*'
 
@@ -132,7 +140,9 @@ def test_search_api_reports_filter_errors(client, tmp_path, monkeypatch) -> None
     assert client.get("/api/search", params={"q": "has:cover"}).status_code == 200
 
 
-def test_search_pages_are_exact_for_ranked_and_filter_only_queries(engine: Engine, library: Library) -> None:
+def test_search_pages_are_exact_for_ranked_and_filter_only_queries(
+    engine: Engine, library: Library
+) -> None:
     for i in range(25):
         library.add(f"{i:02d}.flac", title=f"Song {i % 5}", artists=["Band"], album=f"Album {i}")
     scan(engine, [library.root])
@@ -158,4 +168,7 @@ def test_search_pages_are_exact_for_ranked_and_filter_only_queries(engine: Engin
         with pytest.raises(ValueError):
             queries.search_page(s, "missing:cover", cursor="bogus")
         text_cursor = queries.search_page(s, "song", limit=3).next_cursor
-        assert text_cursor and len(queries.search_page(s, "song", cursor=text_cursor, limit=3).items) == 3
+        assert (
+            text_cursor
+            and len(queries.search_page(s, "song", cursor=text_cursor, limit=3).items) == 3
+        )

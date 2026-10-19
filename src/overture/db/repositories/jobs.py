@@ -23,7 +23,9 @@ def get(conn: Connection, job_id: int) -> Row[Any] | None:
     return conn.execute(select(Job).where(Job.id == job_id)).first()
 
 
-def list_page(conn: Connection, before_id: int | None, limit: int, statuses: tuple[str, ...] = ()) -> list[Row[Any]]:
+def list_page(
+    conn: Connection, before_id: int | None, limit: int, statuses: tuple[str, ...] = ()
+) -> list[Row[Any]]:
     stmt = select(Job).order_by(Job.id.desc()).limit(limit)
     if before_id is not None:
         stmt = stmt.where(Job.id < before_id)
@@ -40,10 +42,18 @@ def active(conn: Connection, kinds: tuple[str, ...]) -> list[Row[Any]]:
 def claim_next(conn: Connection) -> Row[Any] | None:
     """Atomically move the oldest queued job to running."""
     while True:
-        row = conn.execute(select(Job).where(Job.status == "queued").order_by(Job.id).limit(1)).first()
+        row = conn.execute(
+            select(Job).where(Job.status == "queued").order_by(Job.id).limit(1)
+        ).first()
         if row is None:
             return None
-        claimed = conn.execute(update(Job).where(Job.id == row.id, Job.status == "queued").values(status="running", started_at=_now(), attempts=Job.attempts + 1, progress=0, total=0))
+        claimed = conn.execute(
+            update(Job)
+            .where(Job.id == row.id, Job.status == "queued")
+            .values(
+                status="running", started_at=_now(), attempts=Job.attempts + 1, progress=0, total=0
+            )
+        )
         if claimed.rowcount:
             return get(conn, row.id)
 
@@ -62,7 +72,11 @@ def finish(
     result: dict[str, Any] | None = None,
     error: str | None = None,
 ) -> None:
-    conn.execute(update(Job).where(Job.id == job_id).values(status=status, result=result, error=error, finished_at=_now()))
+    conn.execute(
+        update(Job)
+        .where(Job.id == job_id)
+        .values(status=status, result=result, error=error, finished_at=_now())
+    )
 
 
 def request_cancel(conn: Connection, job_id: int) -> str | None:
@@ -84,13 +98,17 @@ def recover_interrupted(conn: Connection, max_attempts: int) -> int:
         if attempts >= max_attempts:
             finish(conn, job_id, "failed", error="interrupted by restart too many times")
         else:
-            conn.execute(update(Job).where(Job.id == job_id).values(status="queued", cancel_requested=False))
+            conn.execute(
+                update(Job).where(Job.id == job_id).values(status="queued", cancel_requested=False)
+            )
     return len(stuck)
 
 
 def prune_finished(conn: Connection, keep: int = 500) -> int:
     """Delete the oldest finished jobs beyond the newest `keep` (history is for diagnosis)."""
-    cutoff = conn.execute(select(Job.id).where(Job.status.in_(TERMINAL)).order_by(Job.id.desc()).offset(keep).limit(1)).scalar()
+    cutoff = conn.execute(
+        select(Job.id).where(Job.status.in_(TERMINAL)).order_by(Job.id.desc()).offset(keep).limit(1)
+    ).scalar()
     if cutoff is None:
         return 0
     deleted = conn.execute(delete(Job).where(Job.status.in_(TERMINAL), Job.id <= cutoff))

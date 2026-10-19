@@ -47,19 +47,31 @@ class ScoredCandidate:
 def require_identity(settings: Settings) -> None:
     ua = settings.musicbrainz_user_agent
     if "@" not in ua and "http" not in ua or "you@example.com" in ua:
-        raise EnrichError('MusicBrainz requires contact details: set OVERTURE_MUSICBRAINZ_USER_AGENT to something like "Overture/0.1 (you@yourdomain.example)"')
+        raise EnrichError(
+            "MusicBrainz requires contact details: set OVERTURE_MUSICBRAINZ_USER_AGENT to "
+            'something like "Overture/0.1 (you@yourdomain.example)"'
+        )
 
 
 def _album_tracks(engine: Engine, album_key: str) -> list[Any]:
     with engine.connect() as conn:
-        rows = conn.execute(select(Track.id, Track.path, Track.folder, Track.tags).where(Track.album_key == album_key)).all()
+        rows = conn.execute(
+            select(Track.id, Track.path, Track.folder, Track.tags).where(
+                Track.album_key == album_key
+            )
+        ).all()
     if not rows:
         raise EnrichError(f"no tracks for album {album_key!r}")
     return list(rows)
 
 
 def _local(rows: Sequence[Any]) -> list[LocalTrack]:
-    return [LocalTrack(r.id, r.tags.get("title") or "", r.tags.get("track_number"), r.tags.get("disc_number")) for r in rows]
+    return [
+        LocalTrack(
+            r.id, r.tags.get("title") or "", r.tags.get("track_number"), r.tags.get("disc_number")
+        )
+        for r in rows
+    ]
 
 
 _BRACKETED = re.compile(r"\s*[\[(][^\])]*[\])]\s*")
@@ -113,7 +125,9 @@ def guess_search(rows: Sequence[Any], roots: Sequence[Path] = ()) -> tuple[str, 
     artists.pop("", None)
     folder = Path(rows[0].folder)
     folder_artist, folder_album, folder_year = parse_folder_name(folder.name)
-    years = Counter((r.tags.get("date") or "")[:4] for r in rows if (r.tags.get("date") or "")[:4].isdigit())
+    years = Counter(
+        (r.tags.get("date") or "")[:4] for r in rows if (r.tags.get("date") or "")[:4].isdigit()
+    )
     year = years.most_common(1)[0][0] if years else (folder_year or "")
     album = albums.most_common(1)[0][0] if albums else folder_album
     if artists:
@@ -127,7 +141,9 @@ def guess_search(rows: Sequence[Any], roots: Sequence[Path] = ()) -> tuple[str, 
     return artist, album, year
 
 
-def guess_for_album(engine: Engine, album_key: str, roots: Sequence[Path] = ()) -> tuple[str, str, str]:
+def guess_for_album(
+    engine: Engine, album_key: str, roots: Sequence[Path] = ()
+) -> tuple[str, str, str]:
     return guess_search(_album_tracks(engine, album_key), roots)
 
 
@@ -158,7 +174,11 @@ def find_candidates(
     candidates = client.search_releases(artist, album)
     if year:
         known = {c.id for c in candidates}
-        candidates += [c for c in client.search_releases(artist, album, limit=10, year=year) if c.id not in known]
+        candidates += [
+            c
+            for c in client.search_releases(artist, album, limit=10, year=year)
+            if c.id not in known
+        ]
 
     def year_bonus(c: Candidate) -> float:
         return YEAR_BONUS if year and (c.date or "").startswith(year) else 0.0
@@ -170,13 +190,21 @@ def find_candidates(
         if i < detail:
             cand.release = client.get_release(cand.id)
         a = assess(local, cand, cand.release)
-        out.append(ScoredCandidate(cand, a.matched, a.total, cand.release is not None, a.score + year_bonus(cand)))
+        out.append(
+            ScoredCandidate(
+                cand, a.matched, a.total, cand.release is not None, a.score + year_bonus(cand)
+            )
+        )
     # Releases whose tracks were actually compared come first (an estimate is optimistic), best
     # fit within each group; among equals the earliest release.
-    return sorted(out, key=lambda s: (not s.checked, -s.fit, s.candidate.date or "9999"))[:RESULT_LIMIT]
+    return sorted(out, key=lambda s: (not s.checked, -s.fit, s.candidate.date or "9999"))[
+        :RESULT_LIMIT
+    ]
 
 
-def _patch_for(row: Any, release: Release, remote: ReleaseTrack, fields: Sequence[str]) -> dict[str, Any]:
+def _patch_for(
+    row: Any, release: Release, remote: ReleaseTrack, fields: Sequence[str]
+) -> dict[str, Any]:
     values: dict[str, Any] = {}
     if "ids" in fields:
         values["musicbrainz_albumid"] = release.id
@@ -235,7 +263,11 @@ def _album_patches(
     patches = []
     for row in rows:
         remote = mapping.get(row.id)
-        values = _patch_for(row, release, remote, fields) if remote is not None else _album_level(release, fields, common)
+        values = (
+            _patch_for(row, release, remote, fields)
+            if remote is not None
+            else _album_level(release, fields, common)
+        )
         if values:
             patches.append(TagPatch(path=Path(os.fspath(row.path)), set=values))
     return patches, release, len(mapping), len(rows) - len(mapping)
@@ -274,7 +306,9 @@ def stage_match(
     fields: Sequence[str],
 ) -> StagedMatch:
     _check_fields(fields)
-    patches, release, matched, unmatched = _album_patches(engine, client, album_key, release_id, fields)
+    patches, release, matched, unmatched = _album_patches(
+        engine, client, album_key, release_id, fields
+    )
     if not matched:
         raise EnrichError("none of the tracks could be matched to that release")
     cs_id = changes.stage(engine, patches, roots, label=f"MusicBrainz: {release.title}")
@@ -293,11 +327,15 @@ def stage_matches(
     patches: list[TagPatch] = []
     matched = unmatched = 0
     for album_key, release_id in matches:
-        album_patches, _, found, missed = _album_patches(engine, client, album_key, release_id, fields)
+        album_patches, _, found, missed = _album_patches(
+            engine, client, album_key, release_id, fields
+        )
         patches += album_patches
         matched += found
         unmatched += missed
     if not matched:
         raise EnrichError("none of the tracks could be matched")
-    cs_id = changes.stage(engine, patches, roots, label=f"MusicBrainz: {len(matches)} albums (accepted suggestions)")
+    cs_id = changes.stage(
+        engine, patches, roots, label=f"MusicBrainz: {len(matches)} albums (accepted suggestions)"
+    )
     return StagedMatch(cs_id, matched, unmatched)

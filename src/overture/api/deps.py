@@ -58,7 +58,9 @@ def require_admin(user: auth.AuthUser = Depends(current_user)) -> auth.AuthUser:
     return user
 
 
-def musicbrainz_dep(engine: Engine = Depends(engine_dep), settings: Settings = Depends(settings_dep)) -> Iterator[MusicBrainzClient]:
+def musicbrainz_dep(
+    engine: Engine = Depends(engine_dep), settings: Settings = Depends(settings_dep)
+) -> Iterator[MusicBrainzClient]:
     """A MusicBrainz client with the shared response cache (overridden in tests)."""
     from datetime import timedelta
 

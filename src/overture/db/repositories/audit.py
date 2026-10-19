@@ -14,7 +14,11 @@ _CHUNK = 500
 
 def _visible(dismissed: bool) -> Any:
     ignored = select(AuditDismissed.fingerprint)
-    return AuditFinding.fingerprint.in_(ignored) if dismissed else AuditFinding.fingerprint.not_in(ignored)
+    return (
+        AuditFinding.fingerprint.in_(ignored)
+        if dismissed
+        else AuditFinding.fingerprint.not_in(ignored)
+    )
 
 
 def replace_findings(conn: Connection, rows: Sequence[dict[str, Any]]) -> None:
@@ -25,7 +29,11 @@ def replace_findings(conn: Connection, rows: Sequence[dict[str, Any]]) -> None:
 
 def counts(conn: Connection) -> list[tuple[str, str, int]]:
     """(check, severity, n) for findings that are not dismissed."""
-    stmt = select(AuditFinding.check_name, AuditFinding.severity, func.count()).where(_visible(False)).group_by(AuditFinding.check_name, AuditFinding.severity)
+    stmt = (
+        select(AuditFinding.check_name, AuditFinding.severity, func.count())
+        .where(_visible(False))
+        .group_by(AuditFinding.check_name, AuditFinding.severity)
+    )
     return [(c, s, n) for c, s, n in conn.execute(stmt)]
 
 
@@ -43,7 +51,12 @@ def list_page(
     after_id: int,
     limit: int,
 ) -> list[Row[Any]]:
-    stmt = select(AuditFinding).where(AuditFinding.id > after_id, _visible(dismissed)).order_by(AuditFinding.id).limit(limit)
+    stmt = (
+        select(AuditFinding)
+        .where(AuditFinding.id > after_id, _visible(dismissed))
+        .order_by(AuditFinding.id)
+        .limit(limit)
+    )
     if check:
         stmt = stmt.where(AuditFinding.check_name == check)
     if severity:
@@ -55,7 +68,9 @@ def get(conn: Connection, finding_id: int) -> Row[Any] | None:
     return conn.execute(select(AuditFinding).where(AuditFinding.id == finding_id)).first()
 
 
-def fixable_for_check(conn: Connection, check: str, severity: str | None, limit: int) -> list[Row[Any]]:
+def fixable_for_check(
+    conn: Connection, check: str, severity: str | None, limit: int
+) -> list[Row[Any]]:
     stmt = (
         select(AuditFinding)
         .where(
@@ -72,7 +87,9 @@ def fixable_for_check(conn: Connection, check: str, severity: str | None, limit:
 
 
 def dismiss(conn: Connection, fingerprint: str) -> None:
-    conn.execute(sqlite_insert(AuditDismissed).values(fingerprint=fingerprint).on_conflict_do_nothing())
+    conn.execute(
+        sqlite_insert(AuditDismissed).values(fingerprint=fingerprint).on_conflict_do_nothing()
+    )
 
 
 def restore(conn: Connection, fingerprint: str) -> None:
