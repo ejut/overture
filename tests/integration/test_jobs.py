@@ -196,3 +196,17 @@ def test_scan_jobs_distinguish_full_from_incremental(engine: Engine) -> None:
     full, created = queue.enqueue(engine, "scan", {"full": True})
     again, created_again = queue.enqueue(engine, "scan", {"full": True})
     assert created and not created_again and full["id"] == again["id"] != incremental["id"]
+
+
+def test_old_finished_jobs_are_pruned_but_active_ones_never(engine: Engine) -> None:
+    from overture.db.repositories import jobs as repo
+
+    ids = [queue.enqueue(engine, "x", {"n": n})[0]["id"] for n in range(12)]
+    with engine.begin() as conn:
+        for job_id in ids[:10]:
+            repo.finish(conn, job_id, "succeeded")
+    with engine.begin() as conn:
+        assert repo.prune_finished(conn, keep=4) == 6
+        assert repo.prune_finished(conn, keep=4) == 0
+    remaining = {j["id"] for j in queue.list_jobs(engine, limit=50)}
+    assert remaining == set(ids[6:])  # the 4 newest finished ones plus the 2 still queued

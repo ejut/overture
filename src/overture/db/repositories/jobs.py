@@ -3,7 +3,7 @@
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import Connection, Row, insert, select, update
+from sqlalchemy import Connection, Row, delete, insert, select, update
 
 from overture.db.tables import Job
 
@@ -102,3 +102,14 @@ def recover_interrupted(conn: Connection, max_attempts: int) -> int:
                 update(Job).where(Job.id == job_id).values(status="queued", cancel_requested=False)
             )
     return len(stuck)
+
+
+def prune_finished(conn: Connection, keep: int = 500) -> int:
+    """Delete the oldest finished jobs beyond the newest `keep` (history is for diagnosis)."""
+    cutoff = conn.execute(
+        select(Job.id).where(Job.status.in_(TERMINAL)).order_by(Job.id.desc()).offset(keep).limit(1)
+    ).scalar()
+    if cutoff is None:
+        return 0
+    deleted = conn.execute(delete(Job).where(Job.status.in_(TERMINAL), Job.id <= cutoff))
+    return int(deleted.rowcount)

@@ -115,3 +115,5 @@ class Worker:
         with self._engine.begin() as conn:
             repo.finish(conn, job_id, status, result=result, error=error)
         log.info("job %d (%s) %s in %.1fs", job_id, kind, status, time.monotonic() - started)
+        with self._engine.begin() as conn:
+            repo.prune_finished(conn)

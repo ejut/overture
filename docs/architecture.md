@@ -70,6 +70,7 @@ Long work runs as persistent jobs in the `jobs` table. Kinds: `scan` (optionally
   their next progress report. Scans keep what they indexed; applies keep what they wrote
   (resumable, see Changesets).
 - **Restart:** jobs left `running` are requeued (tasks are idempotent), and failed after 3 attempts.
+- **History:** only the newest 500 finished jobs are kept.
 - Endpoints: `POST /api/jobs/scan`, `GET /api/jobs[?active=true]`.
 
 ## Schema migrations
