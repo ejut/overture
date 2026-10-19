@@ -13,6 +13,12 @@ that process.
   container user then owns; mode bits are copied, but ownership cannot be (unless root).
 - **Put `OVERTURE_BACKUP_DIR` on the same filesystem as the music** if you want backups: they are hard links
   (free until the file is rewritten); across filesystems they become full copies.
+- **Docker on macOS (Colima, Docker Desktop, OrbStack): set `OVERTURE_WATCH_FORCE_POLLING=true`.** File
+  change events from the Mac do not reach the Linux VM, so the filesystem watcher never sees edits made
+  outside the container (tested with Colima + virtiofs: an outside edit was missed without polling and
+  picked up in 2 s with `OVERTURE_WATCH_POLL_SECONDS=2`). Edits made *through* Overture are unaffected.
+  On a Linux host with a local disk this is not needed.
+- Port 8000 busy? Change the left side of `ports:` (for example `"8765:8000"`).
 - Create the administrator with `OVERTURE_ADMIN_USER` / `OVERTURE_ADMIN_PASSWORD` in `.env` (or read the
   one-time setup code from `docker compose logs overture` on first start).
 - Give Navidrome and Overture credentials to each other only if you want rescans:

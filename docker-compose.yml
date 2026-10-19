@@ -9,4 +9,8 @@ services:
       - ./data:/data                       # database, artwork, thumbnails
       # - /path/to/overture-backups:/backups   # with OVERTURE_BACKUP_DIR=/backups; same filesystem as the music
     # user: "1000:1000"                    # match the owner of your music files
+    # On macOS (Colima, Docker Desktop, OrbStack) file events from the host do not reach the
+    # container, so poll instead of relying on them (see docs/deploying.md):
+    # environment:
+    #   OVERTURE_WATCH_FORCE_POLLING: "true"
     restart: unless-stopped
