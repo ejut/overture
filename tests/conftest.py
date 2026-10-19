@@ -101,6 +101,11 @@ def dsf_file(tmp_path: Path) -> Path:
 
 
 @pytest.fixture
+def dff_file(tmp_path: Path) -> Path:
+    return Path(shutil.copy(FIXTURES / "silent.dff", tmp_path / "song.dff"))
+
+
+@pytest.fixture
 def m4b_file(tmp_path: Path) -> Path:
     """An audiobook-style extension on a normal M4A stream."""
     return Path(shutil.copy(FIXTURES / "silent.m4a", tmp_path / "song.m4b"))
@@ -120,6 +125,7 @@ AUDIO_FIXTURES = [
     "wma_file",
     "mp2_file",
     "dsf_file",
+    "dff_file",
     "m4b_file",
 ]
 

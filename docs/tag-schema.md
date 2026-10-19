@@ -50,12 +50,12 @@ Other formats use the same canonical fields with these keys:
 | `.m4a` `.m4b` `.m4p` | MP4 (AAC, ALAC) | MP4 atoms | fixtures (`.m4b` reuses the M4A stream) |
 | `.wav` `.aif` `.aiff` | RIFF / AIFF | ID3 chunk (WAV `LIST INFO` is not read or written) | fixtures |
 | `.tta` | True Audio | ID3 | fixture |
-| `.dsf` | DSD (DSF) | ID3 | a hand-built empty stream |
+| `.dsf` `.dff` | DSD (DSF, DSDIFF) | ID3 | hand-built empty streams |
 | `.wv` | WavPack | APEv2 | fixture |
 | `.ape` `.mpc` | Monkey's Audio, Musepack | APEv2 | **not tested**: no encoder to make a file; shares the WavPack code |
 | `.wma` | Windows Media (ASF) | ASF attributes | fixture |
 
-Not supported: DSDIFF (`.dff`), Speex, OptimFROG, TAK, raw `.aac`, `.mp4` video files. Files in an
+Not supported: Speex, OptimFROG, TAK, raw `.aac`, `.mp4` video files. Files in an
 unsupported format are ignored by the scanner (not reported).
 
 ## Write behaviour

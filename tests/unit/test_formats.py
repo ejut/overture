@@ -32,6 +32,7 @@ def test_all_formats_are_registered() -> None:
         ".mpc",
         ".tta",
         ".dsf",
+        ".dff",
         ".wma",
     } <= SUPPORTED_EXTENSIONS
 
@@ -133,13 +134,14 @@ def test_scanner_indexes_every_format(tmp_path: Path) -> None:
         "wv",
         "tta",
         "dsf",
+        "dff",
         "wma",
     ):
         lib.add(f"A/song.{ext}", title=ext, artists=["X"], album="LP", track_number=1)
     engine = make_engine(Settings(data_dir=tmp_path / "data"))
     init_db(engine)
     result = scan(engine, [lib.root])
-    assert (result.added, result.errors) == (13, [])
+    assert (result.added, result.errors) == (14, [])
 
 
 def test_wavpack_apev2_layout(wv_file: Path) -> None:

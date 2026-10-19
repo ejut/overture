@@ -14,6 +14,7 @@ from overture.tagio.asf import ASFHandler
 from overture.tagio.base import BaseHandler, TagError, UnsupportedFormatError
 from overture.tagio.id3 import (
     AiffHandler,
+    DsdiffHandler,
     DsfHandler,
     ID3Handler,
     TrueAudioHandler,
@@ -31,6 +32,7 @@ _HANDLERS: tuple[BaseHandler, ...] = (
     AiffHandler(),
     TrueAudioHandler(),
     DsfHandler(),
+    DsdiffHandler(),
     MP4Handler(),
     APEv2Handler(),
     ASFHandler(),

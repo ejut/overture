@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any, ClassVar
 
 from mutagen.aiff import AIFF
+from mutagen.dsdiff import DSDIFF
 from mutagen.dsf import DSF
 from mutagen.id3 import (
     APIC,
@@ -225,3 +226,8 @@ class TrueAudioHandler(_RiffLikeID3Handler):
 class DsfHandler(_RiffLikeID3Handler):
     extensions: ClassVar[tuple[str, ...]] = (".dsf",)
     container = DSF
+
+
+class DsdiffHandler(_RiffLikeID3Handler):
+    extensions: ClassVar[tuple[str, ...]] = (".dff",)
+    container = DSDIFF

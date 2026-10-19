@@ -45,7 +45,7 @@ for cls, name in ((WAVE, "silent.wav"), (AIFF, "silent.aiff")):
         audio.delete()
 PY
 
-# No encoder writes DSD, so build an empty but valid one-channel DSD64 stream by hand.
+# No encoder writes DSD, so build empty but valid one-channel DSD64 streams by hand (DSF and DSDIFF).
 python - <<'PY'
 import struct
 
@@ -53,4 +53,23 @@ dsd = b"DSD " + struct.pack("<QQQ", 28, 28 + 52 + 12, 0)
 fmt = b"fmt " + struct.pack("<QIIIIIIQII", 52, 1, 0, 1, 1, 2822400, 1, 0, 4096, 0)
 data = b"data" + struct.pack("<Q", 12)
 open("silent.dsf", "wb").write(dsd + fmt + data)
+PY
+python - <<'PY'
+import struct
+
+
+def chunk(cid, payload):
+    pad = b"\x00" if len(payload) % 2 else b""
+    return cid + struct.pack(">Q", len(payload)) + payload + pad
+
+
+prop = chunk(
+    b"PROP",
+    b"SND "
+    + chunk(b"FS  ", struct.pack(">I", 2822400))
+    + chunk(b"CHNL", struct.pack(">H", 1) + b"C   ")
+    + chunk(b"CMPR", b"DSD " + bytes([14]) + b"not compressed" + b"\x00"),
+)
+body = b"DSD " + chunk(b"FVER", struct.pack(">I", 0x01050000)) + prop + chunk(b"DSD ", b"")
+open("silent.dff", "wb").write(b"FRM8" + struct.pack(">Q", len(body)) + body)
 PY
