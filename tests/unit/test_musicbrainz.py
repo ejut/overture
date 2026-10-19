@@ -343,3 +343,15 @@ def test_year_is_added_to_the_search_only_when_it_is_a_year() -> None:
     c.search_releases("The Who", "Sell Out", year="19x7")
     c.search_releases("The Who", "Sell Out")
     assert seen[0].endswith("AND date:1967") and "date:" not in seen[1] and "date:" not in seen[2]
+
+
+def test_find_artist_requires_an_exact_name() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/artist"):
+            return httpx.Response(
+                200, json={"artists": [{"id": RID, "name": "Radiohead Tribute", "score": 100}]}
+            )
+        raise AssertionError("must not look up a near miss")
+
+    assert client(httpx.MockTransport(handler)).find_artist("Radiohead") is None
+    assert client(httpx.MockTransport(handler)).find_artist("  ") is None

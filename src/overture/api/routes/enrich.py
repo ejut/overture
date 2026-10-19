@@ -1,18 +1,21 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
-from sqlalchemy import Engine
+from sqlalchemy import Engine, func, select
+from sqlalchemy.orm import Session
 
 from overture.api.deps import (
     current_user,
     engine_dep,
     musicbrainz_dep,
     require_admin,
+    session_dep,
     settings_dep,
 )
 from overture.api.schemas import ChangesetOut, JobOut
 from overture.changes import engine as changes
 from overture.config import Settings
 from overture.db.repositories import suggestions as suggestions_repo
+from overture.db.tables import Track
 from overture.jobs import queue
 from overture.providers import enrich
 from overture.providers.base import ProviderError
@@ -270,3 +273,41 @@ def accept(
         matched=staged.matched,
         unmatched=staged.unmatched,
     )
+
+
+class ArtistInfoOut(BaseModel):
+    found: bool
+    name: str
+    id: str | None = None
+    type: str | None = None
+    country: str | None = None
+    area: str | None = None
+    begin: str | None = None
+    end: str | None = None
+    ended: bool = False
+    disambiguation: str = ""
+    genres: list[str] = []
+    links: dict[str, str] = {}
+
+
+@router.get("/artist", response_model=ArtistInfoOut)
+def artist_info(
+    artist_key: str,
+    session: Session = Depends(session_dep),
+    client: MusicBrainzClient = Depends(musicbrainz_dep),
+) -> ArtistInfoOut:
+    """What MusicBrainz knows about one of the library's artists (type, country, active years,
+    genres, links to Wikipedia and others). Matched by exact name; `found` is false when
+    MusicBrainz has no artist with that name. Contacts MusicBrainz (cached)."""
+    name = session.execute(
+        select(func.min(Track.album_artist)).where(Track.artist_key == artist_key)
+    ).scalar_one()
+    if not name:
+        raise HTTPException(404, "no such artist")
+    try:
+        info = client.find_artist(name)
+    except ProviderError as exc:
+        raise HTTPException(502, str(exc)) from exc
+    if info is None:
+        return ArtistInfoOut(found=False, name=name)
+    return ArtistInfoOut(found=True, **{**info.__dict__, "name": info.name or name})

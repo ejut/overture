@@ -8,7 +8,7 @@ from typing import Any
 
 import httpx
 
-from overture.providers.base import Candidate, ProviderError, Release, ReleaseTrack
+from overture.providers.base import ArtistInfo, Candidate, ProviderError, Release, ReleaseTrack
 from overture.providers.cache import ResponseCache
 from overture.providers.ratelimit import MUSICBRAINZ, RateLimiter
 
@@ -24,6 +24,20 @@ def lucene_escape(text: str) -> str:
 
 def _names(credit: list[dict[str, Any]] | None) -> list[str]:
     return [c.get("artist", {}).get("name") or c.get("name", "") for c in credit or [] if c]
+
+
+# Relationship types worth a link, in display order.
+_LINK_KINDS = (
+    "official homepage",
+    "wikipedia",
+    "wikidata",
+    "discogs",
+    "bandcamp",
+    "allmusic",
+    "last.fm",
+    "social network",
+    "streaming",
+)
 
 
 def _int(value: Any) -> int | None:
@@ -66,7 +80,7 @@ class MusicBrainzClient:
         if response.status_code in (429, 503):
             raise ProviderError("MusicBrainz is rate limiting us; try again in a minute")
         if response.status_code == 404:
-            raise ProviderError("MusicBrainz does not know that release")
+            raise ProviderError("MusicBrainz does not know that one")
         if response.status_code >= 400:
             raise ProviderError(f"MusicBrainz answered HTTP {response.status_code}")
         try:
@@ -151,4 +165,48 @@ class MusicBrainzClient:
             country=body.get("country"),
             tracks=tracks,
             disc_totals=disc_totals,
+        )
+
+    def find_artist(self, name: str) -> ArtistInfo | None:
+        """The artist whose name is exactly `name` (ignoring case); the best-scored one if
+        several share it. None when nothing matches, rather than a guess."""
+        name = name.strip()
+        if not name:
+            return None
+        body = self._get("/artist", {"query": f'artist:"{lucene_escape(name)}"', "limit": "10"})
+        wanted = name.casefold()
+        hits = [
+            a
+            for a in body.get("artists", [])
+            if _UUID.match(a.get("id", "")) and (a.get("name") or "").casefold() == wanted
+        ]
+        if not hits:
+            return None
+        best = max(hits, key=lambda a: _int(a.get("score")) or 0)
+        return self.get_artist(best["id"])
+
+    def get_artist(self, mbid: str) -> ArtistInfo:
+        if not _UUID.match(mbid):
+            raise ProviderError("not a MusicBrainz artist id")
+        body = self._get(f"/artist/{mbid}", {"inc": "url-rels+genres"})
+        span = body.get("life-span") or {}
+        links: dict[str, str] = {}
+        for rel in body.get("relations") or []:
+            url = (rel.get("url") or {}).get("resource")
+            kind = rel.get("type")
+            if url and kind in _LINK_KINDS and url.startswith(("http://", "https://")):
+                links.setdefault(kind, url)
+        genres = sorted(body.get("genres") or [], key=lambda g: -(_int(g.get("count")) or 0))
+        return ArtistInfo(
+            id=body["id"],
+            name=body.get("name", ""),
+            type=body.get("type") or None,
+            country=body.get("country") or None,
+            area=(body.get("area") or {}).get("name") or None,
+            begin=span.get("begin") or None,
+            end=span.get("end") or None,
+            ended=bool(span.get("ended")),
+            disambiguation=body.get("disambiguation") or "",
+            genres=[g["name"] for g in genres if g.get("name")],
+            links={k: links[k] for k in _LINK_KINDS if k in links},
         )

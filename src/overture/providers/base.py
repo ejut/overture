@@ -44,3 +44,20 @@ class Candidate:
     track_count: int
     score: int  # the provider's own 0-100 text-match score
     release: Release | None = None
+
+
+@dataclass
+class ArtistInfo:
+    """What MusicBrainz knows about an artist (no biography or images; see `links`)."""
+
+    id: str
+    name: str
+    type: str | None = None  # "Person", "Group", ...
+    country: str | None = None
+    area: str | None = None
+    begin: str | None = None
+    end: str | None = None
+    ended: bool = False
+    disambiguation: str = ""
+    genres: list[str] = field(default_factory=list)
+    links: dict[str, str] = field(default_factory=dict)  # kind -> url

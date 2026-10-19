@@ -14,6 +14,24 @@ from overture.providers.ratelimit import RateLimiter
 from overture.tagio.registry import read_tags
 from tests.conftest import Library, wait_job
 
+ARTIST = "55555555-5555-4555-8555-555555555555"
+ARTIST_JSON = {
+    "id": ARTIST,
+    "name": "Radiohead",
+    "type": "Group",
+    "country": "GB",
+    "area": {"name": "United Kingdom"},
+    "life-span": {"begin": "1985", "ended": False},
+    "disambiguation": "",
+    "genres": [{"name": "alternative rock", "count": 9}, {"name": "art rock", "count": 20}],
+    "relations": [
+        {"type": "wikipedia", "url": {"resource": "https://en.wikipedia.org/wiki/Radiohead"}},
+        {"type": "official homepage", "url": {"resource": "https://radiohead.com/"}},
+        {"type": "wikipedia", "url": {"resource": "https://example.org/second"}},
+        {"type": "youtube", "url": {"resource": "https://youtube.com/x"}},
+        {"type": "discogs", "url": {"resource": "javascript:alert(1)"}},
+    ],
+}
 GOOD = "11111111-1111-4111-8111-111111111111"
 BIG = "22222222-2222-4222-8222-222222222222"
 TITLES = ["Airbag", "Paranoid Android", "Lucky"]
@@ -65,6 +83,22 @@ def handler(request: httpx.Request) -> httpx.Response:
             },
         ]
         return httpx.Response(200, json={"releases": hits})
+    if path.endswith("/artist"):
+        return httpx.Response(
+            200,
+            json={
+                "artists": [
+                    {
+                        "id": "44444444-4444-4444-8444-444444444444",
+                        "name": "Radiohead Tribute",
+                        "score": 100,
+                    },
+                    {"id": ARTIST, "name": "radiohead", "score": 98},
+                ]
+            },
+        )
+    if ARTIST in path:
+        return httpx.Response(200, json=ARTIST_JSON)
     if GOOD in path:
         return httpx.Response(200, json=release_json(GOOD, TITLES))
     if BIG in path:
@@ -534,3 +568,23 @@ def test_default_fields_tag_an_album_that_has_no_album_tag(
     albums = client.get("/api/albums").json()["items"]
     assert [(a["album"], a["track_count"]) for a in albums] == [("OK Computer", 3)]
     client.app.dependency_overrides.clear()  # type: ignore[attr-defined]
+
+
+def test_artist_info_matches_by_exact_name_and_keeps_safe_links(
+    client: TestClient, lib: Library
+) -> None:
+    key = client.get("/api/artists").json()["items"][0]["artist_key"]
+    info = client.get("/api/enrich/artist", params={"artist_key": key}).json()
+    assert info["found"] and info["id"] == ARTIST
+    assert (info["type"], info["country"], info["area"], info["begin"]) == (
+        "Group",
+        "GB",
+        "United Kingdom",
+        "1985",
+    )
+    assert info["genres"] == ["art rock", "alternative rock"]
+    assert info["links"] == {
+        "official homepage": "https://radiohead.com/",
+        "wikipedia": "https://en.wikipedia.org/wiki/Radiohead",
+    }
+    assert client.get("/api/enrich/artist", params={"artist_key": "nobody"}).status_code == 404
