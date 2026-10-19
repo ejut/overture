@@ -22,7 +22,9 @@ from overture.providers.musicbrainz import MusicBrainzClient
 # What a user can choose to take from the release.
 FIELD_GROUPS = ("ids", "title", "artists", "album", "album_artists", "date", "numbers")
 DEFAULT_FIELDS = ("ids",)
-DETAIL_LIMIT = 4  # releases fetched in full to judge the fit (one request each)
+DETAIL_LIMIT = 5  # releases fetched in full to judge the fit (one request each)
+YEAR_BONUS = 0.1  # added to the fit of a release dated in the wanted year
+RESULT_LIMIT = 15
 
 
 class EnrichError(changes.ChangesetError):
@@ -76,29 +78,53 @@ _NOISE = re.compile(
 )
 
 
-def clean_folder_name(name: str) -> tuple[str | None, str]:
-    """Best-guess (artist, album) from a folder name such as "The Who - Sell Out (1967) [FLAC]".
+_YEAR = re.compile(r"\b((?:19|20)\d{2})\b")
 
-    Bracketed groups that look like a year, a format or an edition note are dropped; then
-    "Artist - Album" and "1967 - Album" are split. The artist is None when the name has none.
+
+def parse_folder_name(name: str) -> tuple[str | None, str, str | None]:
+    """Best-guess (artist, album, year) from a name like "The Who - Sell Out (1967) [FLAC]".
+
+    Bracketed groups that look like a year, a format or an edition note are dropped (the year in
+    them is kept as the year hint); then "Artist - Album" and "1967 - Album" are split. The artist
+    is None when the name has none.
     """
-    text = _BRACKETED.sub(lambda m: " " if _NOISE.search(m.group(0)) else m.group(0), name)
+    year: str | None = None
+
+    def drop(match: re.Match[str]) -> str:
+        nonlocal year
+        if _NOISE.search(match.group(0)):
+            found = _YEAR.search(match.group(0))
+            year = year or (found.group(1) if found else None)
+            return " "
+        return match.group(0)
+
+    text = _BRACKETED.sub(drop, name)
     text = " ".join(text.replace("_", " ").split())
     if " - " in text:
         first, rest = text.split(" - ", 1)
         if re.fullmatch(r"(19|20)\d{2}", first.strip()):
-            return None, rest.strip()
-        return first.strip(), rest.strip()
-    return None, text
+            return None, rest.strip(), year or first.strip()
+        return first.strip(), rest.strip(), year
+    return None, text, year
 
 
-def guess_search(rows: Sequence[Any], roots: Sequence[Path] = ()) -> tuple[str, str]:
-    """(artist, album) to search for: the tracks' tags by majority vote, then the folder names."""
+def clean_folder_name(name: str) -> tuple[str | None, str]:
+    artist, album, _ = parse_folder_name(name)
+    return artist, album
+
+
+def guess_search(rows: Sequence[Any], roots: Sequence[Path] = ()) -> tuple[str, str, str]:
+    """(artist, album, year) to search for: the tracks' tags by majority vote, then the folder
+    names. The year is "" when nothing says."""
     albums = Counter(r.tags.get("album") for r in rows if r.tags.get("album"))
     artists = Counter(effective_album_artist(TrackTags(**r.tags)) for r in rows)
     artists.pop("", None)
     folder = Path(rows[0].folder)
-    folder_artist, folder_album = clean_folder_name(folder.name)
+    folder_artist, folder_album, folder_year = parse_folder_name(folder.name)
+    years = Counter(
+        (r.tags.get("date") or "")[:4] for r in rows if (r.tags.get("date") or "")[:4].isdigit()
+    )
+    year = years.most_common(1)[0][0] if years else (folder_year or "")
     album = albums.most_common(1)[0][0] if albums else folder_album
     if artists:
         artist = artists.most_common(1)[0][0]
@@ -108,10 +134,12 @@ def guess_search(rows: Sequence[Any], roots: Sequence[Path] = ()) -> tuple[str, 
         parent = folder.parent
         in_roots = {r.resolve() for r in roots}
         artist = "" if parent.resolve() in in_roots else parent.name
-    return artist, album
+    return artist, album, year
 
 
-def guess_for_album(engine: Engine, album_key: str, roots: Sequence[Path] = ()) -> tuple[str, str]:
+def guess_for_album(
+    engine: Engine, album_key: str, roots: Sequence[Path] = ()
+) -> tuple[str, str, str]:
     return guess_search(_album_tracks(engine, album_key), roots)
 
 
@@ -123,26 +151,51 @@ def find_candidates(
     detail: int = DETAIL_LIMIT,
     artist: str | None = None,
     album: str | None = None,
+    year: str | None = None,
     roots: Sequence[Path] = (),
 ) -> list[ScoredCandidate]:
-    """Releases that might be this album. `artist` / `album` override the guessed search terms
-    (an empty string means "do not constrain on that")."""
+    """Releases that might be this album. `artist` / `album` / `year` override the guessed
+    search terms (an empty string means "do not constrain on that").
+
+    Many releases of one album share a title and score identically, and local tracks often
+    differ a little from the original (a split or merged track), so when a year is known the
+    search is repeated restricted to that year and releases from that year rank first."""
     rows = _album_tracks(engine, album_key)
     local = _local(rows)
-    guessed_artist, guessed_album = guess_search(rows, roots)
-    candidates = client.search_releases(
-        guessed_artist if artist is None else artist.strip(),
-        guessed_album if album is None else album.strip(),
-    )
+    guessed_artist, guessed_album, guessed_year = guess_search(rows, roots)
+    artist = guessed_artist if artist is None else artist.strip()
+    album = guessed_album if album is None else album.strip()
+    year = guessed_year if year is None else year.strip()
+
+    candidates = client.search_releases(artist, album)
+    if year:
+        known = {c.id for c in candidates}
+        candidates += [
+            c
+            for c in client.search_releases(artist, album, limit=10, year=year)
+            if c.id not in known
+        ]
+
+    def year_bonus(c: Candidate) -> float:
+        return YEAR_BONUS if year and (c.date or "").startswith(year) else 0.0
+
     # Cheap ranking first, then spend requests on the most promising few.
-    ranked = sorted(candidates, key=lambda c: -assess(local, c, None).score)
+    ranked = sorted(candidates, key=lambda c: -(assess(local, c, None).score + year_bonus(c)))
     out: list[ScoredCandidate] = []
     for i, cand in enumerate(ranked):
         if i < detail:
             cand.release = client.get_release(cand.id)
         a = assess(local, cand, cand.release)
-        out.append(ScoredCandidate(cand, a.matched, a.total, cand.release is not None, a.score))
-    return sorted(out, key=lambda s: -s.fit)
+        out.append(
+            ScoredCandidate(
+                cand, a.matched, a.total, cand.release is not None, a.score + year_bonus(cand)
+            )
+        )
+    # Releases whose tracks were actually compared come first (an estimate is optimistic), best
+    # fit within each group; among equals the earliest release.
+    return sorted(out, key=lambda s: (not s.checked, -s.fit, s.candidate.date or "9999"))[
+        :RESULT_LIMIT
+    ]
 
 
 def _patch_for(

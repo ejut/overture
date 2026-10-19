@@ -81,7 +81,7 @@ def test_search_parses_candidates_and_tolerates_odd_fields() -> None:
     seen: list[httpx.Request] = []
     found = client(transport(seen)).search_releases('AC/DC "live"', "Back in Black")
     q = seen[0].url.params
-    assert q["fmt"] == "json" and q["limit"] == "8"
+    assert q["fmt"] == "json" and q["limit"] == "25"
     assert 'release:"Back in Black"' in q["query"] and r'artist:"AC\/DC \"live\""' in q["query"]
     assert seen[0].headers["user-agent"].startswith("Overture-test")
     good, odd = found
@@ -293,19 +293,53 @@ def test_guess_prefers_tags_then_folder_names_and_ignores_the_library_root(tmp_p
         return SimpleNamespace(tags=dict(tags), folder=str(album_dir))
 
     # no album tag, artist tag present: folder gives the album, tags give the artist
-    assert guess_search([row(artists=["The Who"])], [root]) == ("The Who", "Sell Out")
+    assert guess_search([row(artists=["The Who"])], [root]) == ("The Who", "Sell Out", "1967")
     # neither tag: both from the folder name
-    assert guess_search([row()], [root]) == ("The Who", "Sell Out")
+    assert guess_search([row()], [root]) == ("The Who", "Sell Out", "1967")
     # a folder name without an artist: the parent folder is used, unless it is the library root
     plain = root / "Sell Out"
     plain.mkdir()
     no_artist = SimpleNamespace(tags={}, folder=str(plain))
-    assert guess_search([no_artist], [root]) == ("", "Sell Out")
+    assert guess_search([no_artist], [root]) == ("", "Sell Out", "")
     nested = tmp_path / "music" / "The Who" / "Sell Out"
     nested.mkdir(parents=True)
     assert guess_search([SimpleNamespace(tags={}, folder=str(nested))], [root]) == (
         "The Who",
         "Sell Out",
+        "",
     )
     # tags win when present
-    assert guess_search([row(artists=["X"], album="Real Title")], [root]) == ("X", "Real Title")
+    assert guess_search([row(artists=["X"], album="Real Title", date="1999-01-01")], [root]) == (
+        "X",
+        "Real Title",
+        "1999",
+    )
+
+
+def test_parse_folder_name_year_hint() -> None:
+    from overture.providers.enrich import parse_folder_name
+
+    assert parse_folder_name("The Who - Sell Out (1967) [FLAC]") == ("The Who", "Sell Out", "1967")
+    assert parse_folder_name("1967 - Sell Out") == (None, "Sell Out", "1967")
+    assert parse_folder_name("Sell Out") == (None, "Sell Out", None)
+    assert parse_folder_name("Abba - 1999 (Remastered 2001)") == (
+        "Abba",
+        "1999",
+        "2001",
+    )  # a title, not a year
+
+
+def test_year_is_added_to_the_search_only_when_it_is_a_year() -> None:
+    seen: list[str] = []
+
+    def spy(request: httpx.Request) -> httpx.Response:
+        seen.append(request.url.params.get("query", ""))
+        return httpx.Response(200, json=SEARCH)
+
+    c = MusicBrainzClient(
+        "UA (t@example.org)", limiter=RateLimiter(0), transport=httpx.MockTransport(spy)
+    )
+    c.search_releases("The Who", "Sell Out", year="1967")
+    c.search_releases("The Who", "Sell Out", year="19x7")
+    c.search_releases("The Who", "Sell Out")
+    assert seen[0].endswith("AND date:1967") and "date:" not in seen[1] and "date:" not in seen[2]

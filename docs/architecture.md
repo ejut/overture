@@ -235,7 +235,11 @@ Interactive and album-scoped: nothing contacts MusicBrainz unless someone opens 
 1. **Candidates** (`GET /api/enrich/candidates?album_key=`): the album's artist and title (majority
    vote over its tracks; without tags, the folder name parsed as `Artist - Album (Year) [FLAC]`, then the parent
    folder, never the library root) are searched on MusicBrainz. The Match page shows the guess
-   (`GET /api/enrich/guess`) in two boxes so you can correct it; `artist=`/`album=` on `/candidates` override it. The four most
+   (`GET /api/enrich/guess`) in boxes (artist, album, year) so you can correct it; `artist=`/`album=`/`year=` on
+   `/candidates` override it. A year (from the tags, or the folder name) triggers a second search restricted to
+   that year and ranks releases from it first, because many releases of an album share a title and the local
+   files often differ a little from the original (a track split or merged). Releases whose tracks were actually
+   compared are listed before estimated ones. The four most
    promising hits (ranked by track-count fit and MusicBrainz's own score) are fetched in full and
    matched against the local tracks, so the list shows "5/5 tracks matched" instead of bare names.
 2. **Matching** (`providers/matcher.py`): by disc and track number when the titles do not contradict

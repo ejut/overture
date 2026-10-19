@@ -26,7 +26,7 @@ def _no_watcher(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture(autouse=True)
 def _ignore_dotenv(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A developer's own .env (admin account, MusicBrainz address...) must not change test results."""
+    """A developer's own .env (admin account, MusicBrainz address) must not change test results."""
     from overture.config import Settings, get_settings
 
     monkeypatch.setitem(Settings.model_config, "env_file", None)

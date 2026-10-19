@@ -91,7 +91,11 @@ class MusicBrainzClient:
             self._sleep(min(float(retry_after), _MAX_RETRY_WAIT) if retry_after.isdigit() else 2.0)
         raise AssertionError("unreachable")  # pragma: no cover
 
-    def search_releases(self, artist: str, album: str, *, limit: int = 8) -> list[Candidate]:
+    def search_releases(
+        self, artist: str, album: str, *, limit: int = 25, year: str | None = None
+    ) -> list[Candidate]:
+        """Releases matching the album title and artist; `year` restricts to releases dated then
+        (MusicBrainz indexes the date's parts, so a bare year matches "1967-12-16")."""
         parts = []
         if album:
             parts.append(f'release:"{lucene_escape(album)}"')
@@ -99,6 +103,8 @@ class MusicBrainzClient:
             parts.append(f'artist:"{lucene_escape(artist)}"')
         if not parts:
             return []
+        if year and re.fullmatch(r"\d{4}", year):
+            parts.append(f"date:{year}")
         body = self._get("/release", {"query": " AND ".join(parts), "limit": str(limit)})
         out = []
         for r in body.get("releases", []):

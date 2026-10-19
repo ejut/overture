@@ -22,15 +22,16 @@ export function matchView(albumKey, { toast }) {
 
   const artistInput = h("input", { placeholder: "Artist", spellcheck: "false" });
   const albumInput = h("input", { placeholder: "Album", spellcheck: "false" });
+  const yearInput = h("input", { placeholder: "Year", size: 4, maxlength: 4, style: "width:56px", title: "Releases from this year are listed first" });
   const searchBox = h("form", { class: "inline" },
-    h("strong", {}, "Search MusicBrainz for"), artistInput, albumInput, h("button", { type: "submit" }, "Search"));
+    h("strong", {}, "Search MusicBrainz for"), artistInput, albumInput, yearInput, h("button", { type: "submit" }, "Search"));
   const results = h("div");
   let status = null;
 
   async function search() {
     results.replaceChildren(h("div", { class: "muted" }, "Searching MusicBrainz…"));
     try {
-      const found = await api(`/enrich/candidates${qs({ album_key: albumKey, artist: artistInput.value, album: albumInput.value })}`);
+      const found = await api(`/enrich/candidates${qs({ album_key: albumKey, artist: artistInput.value, album: albumInput.value, year: yearInput.value })}`);
       render(status, found);
     } catch (err) {
       results.replaceChildren(h("div", { class: "err" }, err.message));
@@ -47,6 +48,7 @@ export function matchView(albumKey, { toast }) {
       const guess = await api(`/enrich/guess${qs({ album_key: albumKey })}`);
       artistInput.value = guess.artist;
       albumInput.value = guess.album;
+      yearInput.value = guess.year;
       el.replaceChildren(searchBox, results);
       await search();
     } catch (err) {

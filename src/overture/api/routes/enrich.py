@@ -73,6 +73,7 @@ def status(settings: Settings = Depends(settings_dep)) -> EnrichStatus:
 class SearchGuess(BaseModel):
     artist: str
     album: str
+    year: str
 
 
 @router.get("/guess", response_model=SearchGuess)
@@ -83,10 +84,10 @@ def guess(
 ) -> SearchGuess:
     """The artist and album Overture would search for, from tags and folder names."""
     try:
-        artist, album = enrich.guess_for_album(engine, album_key, settings.library_roots)
+        artist, album, year = enrich.guess_for_album(engine, album_key, settings.library_roots)
     except enrich.EnrichError as exc:
         raise HTTPException(404, str(exc)) from exc
-    return SearchGuess(artist=artist, album=album)
+    return SearchGuess(artist=artist, album=album, year=year)
 
 
 @router.get("/candidates", response_model=list[CandidateOut])
@@ -94,6 +95,7 @@ def candidates(
     album_key: str,
     artist: str | None = Query(None, max_length=200, description="override the searched artist"),
     album: str | None = Query(None, max_length=200, description="override the searched album"),
+    year: str | None = Query(None, max_length=4, description="prefer releases from this year"),
     engine: Engine = Depends(engine_dep),
     settings: Settings = Depends(settings_dep),
     client: MusicBrainzClient = Depends(musicbrainz_dep),
@@ -108,6 +110,7 @@ def candidates(
             album_key,
             artist=artist,
             album=album,
+            year=year,
             roots=settings.library_roots,
         )
     except enrich.EnrichError as exc:

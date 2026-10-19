@@ -376,6 +376,7 @@ def test_untagged_album_is_found_via_its_folder_name_and_the_search_can_be_overr
     assert client.get("/api/enrich/guess", params={"album_key": key}).json() == {
         "artist": "Radiohead",
         "album": "OK Computer",
+        "year": "1997",
     }
     found = client.get("/api/enrich/candidates", params={"album_key": key}).json()
     assert (
@@ -387,4 +388,75 @@ def test_untagged_album_is_found_via_its_folder_name_and_the_search_can_be_overr
         'release:"Kid A"' in searches[-1] and "artist:" not in searches[-1]
     )  # empty artist: unconstrained
     assert client.get("/api/enrich/guess", params={"album_key": "nope"}).status_code == 404
+    client.app.dependency_overrides.clear()  # type: ignore[attr-defined]
+
+
+def test_year_hint_finds_and_ranks_the_original_release_first(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Many releases share a title and the local album has an extra (split) track."""
+    queries: list[str] = []
+    ORIGINAL, REISSUE = (
+        "44444444-4444-4444-8444-444444444444",
+        "55555555-5555-4555-8555-555555555555",
+    )
+
+    def mb(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path.endswith("/release"):
+            query = request.url.params["query"]
+            queries.append(query)
+            if "date:1967" in query:
+                hits = [
+                    {
+                        "id": ORIGINAL,
+                        "score": 100,
+                        "title": "Sell Out",
+                        "date": "1967-12-16",
+                        "track-count": 13,
+                        "artist-credit": [{"artist": {"name": "The Who"}}],
+                    }
+                ]
+            else:  # the generic search is crowded with reissues and never mentions the original
+                hits = [
+                    {
+                        "id": REISSUE,
+                        "score": 100,
+                        "title": "Sell Out",
+                        "date": "1995",
+                        "track-count": 13,
+                        "artist-credit": [{"artist": {"name": "The Who"}}],
+                    }
+                ]
+            return httpx.Response(200, json={"releases": hits})
+        rid = ORIGINAL if ORIGINAL in path else REISSUE
+        return httpx.Response(200, json=release_json(rid, [f"Song {i}" for i in range(13)], "1967"))
+
+    library = Library(tmp_path / "music")
+    for i in range(14):  # 13 songs, one of them split in two: 14 local tracks
+        library.add(
+            f"The Who - Sell Out (1967)/{i + 1:02d}.flac",
+            title=f"Song {min(i, 12)}{'b' if i == 13 else ''}",
+            track_number=i + 1,
+            artists=["The Who"],
+        )
+    monkeypatch.setenv("OVERTURE_LIBRARY_ROOTS", str(library.root))
+    monkeypatch.setenv("OVERTURE_MUSICBRAINZ_USER_AGENT", "Overture-test/0.1 (me@example.org)")
+    get_settings.cache_clear()
+    scan(get_engine(), [library.root])
+    client.app.dependency_overrides[musicbrainz_dep] = lambda: MusicBrainzClient(  # type: ignore[attr-defined]
+        "UA (me@example.org)",
+        base_url="https://mb.test/ws/2",
+        limiter=RateLimiter(0),
+        transport=httpx.MockTransport(mb),
+    )
+    key = album_key(client)
+    found = client.get("/api/enrich/candidates", params={"album_key": key}).json()
+    assert [c["id"] for c in found][0] == ORIGINAL  # the year search surfaced it and it ranks first
+    assert (
+        found[0]["matched"] == 13 and found[0]["total"] == 14
+    )  # the split track simply stays unmatched
+    assert any("date:1967" in q for q in queries)
+    no_year = client.get("/api/enrich/candidates", params={"album_key": key, "year": ""}).json()
+    assert [c["id"] for c in no_year] == [REISSUE]  # without the year hint the original is missed
     client.app.dependency_overrides.clear()  # type: ignore[attr-defined]
