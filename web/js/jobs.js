@@ -24,7 +24,7 @@ export function jobTracker(indicator, { onDone, toast }) {
         }
         for (const [id, job] of now) known.set(id, job);
         render(active);
-        timer = setTimeout(poll, active.length ? 2000 : 10000);
+        timer = setTimeout(poll, active.length ? 1000 : 10000);
     }
 
     async function finished(id, last) {
@@ -72,6 +72,7 @@ export function jobTracker(indicator, { onDone, toast }) {
         track(job) {
             stopped = false;
             known.set(job.id, job);
+            render([job]); // visible at once, even if the job ends before the first poll
             clearTimeout(timer);
             return poll();
         },
