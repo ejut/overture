@@ -111,4 +111,4 @@ the design decisions. Other docs: [deploying](docs/deploying.md), [HTTP API](doc
 ## Status
 
 Early software written for one self-hosted library. Not built yet: AcoustID
-fingerprinting, Discogs, WAV/AIFF/WavPack/WMA, two-factor login, single sign-on.
+fingerprinting, Discogs, DSDIFF/Speex, two-factor login, single sign-on.

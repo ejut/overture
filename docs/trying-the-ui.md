@@ -79,8 +79,8 @@ export OVERTURE_DATA_DIR=$HOME/overture-data
 uvicorn overture.main:app --port 8000
 ```
 
-Use a **copy** while experimenting: Apply rewrites tags in the files. Only FLAC and MP3 are
-indexed so far. Set `OVERTURE_READ_ONLY=true` to make every write fail safely. Navidrome
+Use a **copy** while experimenting: Apply rewrites tags in the files. Supported formats are
+in `tag-schema.md` (FLAC, MP3, Ogg, Opus, M4A, WAV, AIFF, WavPack, WMA and more). Set `OVERTURE_READ_ONLY=true` to make every write fail safely. Navidrome
 settings (`OVERTURE_NAVIDROME_*`) are optional and not needed for the UI; see
 `navidrome-setup.md`.
 
