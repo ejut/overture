@@ -532,6 +532,39 @@ def test_list_filters_missing_tags_and_audit_findings(
     assert counts == {"/b": 1}
 
 
+def test_values_lists_used_tag_values_for_the_edit_panel(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lib = Library(tmp_path / "music")
+    lib.add(
+        "a/1.flac", title="A", artists=["Radiohead", "Thom"], album="OK Computer", genres=["Rock"]
+    )
+    lib.add(
+        "a/2.flac",
+        title="B",
+        artists=["Radiohead"],
+        album="OK Computer",
+        genres=["Rock", "Art Rock"],
+    )
+    lib.add("b/3.flac", title="C", artists=["The Beatles"], album="Help!", genres=["Pop"])
+    monkeypatch.setenv("OVERTURE_LIBRARY_ROOTS", str(lib.root))
+    get_settings.cache_clear()
+    scan(get_engine(), [lib.root])
+
+    def values(field: str, q: str = "") -> list[tuple[object, object]]:
+        r = client.get("/api/values", params={"field": field, "q": q})
+        assert r.status_code == 200
+        return [(v["value"], v["tracks"]) for v in r.json()]
+
+    assert values("artists", "rad") == [("Radiohead", 2)]
+    assert values("artists", "BEAT") == [("The Beatles", 1)]  # inside the word, any case
+    assert values("genres", "rock") == [("Rock", 2), ("Art Rock", 1)]  # starts-with first
+    assert values("album", "ok") == [("OK Computer", 2)]
+    assert values("artists")[0] == ("Radiohead", 2)  # nothing typed: most used first
+    assert values("genres", "100%") == []  # LIKE wildcards are literal
+    assert client.get("/api/values", params={"field": "title"}).status_code == 422
+
+
 def test_suggest_finds_artists_albums_and_songs_despite_typos(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

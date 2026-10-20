@@ -79,3 +79,4 @@ cookie from `POST /api/auth/login`.
 | POST | `/api/users` | admin | Create a user (password 8+ characters, role admin or viewer). |
 | DELETE | `/api/users/{user_id}` | admin | Delete a user and their sessions. You cannot delete yourself or the last administrator. |
 | PATCH | `/api/users/{user_id}` | admin | Change a role and/or reset a password (which signs that user out everywhere). |
+| GET | `/api/values` | user | Values already used for a tag (artists, album, album_artists, genres, composers, comment) that contain `q`: the edit panel's drop-down suggestions. |

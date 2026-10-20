@@ -252,3 +252,14 @@ test("search suggestions link to the artist, album or song", async () => {
     assert.equal(searchHref("  ok computer "), "#/tracks?q=ok%20computer");
     assert.equal(searchHref("  "), "#/tracks");
 });
+
+test("value suggestions complete the part of a list being typed", async () => {
+    const { currentPart, withValue, suggestsValues } = await import("../js/values.js");
+    const text = "Rock; Ja";
+    assert.equal(currentPart(text, text.length, true).typed, "Ja");
+    assert.equal(withValue(text, text.length, true, "Jazz"), "Rock; Jazz");
+    assert.equal(withValue("Ro; Pop", 2, true, "Rock"), "Rock; Pop"); // cursor in the first part
+    assert.equal(withValue("Ro", 2, true, "Rock"), "Rock");
+    assert.equal(withValue("Alb", 3, false, "Album; With Semicolon"), "Album; With Semicolon");
+    assert.ok(suggestsValues(f("genres")) && suggestsValues(f("compilation")) && !suggestsValues(f("title")));
+});

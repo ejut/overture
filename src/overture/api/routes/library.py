@@ -11,6 +11,7 @@ from overture.db.repositories import audit as audit_repo
 from overture.library import filters, queries
 from overture.library.album import album_detail
 from overture.library.suggest import suggest as suggest_library
+from overture.library.values import used_values
 
 router = APIRouter(tags=["library"], dependencies=[Depends(current_user)])
 
@@ -53,6 +54,26 @@ def suggest(q: str = "", session: Session = Depends(session_dep)) -> SuggestOut:
     """Typeahead: artists, albums and songs fuzzily matching `q` (tolerates typos and unfinished
     words), best first. Each album/artist/song carries what a link to it needs."""
     return SuggestOut(**suggest_library(session, q))
+
+
+class ValueOut(BaseModel):
+    value: str
+    tracks: int
+
+
+@router.get("/values", response_model=list[ValueOut])
+def values(
+    field: str,
+    q: str = "",
+    limit: int = Query(10, ge=1, le=50),
+    session: Session = Depends(session_dep),
+) -> list[ValueOut]:
+    """Values already used for a tag (artists, album, album_artists, genres, composers, comment)
+    that contain `q`: the edit panel's drop-down suggestions."""
+    try:
+        return [ValueOut(**v) for v in used_values(session, field, q, limit)]  # type: ignore[arg-type]
+    except ValueError as err:
+        raise HTTPException(422, str(err)) from err
 
 
 class FilterChoice(BaseModel):

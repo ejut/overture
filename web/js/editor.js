@@ -3,6 +3,7 @@ import { h } from "./dom.js";
 import { describe } from "./jobs.js";
 import { session } from "./session.js";
 import { toolsSection } from "./tools.js";
+import { attachValues, suggestsValues } from "./values.js";
 import { FIELDS, commonValue, buildPatches } from "./logic.js";
 
 const FOLD_KEY = "overture.editorCollapsed";
@@ -213,7 +214,9 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
                 "×",
             );
             mark();
-            return h("div", { class: "field" }, h("label", { title: field.label }, field.label), input, clearBtn);
+            const row = h("div", { class: "field" }, h("label", { title: field.label }, field.label), input, clearBtn);
+            if (suggestsValues(field)) attachValues(input, field);
+            return row;
         });
 
         show(
