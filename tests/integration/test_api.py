@@ -452,3 +452,27 @@ def test_stats(client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPat
     assert s["decades"] == [{"decade": "1990s", "tracks": 1}, {"decade": "2000s", "tracks": 1}]
     assert s["genres"][0] == {"genre": "Rock", "tracks": 2}
     assert client.get("/api/stats").json()["tracks"] == 3
+
+
+def test_folders_and_recursive_track_listing(client: TestClient, tmp_path: Path) -> None:
+    lib = Library(tmp_path / "music")
+    lib.add("Band/LP/1.flac", title="One")
+    lib.add("Band/LP/2.flac", title="Two")
+    lib.add("Band/Live/3.flac", title="Three")
+    lib.add("Band 2/LP/4.flac", title="Four")  # a sibling whose name merely starts the same
+    lib.add("100%/x/5.flac", title="Five")  # LIKE wildcards in names are literal
+    scan(get_engine(), [lib.root])
+    body = client.get("/api/folders").json()
+    counts = {f["path"].removeprefix(str(lib.root)): f["tracks"] for f in body["folders"]}
+    assert counts == {"/Band/LP": 2, "/Band/Live": 1, "/Band 2/LP": 1, "/100%/x": 1}
+
+    def titles(**params: object) -> list[str]:
+        items = client.get("/api/tracks", params=params).json()["items"]
+        return sorted(t["title"] for t in items)
+
+    band = str(lib.root / "Band")
+    assert titles(folder=band) == []
+    assert titles(folder=band, recursive=True) == ["One", "Three", "Two"]
+    assert titles(folder=str(lib.root / "Band" / "LP")) == ["One", "Two"]
+    assert titles(folder=str(lib.root / "100%"), recursive=True) == ["Five"]
+    assert titles(folder=str(lib.root / "%"), recursive=True) == []

@@ -32,7 +32,7 @@ rm -rf /tmp/overture-demo              # start over (then run the script again)
 
 ## 3. What to try
 
-Pages are in the sidebar on the left: Overview, then the expandable categories Library (Artists, Albums, Songs), Tools (Audit, Matches), History (Changes, Jobs, Trash), System (Status) and Settings (Library, Safety, Integrations, Accounts).
+Pages are in the sidebar on the left: Overview, then the expandable categories Library (Artists, Albums, Songs, Directories), Tools (Audit, Matches), History (Changes, Jobs, Trash), System (Status) and Settings (Library, Safety, Integrations, Accounts).
 
 1. **Browse:** the Library → Songs page lists everything. Press Scan to index again.
 2. **Search:** type in the search box (`/` focuses it). Matching ignores accents and case, and
@@ -123,3 +123,6 @@ pytest                  # Python tests (about 6 s)
 node --test web/test    # UI logic tests, no npm install needed
 pytest -m perf -s       # large-library benchmark (optional)
 ```
+
+20. **Directories:** Library → Directories shows your folders as a tree. Choosing one lists the tracks in it and in its
+    subfolders, with the same columns (minus path and filename) and editor as Songs.

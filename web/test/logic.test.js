@@ -167,3 +167,33 @@ test("middle truncation keeps the ending visible", async () => {
     assert.equal(h2 + t2, dir);
     assert.ok(t2.endsWith("Care Forgot"));
 });
+
+test("directory tree: roots on top, counts include subfolders, outside folders stand alone", async () => {
+    const { buildTree, ancestors } = await import("../js/logic.js");
+    const tree = buildTree(
+        ["/music"],
+        [
+            { path: "/music/B/LP", tracks: 2 },
+            { path: "/music/A/LP", tracks: 3 },
+            { path: "/music/A", tracks: 1 },
+            { path: "/elsewhere/x", tracks: 4 },
+        ],
+    );
+    assert.deepEqual(
+        tree.map((n) => [n.name, n.count]),
+        [
+            ["music", 6],
+            ["x", 4],
+        ],
+    );
+    const music = tree[0];
+    assert.deepEqual(
+        music.children.map((c) => [c.name, c.own, c.count]),
+        [
+            ["A", 1, 4],
+            ["B", 0, 2],
+        ],
+    );
+    assert.equal(music.children[0].children[0].path, "/music/A/LP");
+    assert.deepEqual(ancestors("/music/A/LP"), ["/music", "/music/A"]);
+});

@@ -3,8 +3,9 @@ from pydantic import BaseModel
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
-from overture.api.deps import current_user, engine_dep, session_dep
+from overture.api.deps import current_user, engine_dep, session_dep, settings_dep
 from overture.api.schemas import AlbumPageOut, ArtistPageOut
+from overture.config import Settings
 from overture.db.repositories import audit as audit_repo
 from overture.library import queries
 from overture.library.album import album_detail
@@ -33,6 +34,29 @@ def list_artists(
     """Main artists with album and track counts (keyset-paginated by `cursor`). Pass an
     `artist_key` to `/albums` to list one artist's albums."""
     return queries.list_artists(session, cursor=cursor, limit=limit)
+
+
+class FolderOut(BaseModel):
+    path: str
+    tracks: int  # tracks directly in this folder
+
+
+class FoldersOut(BaseModel):
+    roots: list[str]
+    folders: list[FolderOut]
+
+
+@router.get("/folders", response_model=FoldersOut)
+def list_folders(
+    session: Session = Depends(session_dep), settings: Settings = Depends(settings_dep)
+) -> FoldersOut:
+    """The library roots and every folder that holds tracks, for the directory browser. List a
+    folder's tracks with `/tracks?folder=…&recursive=true`."""
+    folders = sorted(queries.folder_counts(session))
+    return FoldersOut(
+        roots=[str(r) for r in settings.library_roots],
+        folders=[FolderOut(path=p, tracks=n) for p, n in folders],
+    )
 
 
 class AlbumSuggestionOut(BaseModel):

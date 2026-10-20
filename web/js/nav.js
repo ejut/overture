@@ -10,6 +10,7 @@ export const NAV = [
             { key: "artists", label: "Artists" },
             { key: "albums", label: "Albums", also: ["album"] },
             { key: "tracks", label: "Songs" },
+            { key: "directories", label: "Directories" },
         ],
     },
     {

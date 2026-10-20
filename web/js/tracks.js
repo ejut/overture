@@ -10,12 +10,12 @@ function link(text, href, title) {
 }
 
 /** Track table for the whole library, one album, or search results. */
-export function tracksView({ albumKey, q, ids, sort = "path", dir = "asc" }, selection, toast) {
+export function tracksView({ albumKey, q, ids, folder: inFolder, route = "tracks", layoutKey = "tracks", exclude = [], sort = "path", dir = "asc" }, selection, toast) {
     let anchor = null;
 
     const MAX_SELECT_ALL = 20000;
     const g = grid({
-        layoutKey: "tracks",
+        layoutKey,
         footAction: {
             label: "Select all matching",
             onClick: async (grid) => {
@@ -32,9 +32,9 @@ export function tracksView({ albumKey, q, ids, sort = "path", dir = "asc" }, sel
                   const params = new URLSearchParams(location.hash.split("?")[1] ?? "");
                   params.set("sort", key);
                   params.set("dir", d);
-                  location.hash = `#/tracks?${params}`;
+                  location.hash = `#/${route}?${params}`;
               },
-        empty: q ? "No matches." : "No tracks yet. Press Scan to index the library.",
+        empty: q ? "No matches." : inFolder ? "No tracks in this folder." : "No tracks yet. Press Scan to index the library.",
         isSelected: (t) => selection.has(t),
         onError: (err) => toast(err.message, true),
         fetch: async (cursor) => {
@@ -42,7 +42,7 @@ export function tracksView({ albumKey, q, ids, sort = "path", dir = "asc" }, sel
                 const found = await api(`/search${qs({ q, cursor, limit: 200 })}`);
                 return { items: found.items, next: found.next_cursor };
             }
-            const page = await api(`/tracks${qs({ cursor, limit: 200, album_key: albumKey, ids, sort, dir })}`);
+            const page = await api(`/tracks${qs({ cursor, limit: 200, album_key: albumKey, ids, folder: inFolder, recursive: inFolder ? true : undefined, sort, dir })}`);
             return { items: page.items, next: page.next_cursor };
         },
         onRow: (track, index, e) => {
@@ -141,7 +141,7 @@ export function tracksView({ albumKey, q, ids, sort = "path", dir = "asc" }, sel
                 cls: "muted",
                 cell: (t) => extension(t.path),
             },
-        ],
+        ].filter((c) => !exclude.includes(c.id)),
     });
 
     // Keyboard: arrows move the selection (Shift extends it), Space toggles the current row.

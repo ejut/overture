@@ -1,0 +1,92 @@
+import { api } from "./api.js";
+import { h } from "./dom.js";
+import { ancestors, buildTree } from "./logic.js";
+import { tracksView } from "./tracks.js";
+
+/** Browse the library by folder: a tree on the left, the tracks of the chosen folder (and what is below it) on the right. */
+export function directoriesView({ path, sort, dir }, selection, toast) {
+    const tree = h("div", { class: "tree", role: "tree" });
+    const right = h("div", { class: "tree-tracks" }, h("div", { class: "empty" }, "Choose a folder."));
+    const el = h("div", { class: "tree-split" }, tree, right);
+    let tracks = null;
+    let current = path || null;
+    let nodes = [];
+    const open = new Set(current ? ancestors(current) : []);
+
+    function show(folder) {
+        current = folder;
+        history.replaceState(null, "", `#/directories?${new URLSearchParams({ path: folder, sort, dir })}`);
+        tracks?.destroy();
+        selection.clear();
+        tracks = tracksView({ folder, route: "directories", layoutKey: "directories", exclude: ["path", "filename"], sort, dir }, selection, toast);
+        right.replaceChildren(tracks.el);
+        draw();
+    }
+
+    function row(n, depth) {
+        const isOpen = open.has(n.path);
+        const toggle = n.children.length
+            ? h(
+                  "button",
+                  {
+                      class: "twist",
+                      "aria-label": isOpen ? "Collapse" : "Expand",
+                      onclick: (e) => {
+                          e.stopPropagation();
+                          isOpen ? open.delete(n.path) : open.add(n.path);
+                          draw();
+                      },
+                  },
+                  isOpen ? "▾" : "▸",
+              )
+            : h("span", { class: "twist" });
+        const item = h(
+            "div",
+            {
+                class: `node${n.path === current ? " active" : ""}`,
+                style: `padding-left:${depth * 14 + 2}px`,
+                role: "treeitem",
+                title: n.path,
+                onclick: () => show(n.path),
+                ondblclick: () => {
+                    isOpen ? open.delete(n.path) : open.add(n.path);
+                    draw();
+                },
+            },
+            toggle,
+            h("span", { class: "name" }, n.name),
+            h("span", { class: "muted count" }, n.count.toLocaleString()),
+        );
+        return [item, ...(isOpen ? n.children.flatMap((c) => row(c, depth + 1)) : [])];
+    }
+
+    function draw() {
+        tree.replaceChildren(...nodes.flatMap((n) => row(n, 0)));
+        tree.querySelector(".node.active")?.scrollIntoView({ block: "nearest" });
+    }
+
+    async function load() {
+        try {
+            const body = await api("/folders");
+            nodes = buildTree(body.roots, body.folders);
+            if (!current && nodes.length === 1) open.add(nodes[0].path);
+            for (const n of nodes) if (current && (current === n.path || current.startsWith(n.path + "/"))) open.add(n.path);
+            if (!nodes.length) tree.replaceChildren(h("div", { class: "empty" }, "No folders yet. Press Scan to index the library."));
+            else draw();
+            if (current && !tracks) show(current);
+        } catch (err) {
+            toast(err.message, true);
+        }
+    }
+
+    load();
+    return {
+        el,
+        reload: () => {
+            tracks?.reload();
+            load();
+        },
+        selectAll: () => tracks?.selectAll(),
+        destroy: () => tracks?.destroy(),
+    };
+}

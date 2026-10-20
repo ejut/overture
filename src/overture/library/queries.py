@@ -110,6 +110,7 @@ def list_tracks(
     album_key: str | None = None,
     artist_key: str | None = None,
     folder: str | None = None,
+    recursive: bool = False,
     ids: list[int] | None = None,
     sort: str = "path",
     descending: bool = False,
@@ -130,7 +131,10 @@ def list_tracks(
     if artist_key is not None:
         stmt = stmt.where(Track.artist_key == artist_key)
     if folder is not None:
-        stmt = stmt.where(Track.folder == folder)
+        inside = Track.folder == folder
+        if recursive:
+            inside = inside | Track.folder.startswith(folder.rstrip("/") + "/", autoescape=True)
+        stmt = stmt.where(inside)
     if ids is not None:
         stmt = stmt.where(Track.id.in_(ids[:MAX_LIMIT]))
     rows = list(session.scalars(stmt))
@@ -138,6 +142,12 @@ def list_tracks(
     rows = rows[:limit]
     next_cursor = encode_cursor([*values_of(rows[-1]), rows[-1].id]) if more else None
     return TrackPage(rows, next_cursor)
+
+
+def folder_counts(session: Session) -> list[tuple[str, int]]:
+    """Every folder that holds tracks directly, with how many."""
+    rows = session.execute(select(Track.folder, func.count()).group_by(Track.folder))
+    return [(f, n) for f, n in rows]
 
 
 def list_albums(

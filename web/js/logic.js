@@ -133,3 +133,45 @@ export function splitPathMiddle(dir) {
     const last = dir.lastIndexOf("/");
     return splitMiddle(dir, Math.min(Math.max(dir.length - last, 12), 28));
 }
+
+/**
+ * The folder tree for the directory browser. Each node: { name, path, own, count, children }, where
+ * `own` counts tracks directly inside and `count` includes everything below. Library roots are the
+ * top nodes; a folder outside every root becomes a top node of its own.
+ */
+export function buildTree(roots, folders) {
+    const label = (p) => p.split("/").filter(Boolean).pop() || p;
+    const top = new Map();
+    const node = (name, path) => ({ name, path, own: 0, count: 0, children: [] });
+    const rootOf = (path) => roots.filter((r) => path === r || path.startsWith(r.replace(/\/$/, "") + "/")).sort((a, b) => b.length - a.length)[0];
+    for (const r of roots) top.set(r, node(label(r), r));
+    for (const { path, tracks } of folders) {
+        const root = rootOf(path) ?? path;
+        if (!top.has(root)) top.set(root, node(label(root), root));
+        let cur = top.get(root);
+        cur.count += tracks;
+        const rest = path === root ? [] : path.slice(root.replace(/\/$/, "").length + 1).split("/");
+        let at = root.replace(/\/$/, "");
+        for (const part of rest) {
+            at += "/" + part;
+            let child = cur.children.find((c) => c.name === part);
+            if (!child) cur.children.push((child = node(part, at)));
+            child.count += tracks;
+            cur = child;
+        }
+        cur.own += tracks;
+    }
+    const sort = (n) => {
+        n.children.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true }));
+        n.children.forEach(sort);
+    };
+    const out = [...top.values()];
+    out.forEach(sort);
+    return out;
+}
+
+/** Paths from the top down to `path`'s parent: the folders to open to reveal it. */
+export function ancestors(path) {
+    const parts = path.split("/");
+    return parts.slice(1, -1).map((_, i) => parts.slice(0, i + 2).join("/"));
+}

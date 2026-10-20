@@ -15,6 +15,7 @@ def list_tracks(
     album_key: str | None = None,
     artist_key: str | None = None,
     folder: str | None = None,
+    recursive: bool = Query(False, description="with `folder`: include its subfolders"),
     sort: str = Query("path", description="path, title, artist, album, album_artist or track"),
     dir: str = Query("asc", pattern="^(asc|desc)$"),
     ids: str | None = Query(None, description="comma-separated track ids (max 500)"),
@@ -30,6 +31,7 @@ def list_tracks(
             album_key=album_key,
             artist_key=artist_key,
             folder=folder,
+            recursive=recursive,
             ids=[int(i) for i in ids.split(",") if i.strip().isdigit()]
             if ids is not None
             else None,

@@ -126,6 +126,16 @@ aside .path { word-break: break-all; color: var(--muted); font-size: 12px; margi
 .sev-info { color: var(--muted); }
 .old { color: var(--bad); }
 .new { color: var(--ok); }
+.tree-split { flex: 1; display: flex; min-height: 0; min-width: 0; }
+.tree { width: 260px; flex: none; overflow: auto; padding: 2px; border-right: 1px solid var(--line); resize: horizontal; }
+.tree-tracks { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+.tree .node { display: flex; align-items: center; gap: 2px; white-space: nowrap; cursor: pointer; border-radius: 3px; padding-right: 6px; }
+.tree .node:hover { background: var(--hover); }
+.tree .node.active { background: var(--accent); color: var(--accent-fg); }
+.tree .node.active .muted { color: inherit; opacity: .8; }
+.tree .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tree .count { font-size: 11px; }
+.tree .twist { width: 16px; flex: none; text-align: center; border: 0; background: none; padding: 0; height: auto; color: var(--muted); }
 .grid.fixed { table-layout: fixed; width: 100%; }
 .mid { display: flex; min-width: 0; white-space: pre; }
 .mid-head { overflow: hidden; text-overflow: ellipsis; min-width: 0; }

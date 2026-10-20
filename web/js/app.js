@@ -9,6 +9,7 @@ import { auditView } from "./audit.js";
 import { authScreen } from "./auth.js";
 import { changesView } from "./changes.js";
 import { h } from "./dom.js";
+import { directoriesView } from "./directories.js";
 import { editorPanel } from "./editor.js";
 import { activeKey, renderSidebar } from "./nav.js";
 import { overviewView } from "./overview.js";
@@ -160,6 +161,9 @@ function route() {
     } else if (name === "artists") {
         view = artistsView(toast);
         main.replaceChildren(view.el);
+    } else if (name === "directories") {
+        view = directoriesView({ path: params.get("path"), sort: params.get("sort") ?? "path", dir: params.get("dir") ?? "asc" }, selection, toast);
+        main.replaceChildren(h("div", { class: "pane" }, view.el), editor.el);
     } else if (name === "status" && session.canWrite) {
         view = statusView({ toast, jobs });
         main.replaceChildren(view.el);

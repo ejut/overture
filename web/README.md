@@ -8,6 +8,7 @@ repo root is all you need; the Docker image copies it as is.
 |---|---|
 | `index.html`, `app.css` | Shell and styles (dense layout, light/dark via `prefers-color-scheme`) |
 | `js/app.js` | Hash router (`#/tracks`, `#/albums`, `#/changes/<id>`), search, scan button |
+| `js/directories.js` | Directories page: folder tree (from `GET /api/folders`) beside the tracks of the chosen folder and its subfolders |
 | `js/nav.js` | Sidebar: Overview plus expandable Library / Tools / History / System / Settings categories (admin-only entries hidden for viewers) |
 | `js/grid.js` | Virtualized table: pages load on scroll (keyset cursors) and only rows near the viewport are in the DOM |
 | `js/tracks.js`, `js/albums.js` | Browse views (click, Shift-click range, Ctrl/⌘-click toggle) |
