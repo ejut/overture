@@ -8,6 +8,7 @@ import { statusView } from "./status.js";
 import { auditView } from "./audit.js";
 import { authScreen } from "./auth.js";
 import { changesView } from "./changes.js";
+import { bucketOf } from "./logic.js";
 import { h } from "./dom.js";
 import { directoriesView } from "./directories.js";
 import { editorPanel } from "./editor.js";
@@ -41,6 +42,7 @@ function toast(text, isError = false) {
 const jobs = jobTracker(document.getElementById("job"), {
     toast,
     onDone: (job) => {
+        refreshBadges();
         if (job.status === "succeeded") view?.reload?.();
     },
 });
@@ -49,7 +51,7 @@ const editor = editorPanel(selection, {
     toast,
     onStaged: (cs) => {
         toast(`Staged changeset #${cs.id} (${Object.values(cs.counts).reduce((a, b) => a + b, 0)} files)`);
-        location.hash = `#/changes/${cs.id}`;
+        location.hash = `#/staged?id=${cs.id}`;
     },
 });
 
@@ -58,6 +60,28 @@ const SETTINGS_PAGES = {
     safety: { groups: ["Safety"] },
     integrations: { groups: ["MusicBrainz", "Navidrome"] },
 };
+
+let activePage = "";
+let badges = {};
+
+function drawSidebar() {
+    renderSidebar(side, session.canWrite, activePage, badges);
+}
+
+async function refreshBadges() {
+    try {
+        badges = { staged: (await api("/changesets/counts")).staged ?? 0 };
+        drawSidebar();
+    } catch {
+        /* the badge is a convenience */
+    }
+}
+
+window.addEventListener("overture:changesets", refreshBadges);
+
+setInterval(() => {
+    if (document.body.dataset.mode === "app" && !document.hidden) refreshBadges();
+}, 30000);
 
 let view = null;
 let started = false;
@@ -132,10 +156,20 @@ function route() {
     view?.destroy?.();
     const q = name === "tracks" ? params.get("q") : null;
     search.value = q ?? "";
-    renderSidebar(side, session.canWrite, activeKey(name, id));
+    activePage = activeKey(name, id);
+    drawSidebar();
+    refreshBadges();
 
-    if (name === "changes") {
-        view = changesView(id ? Number(id) : null, { toast, jobs });
+    if (name === "changes" && /^\d+$/.test(id ?? "")) {
+        // an old-style link to one changeset: go to the page its status belongs to
+        api(`/changesets/${id}`)
+            .then((cs) => (location.hash = `#/${bucketOf(cs.status)}?id=${id}`))
+            .catch(() => (location.hash = "#/staged"));
+    } else if (name === "changes") {
+        location.hash = "#/staged";
+    } else if (name === "staged" || name === "applied" || name === "undone") {
+        const wanted = params.get("id");
+        view = changesView(wanted ? Number(wanted) : null, { toast, jobs, bucket: name });
         main.replaceChildren(view.el);
     } else if (name === "suggestions") {
         view = suggestionsView({ toast, jobs });

@@ -56,10 +56,18 @@ def stage(
 def list_changesets(
     before_id: int | None = None,
     limit: int = Query(50, ge=1, le=200),
+    status: list[str] = Query([], description="only these statuses (repeat the parameter)"),
     engine: Engine = Depends(engine_dep),
 ) -> list[ChangesetOut]:
     """Changesets, newest first, with per-status item counts."""
-    return [_out(s) for s in changes.list_changesets(engine, before_id=before_id, limit=limit)]
+    found = changes.list_changesets(engine, before_id=before_id, limit=limit, statuses=status)
+    return [_out(s) for s in found]
+
+
+@router.get("/counts", response_model=dict[str, int])
+def changeset_counts(engine: Engine = Depends(engine_dep)) -> dict[str, int]:
+    """How many changesets are staged, applied, partial or undone (none absent)."""
+    return changes.status_counts(engine)
 
 
 @router.get("/{cs_id}", response_model=ChangesetOut)

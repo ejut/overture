@@ -32,7 +32,7 @@ rm -rf /tmp/overture-demo              # start over (then run the script again)
 
 ## 3. What to try
 
-Pages are in the sidebar on the left: Overview, then the expandable categories Library (Artists, Albums, Songs, Directories), Tools (Audit, Matches), History (Changes, Jobs, Trash), System (Status) and Settings (Library, Safety, Integrations, Accounts).
+Pages are in the sidebar on the left: Overview, then the expandable categories Library (Artists, Albums, Songs, Directories), Tools (Audit, Matches), Changes (Staged, Applied, Undone; Staged shows how many are waiting), System (Status, Jobs, Trash) and Settings (Library, Safety, Integrations, Accounts).
 
 1. **Browse:** the Library → Songs page lists everything. Press Scan to index again.
 2. **Search:** type in the search box (`/` focuses it). Matching ignores accents and case, and
@@ -44,7 +44,7 @@ Pages are in the sidebar on the left: Overview, then the expandable categories L
    (Ctrl/⌘-click toggles one), change a field in the right panel, press **Stage**.
    Fields where the selected tracks differ show ‹mixed›; only fields you touch are changed.
    The × button removes a tag. List fields (artists, genres) take `;`-separated values.
-4. **Review and apply:** the Changes tab shows old → new per file. Press **Apply** and watch the
+4. **Review and apply:** the Changes → Staged page shows old → new per file. Press **Apply** and watch the
    progress in the header.
 5. **Undo:** press **Undo** on the same changeset.
 6. **See a conflict:** stage a change, then edit one of those files outside Overture:
@@ -67,7 +67,7 @@ Pages are in the sidebar on the left: Overview, then the expandable categories L
     then audit: *Inconsistent artist names* offers *Stage fix*, which opens an ordinary changeset.
 11. **Batch tools:** select tracks, open *Batch tools* at the bottom of the edit panel: find and replace,
     renumber, tags from file names, change case, rename files from tags (try
-    `{track:02} - {title}`, then undo it from the Changes tab).
+    `{track:02} - {title}`, then undo it from Changes → Applied).
 12. **Cover art:** select an album's tracks, *Choose image…* in the edit panel, stage, apply. The Albums
     tab then shows the cover.
 13. **Columns:** in the track list, drag a header to move a column, drag its right edge to resize, and

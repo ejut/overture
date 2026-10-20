@@ -48,6 +48,8 @@ button.danger { color: var(--bad); }
 #side .group.open .chev { transform: rotate(90deg); }
 #side .group-items { display: none; margin-left: 12px; }
 #side .group.open .group-items { display: block; }
+#side .count-badge { margin-left: 6px; padding: 0 6px; border-radius: 8px; background: var(--accent); color: var(--accent-fg); font-size: 11px; }
+#side a.active .count-badge { background: var(--accent-fg); color: var(--accent); }
 #side .top { font-weight: 600; }
 
 #job { display: none; align-items: center; gap: 6px; color: var(--muted); }

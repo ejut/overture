@@ -32,6 +32,7 @@ cookie from `POST /api/auth/login`.
 | GET | `/api/auth/status` | public | Public: lets the UI decide between setup, login and the app. |
 | GET | `/api/changesets` | user | Changesets, newest first, with per-status item counts. |
 | POST | `/api/changesets` | admin | Validate tag patches against the index and store them as a changeset. All or nothing (HTTP 422 lists every rejected patch). |
+| GET | `/api/changesets/counts` | user | How many changesets are staged, applied, partial or undone (none absent). |
 | DELETE | `/api/changesets/{cs_id}` | admin | Delete a changeset that has not written anything. |
 | GET | `/api/changesets/{cs_id}` | user | One changeset with its status and item counts. |
 | POST | `/api/changesets/{cs_id}/apply` | admin | Queue the apply; follow it at /api/jobs/{id}. |

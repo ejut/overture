@@ -1,12 +1,18 @@
 import { api, qs } from "./api.js";
 import { h } from "./dom.js";
 import { session } from "./session.js";
-import { baseName, dirName, describeValue, splitMiddle, splitPathMiddle } from "./logic.js";
+import { CHANGE_BUCKETS, baseName, bucketOf, dirName, describeValue, splitMiddle, splitPathMiddle } from "./logic.js";
 
 const PAGE = 100;
 
-/** Changesets: review the diff, apply, undo or discard. */
-export function changesView(selectedId, { toast, jobs }) {
+const EMPTY = {
+    staged: "No staged changes. Select tracks, edit fields and stage.",
+    applied: "Nothing has been applied yet.",
+    undone: "Nothing has been undone.",
+};
+
+/** The changesets of one status group (staged, applied or undone): review the diff, apply, undo or discard. */
+export function changesView(selectedId, { toast, jobs, bucket }) {
     const list = h("div", { class: "cs-list" });
     const detail = h("div", { class: "detail" }, h("div", { class: "empty" }, "Select a changeset."));
     const el = h("div", { class: "split" }, list, detail);
@@ -14,8 +20,8 @@ export function changesView(selectedId, { toast, jobs }) {
 
     async function loadList() {
         try {
-            const sets = await api("/changesets?limit=100");
-            list.replaceChildren(...(sets.length ? sets.map(listItem) : [h("div", { class: "empty" }, "No changesets yet. Select tracks, edit fields and stage.")]));
+            const sets = await api(`/changesets${qs({ limit: 100 })}${CHANGE_BUCKETS[bucket].map((st) => `&status=${st}`).join("")}`);
+            list.replaceChildren(...(sets.length ? sets.map(listItem) : [h("div", { class: "empty" }, EMPTY[bucket])]));
             if (current == null && sets.length) open(sets[0].id);
         } catch (err) {
             toast(err.message, true);
@@ -27,7 +33,7 @@ export function changesView(selectedId, { toast, jobs }) {
             "div",
             {
                 class: `cs ${cs.id === current ? "sel" : ""}`,
-                onclick: () => (location.hash = `#/changes/${cs.id}`),
+                onclick: () => (location.hash = `#/${bucket}?id=${cs.id}`),
             },
             h("div", {}, `#${cs.id} ${cs.label}`),
             h("div", { class: "muted" }, h("span", { class: `s-${cs.status}` }, cs.status), ` · ${total(cs.counts)} files`),
@@ -41,6 +47,10 @@ export function changesView(selectedId, { toast, jobs }) {
         list.querySelectorAll(".cs").forEach((n) => n.classList.remove("sel"));
         try {
             const cs = await api(`/changesets/${id}`);
+            if (bucketOf(cs.status) !== bucket) {
+                location.hash = `#/${bucketOf(cs.status)}?id=${id}`; // it moved on (applied, undone): follow it
+                return;
+            }
             const body = h("tbody");
             const more = h("button", {}, "Load more");
             let after = 0;
@@ -89,7 +99,11 @@ export function changesView(selectedId, { toast, jobs }) {
             if (!confirm(`Discard changeset #${cs.id}?`)) return;
             try {
                 await api(`/changesets/${cs.id}`, { method: "DELETE" });
-                location.hash = "#/changes";
+                current = null;
+                detail.replaceChildren(h("div", { class: "empty" }, "Select a changeset."));
+                window.dispatchEvent(new Event("overture:changesets"));
+                if (location.hash.startsWith(`#/${bucket}?`)) location.hash = `#/${bucket}`;
+                else loadList();
             } catch (err) {
                 toast(err.message, true);
             }

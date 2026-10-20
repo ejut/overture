@@ -164,7 +164,7 @@ export function toolsSection(tracks, { toast }) {
                     body: { ids: tracks.map((t) => t.id), params: form.params() },
                 });
                 toast(`Staged ${out.patches} tracks${out.skipped ? `, ${out.skipped} skipped` : ""}`);
-                location.hash = `#/changes/${out.changeset.id}`;
+                location.hash = `#/staged?id=${out.changeset.id}`;
             } catch (err) {
                 error.textContent = err.message;
             } finally {

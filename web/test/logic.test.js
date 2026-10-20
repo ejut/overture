@@ -138,17 +138,21 @@ test("formatLength and formatAdded", () => {
 test("sidebar: admin-only entries and empty categories are hidden from viewers", async () => {
     const { visibleNav, activeKey } = await import("../js/nav.js");
     const admin = visibleNav(true).map((e) => e.key);
-    assert.deepEqual(admin, ["overview", "library", "tools", "history", "system", "settings"]);
+    assert.deepEqual(admin, ["overview", "library", "tools", "changes", "system", "settings"]);
     const viewer = visibleNav(false);
-    assert.ok(!viewer.some((e) => e.key === "system"));
+    assert.deepEqual(
+        viewer.find((e) => e.key === "system").items.map((i) => i.key),
+        ["jobs"],
+    );
     assert.deepEqual(
         viewer.find((e) => e.key === "settings").items.map((i) => i.key),
         ["settings/accounts"],
     );
     assert.deepEqual(
-        viewer.find((e) => e.key === "history").items.map((i) => i.key),
-        ["changes", "jobs"],
+        viewer.find((e) => e.key === "changes").items.map((i) => i.key),
+        ["staged", "applied", "undone"],
     );
+    assert.equal(activeKey("changes"), "staged");
     assert.equal(activeKey("album"), "albums");
     assert.equal(activeKey("match"), "suggestions");
     assert.equal(activeKey("account"), "settings/accounts");
@@ -196,4 +200,9 @@ test("directory tree: roots on top, counts include subfolders, outside folders s
     );
     assert.equal(music.children[0].children[0].path, "/music/A/LP");
     assert.deepEqual(ancestors("/music/A/LP"), ["/music", "/music/A"]);
+});
+
+test("changesets are grouped by status; partial counts as applied", async () => {
+    const { bucketOf } = await import("../js/logic.js");
+    assert.deepEqual(["staged", "applied", "partial", "undone"].map(bucketOf), ["staged", "applied", "applied", "undone"]);
 });

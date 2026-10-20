@@ -77,6 +77,9 @@ def test_changeset_roundtrip(
     listed = client.get("/api/changesets").json()[0]
     assert listed["status"] == "undone" and listed["counts"] == {"undone": 1}
     assert client.get("/api/changesets/999").status_code == 404
+    assert client.get("/api/changesets/counts").json() == {"undone": 1}
+    assert len(client.get("/api/changesets", params={"status": ["undone", "applied"]}).json()) == 1
+    assert client.get("/api/changesets", params={"status": "staged"}).json() == []
 
     monkeypatch.setenv("OVERTURE_READ_ONLY", "true")
     get_settings.cache_clear()

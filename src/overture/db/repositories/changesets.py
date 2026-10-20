@@ -23,11 +23,21 @@ def get(conn: Connection, cs_id: int) -> Row[Any] | None:
     return conn.execute(select(Changeset).where(Changeset.id == cs_id)).first()
 
 
-def list_page(conn: Connection, before_id: int | None, limit: int) -> list[Row[Any]]:
+def list_page(
+    conn: Connection, before_id: int | None, limit: int, statuses: Sequence[str] = ()
+) -> list[Row[Any]]:
     stmt = select(Changeset).order_by(Changeset.id.desc()).limit(limit)
+    if statuses:
+        stmt = stmt.where(Changeset.status.in_(statuses))
     if before_id is not None:
         stmt = stmt.where(Changeset.id < before_id)
     return list(conn.execute(stmt))
+
+
+def status_counts(conn: Connection) -> dict[str, int]:
+    """How many changesets are in each status."""
+    rows = conn.execute(select(Changeset.status, func.count()).group_by(Changeset.status))
+    return {status: n for status, n in rows}
 
 
 def counts(conn: Connection, cs_id: int) -> dict[str, int]:

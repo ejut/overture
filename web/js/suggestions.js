@@ -84,7 +84,7 @@ export function suggestionsView({ toast, jobs }) {
             body: { ids: [...chosen] },
         });
         toast(`Staged ${out.matched} tracks from ${chosen.size} albums`);
-        location.hash = `#/changes/${out.changeset.id}`;
+        location.hash = `#/staged?id=${out.changeset.id}`;
     }
 
     async function act(kind) {

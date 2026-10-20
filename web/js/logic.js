@@ -175,3 +175,10 @@ export function ancestors(path) {
     const parts = path.split("/");
     return parts.slice(1, -1).map((_, i) => parts.slice(0, i + 2).join("/"));
 }
+
+/** The Changes pages group changesets by status; a partly applied one counts as applied. */
+export const CHANGE_BUCKETS = { staged: ["staged"], applied: ["applied", "partial"], undone: ["undone"] };
+
+export function bucketOf(status) {
+    return Object.keys(CHANGE_BUCKETS).find((b) => CHANGE_BUCKETS[b].includes(status)) ?? "staged";
+}

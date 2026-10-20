@@ -83,7 +83,7 @@ export function auditView(selectedCheck, { toast, jobs }) {
                 method: "POST",
                 body: { check: name },
             });
-            location.hash = `#/changes/${cs.id}`;
+            location.hash = `#/staged?id=${cs.id}`;
         });
         const toggle = h(
             "label",
@@ -192,7 +192,7 @@ export function auditView(selectedCheck, { toast, jobs }) {
                                   const cs = await api(`/audit/findings/${f.id}/stage`, {
                                       method: "POST",
                                   });
-                                  location.hash = `#/changes/${cs.id}`;
+                                  location.hash = `#/staged?id=${cs.id}`;
                               }),
                           },
                           "Stage fix",

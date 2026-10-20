@@ -208,11 +208,20 @@ def summary(engine: Engine, cs_id: int) -> Summary:
         )
 
 
+def status_counts(engine: Engine) -> dict[str, int]:
+    with engine.connect() as conn:
+        return repo.status_counts(conn)
+
+
 def list_changesets(
-    engine: Engine, *, before_id: int | None = None, limit: int = 50
+    engine: Engine,
+    *,
+    before_id: int | None = None,
+    limit: int = 50,
+    statuses: Sequence[str] = (),
 ) -> list[Summary]:
     with engine.connect() as conn:
-        rows = repo.list_page(conn, before_id, limit)
+        rows = repo.list_page(conn, before_id, limit, statuses)
         counts = repo.counts_for(conn, [r.id for r in rows])
     return [
         Summary(r.id, r.label, r.status, r.created_at, r.updated_at, counts[r.id]) for r in rows

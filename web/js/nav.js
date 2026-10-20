@@ -22,15 +22,23 @@ export const NAV = [
         ],
     },
     {
-        key: "history",
-        label: "History",
+        key: "changes",
+        label: "Changes",
         items: [
-            { key: "changes", label: "Changes" },
+            { key: "staged", label: "Staged", badge: "staged", also: ["changes"] },
+            { key: "applied", label: "Applied" },
+            { key: "undone", label: "Undone" },
+        ],
+    },
+    {
+        key: "system",
+        label: "System",
+        items: [
+            { key: "status", label: "Status", admin: true },
             { key: "jobs", label: "Jobs" },
             { key: "trash", label: "Trash", admin: true },
         ],
     },
-    { key: "system", label: "System", admin: true, items: [{ key: "status", label: "Status", admin: true }] },
     {
         key: "settings",
         label: "Settings",
@@ -82,13 +90,19 @@ function saveOpen(open) {
 }
 
 /** Fill the sidebar element. The category holding the current page is always open; the others remember the user's choice. */
-export function renderSidebar(el, canWrite, active) {
+export function renderSidebar(el, canWrite, active, badges = {}) {
     const open = loadOpen();
     el.replaceChildren(
         ...visibleNav(canWrite).map((entry) => {
             if (!entry.items) return h("a", { href: `#/${entry.key}`, class: `top${entry.key === active ? " active" : ""}` }, entry.label);
             const holds = entry.items.some((i) => i.key === active);
-            const body = h("div", { class: "group-items" }, ...entry.items.map((i) => h("a", { href: `#/${i.key}`, class: i.key === active ? "active" : "" }, i.label)));
+            const body = h(
+                "div",
+                { class: "group-items" },
+                ...entry.items.map((i) =>
+                    h("a", { href: `#/${i.key}`, class: i.key === active ? "active" : "" }, i.label, badges[i.badge] > 0 ? h("span", { class: "count-badge" }, String(badges[i.badge])) : null),
+                ),
+            );
             const head = h("button", { class: "group-head", "aria-expanded": "false" }, h("span", { class: "chev" }, "▸"), entry.label);
             const group = h("div", { class: "group" }, head, body);
             const set = (value) => {

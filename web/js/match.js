@@ -152,7 +152,7 @@ export function matchView(albumKey, { toast }) {
                     },
                 });
                 toast(`Staged ${out.matched} matched tracks${out.unmatched ? ` and ${out.unmatched} unmatched ones (album-level tags only)` : ""}`);
-                location.hash = `#/changes/${out.changeset.id}`;
+                location.hash = `#/staged?id=${out.changeset.id}`;
             } catch (err) {
                 toast(err.message, true);
                 refresh();
