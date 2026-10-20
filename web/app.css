@@ -250,3 +250,6 @@ a.cell-link:hover { color: var(--accent); text-decoration: underline; }
 aside.collapsed { width: 36px; padding: 4px 3px; overflow: hidden; }
 aside.collapsed .aside-body { display: none; }
 @media (max-width: 800px) { aside.collapsed { width: auto; max-height: none; } }
+
+/* Artist information above an artist's albums: always the same height (three lines), so nothing jumps when it fills in */
+.artist-info { height: 58px; overflow: auto; flex: none; line-height: 1.4; }

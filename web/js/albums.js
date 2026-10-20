@@ -60,7 +60,7 @@ export function albumsView(toast, artistKey = null) {
         ],
     });
     loadRoots().then(() => g.reload());
-    const info = h("div", { class: "chips muted" });
+    const info = h("div", { class: "chips muted artist-info" }, artistKey ? "Loading artist information…" : null);
     if (artistKey) loadArtistInfo(artistKey, info);
     const chip = artistKey
         ? h(
@@ -122,6 +122,6 @@ async function loadArtistInfo(artistKey, box) {
             ),
         );
     } catch {
-        /* not configured or offline: the albums are what matters */
+        box.replaceChildren(); // not configured or offline: the albums are what matters
     }
 }
