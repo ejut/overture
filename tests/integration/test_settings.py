@@ -45,7 +45,9 @@ def test_invalid_values_change_nothing(client: TestClient) -> None:
 
 def test_restart_only_settings_are_flagged_until_restart(client: TestClient) -> None:
     assert by_key(client)["full_scan_interval_minutes"]["pending_restart"] is False
-    flags = {s["key"]: s["pending_restart"] for s in put(client, full_scan_interval_minutes=30).json()}
+    flags = {
+        s["key"]: s["pending_restart"] for s in put(client, full_scan_interval_minutes=30).json()
+    }
     assert flags["full_scan_interval_minutes"] is True
     assert flags["scan_workers"] is False
 
