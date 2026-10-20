@@ -232,9 +232,9 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
             ...[
                 h("h3", {}, tracks.length === 1 ? "1 track" : `${tracks.length} tracks`),
                 tracks.length === 1 ? h("div", { class: "path" }, tracks[0].path) : null,
-                matchButton(tracks),
                 coverBlock(),
                 ...rows,
+                matchButton(tracks),
                 h("div", { class: "row sticky" }, apply, stage, h("button", { onclick: () => selection.clear() }, "Deselect")),
                 errorBox,
                 toolsSection(tracks, { toast }),

@@ -132,7 +132,12 @@ def routes() -> list[tuple[str, str]]:
 
 
 # Streaming and slow-by-design endpoints are exercised by their own tests.
-SKIP = {"/api/jobs/{job_id}/events", "/api/enrich/candidates", "/api/enrich/stage"}
+SKIP = {
+    "/api/jobs/{job_id}/events",
+    "/api/enrich/candidates",
+    "/api/enrich/stage",
+    "/api/enrich/preview",
+}
 
 
 @pytest.mark.parametrize("seed", range(int(os.environ.get("OVERTURE_FUZZ_SEEDS", "4"))))

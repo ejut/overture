@@ -18,7 +18,7 @@ from overture.db.repositories import suggestions as suggestions_repo
 from overture.db.tables import Track
 from overture.jobs import queue
 from overture.providers import enrich
-from overture.providers.base import ProviderError
+from overture.providers.base import ProviderError, ReleaseTrack
 from overture.providers.musicbrainz import MusicBrainzClient
 
 router = APIRouter(prefix="/enrich", tags=["enrich"], dependencies=[Depends(current_user)])
@@ -163,6 +163,71 @@ def stage(
         changeset=ChangesetOut(**summary.__dict__),
         matched=staged.matched,
         unmatched=staged.unmatched,
+    )
+
+
+class PreviewChangeOut(BaseModel):
+    field: str
+    old: object
+    new: object
+
+
+class PreviewRemoteOut(BaseModel):
+    disc: int
+    number: int
+    title: str
+
+
+class PreviewTrackOut(BaseModel):
+    id: int
+    path: str
+    title: str
+    remote: PreviewRemoteOut | None
+    changes: list[PreviewChangeOut]
+
+
+class PreviewOut(BaseModel):
+    release_title: str
+    release_artists: list[str]
+    release_date: str | None
+    tracks: list[PreviewTrackOut]
+    unmatched_remote: list[PreviewRemoteOut]
+
+
+def _remote(r: ReleaseTrack) -> PreviewRemoteOut:
+    return PreviewRemoteOut(disc=r.disc, number=r.number, title=r.title)
+
+
+@router.get("/preview", response_model=PreviewOut)
+def preview(
+    album_key: str,
+    release_id: str,
+    fields: list[str] = Query(list(enrich.DEFAULT_FIELDS)),
+    engine: Engine = Depends(engine_dep),
+    client: MusicBrainzClient = Depends(musicbrainz_dep),
+) -> PreviewOut:
+    """Per local track, what taking `fields` from the release would change (nothing is staged)."""
+    try:
+        p = enrich.preview_match(engine, client, album_key, release_id, fields)
+    except enrich.EnrichError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except ProviderError as exc:
+        raise HTTPException(502, str(exc)) from exc
+    return PreviewOut(
+        release_title=p.release.title,
+        release_artists=p.release.artists,
+        release_date=p.release.date,
+        tracks=[
+            PreviewTrackOut(
+                id=t.id,
+                path=t.path,
+                title=t.title,
+                remote=_remote(t.remote) if t.remote else None,
+                changes=[PreviewChangeOut(field=f, old=o, new=n) for f, o, n in t.changes],
+            )
+            for t in p.tracks
+        ],
+        unmatched_remote=[_remote(r) for r in p.unmatched_remote],
     )
 
 

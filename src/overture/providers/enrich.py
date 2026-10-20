@@ -315,6 +315,54 @@ def stage_match(
     return StagedMatch(cs_id, matched, unmatched)
 
 
+@dataclass
+class PreviewTrack:
+    id: int
+    path: str
+    title: str  # the local title
+    remote: ReleaseTrack | None  # the release track it was matched to, if any
+    changes: list[tuple[str, Any, Any]]  # (tag, current value, new value) for tags that differ
+
+
+@dataclass
+class MatchPreview:
+    release: Release
+    tracks: list[PreviewTrack]
+    unmatched_remote: list[ReleaseTrack]  # release tracks no local track was matched to
+
+
+def preview_match(
+    engine: Engine,
+    client: MusicBrainzClient,
+    album_key: str,
+    release_id: str,
+    fields: Sequence[str],
+) -> MatchPreview:
+    """What `stage_match` would change, track by track, without staging anything."""
+    _check_fields(fields)
+    patches, release, _, _ = _album_patches(engine, client, album_key, release_id, fields)
+    rows = _album_tracks(engine, album_key)
+    mapping = match_tracks(_local(rows), release)
+    new = {os.fspath(p.path): p.set for p in patches}
+    tracks = []
+    for row in sorted(
+        rows,
+        key=lambda r: (r.tags.get("disc_number") or 0, r.tags.get("track_number") or 0, r.path),
+    ):
+        diffs = [
+            (tag, row.tags.get(tag), value)
+            for tag, value in new.get(os.fspath(row.path), {}).items()
+            if row.tags.get(tag) != value
+            and not (row.tags.get(tag) in (None, [], "") and value in (None, [], ""))
+        ]
+        tracks.append(
+            PreviewTrack(row.id, row.path, row.tags.get("title") or "", mapping.get(row.id), diffs)
+        )
+    used = {id(r) for r in mapping.values()}
+    leftover = [t for t in release.tracks if id(t) not in used]
+    return MatchPreview(release, tracks, leftover)
+
+
 def stage_matches(
     engine: Engine,
     client: MusicBrainzClient,

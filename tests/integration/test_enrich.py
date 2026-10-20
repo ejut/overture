@@ -158,6 +158,26 @@ def test_stage_ids_only_then_apply(client: TestClient, lib: Library) -> None:
     assert tags.title == "airbag"  # titles untouched unless asked
 
 
+def test_preview_shows_what_taking_the_fields_would_change(
+    client: TestClient, lib: Library
+) -> None:
+    params = {"album_key": album_key(client), "release_id": GOOD}
+    before = client.get("/api/changesets").json()
+    r = client.get("/api/enrich/preview", params={**params, "fields": ["title", "numbers", "date"]})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert len(body["tracks"]) == 3 and body["unmatched_remote"] == []
+    second = body["tracks"][1]
+    assert second["remote"]["title"] == "Paranoid Android"
+    changed = {c["field"]: (c["old"], c["new"]) for c in second["changes"]}
+    assert changed["title"][1] == "Paranoid Android" and changed["date"][1] == "1997-06-16"
+    assert "musicbrainz_albumid" not in changed  # ids were not asked for
+    assert client.get("/api/changesets").json() == before  # a preview stages nothing
+    assert (
+        client.get("/api/enrich/preview", params={**params, "fields": ["nope"]}).status_code == 409
+    )
+
+
 def test_stage_selected_fields(client: TestClient, lib: Library) -> None:
     r = client.post(
         "/api/enrich/stage",

@@ -1,6 +1,7 @@
 import { api, qs } from "./api.js";
 import { h } from "./dom.js";
 import { describe, finished } from "./jobs.js";
+import { FIELDS, describeValue } from "./logic.js";
 import { openModal } from "./modal.js";
 import { session } from "./session.js";
 
@@ -14,81 +15,63 @@ export const FIELD_LABELS = {
     numbers: "Track / disc numbers and totals",
 };
 
+const TAG_LABELS = Object.fromEntries(FIELDS.map((f) => [f.key, f.label]));
+
 /**
- * Match an album to a MusicBrainz release in a dialog over the current page, then Apply the chosen
- * differences to the files at once or Stage them for review. Nothing navigates away; when the
- * files changed, `overture:changed` tells the page behind to reload.
+ * Match an album to a MusicBrainz release in a dialog over the current page, in two steps:
+ * 1. pick the release; 2. see its tracks against yours, choose what to take and what would change,
+ * then Apply (writes at once) or Stage (for review). Nothing navigates away; when files changed,
+ * `overture:changed` tells the page behind to reload.
  */
 export function openMatch(albumKey, { toast }) {
     const modal = openModal({ title: "Match on MusicBrainz", wide: true });
     const el = modal.body;
+    let status = null;
     let selected = null;
     const chosen = new Set();
 
     const say = (text, cls = "muted") => el.replaceChildren(h("div", { class: cls }, text));
+    const footer = (...buttons) => modal.footer.replaceChildren(...buttons.flat().filter(Boolean));
+    const closeButton = () => h("button", { onclick: () => modal.close() }, "Close");
+    const steps = (n) =>
+        h(
+            "div",
+            { class: "steps" },
+            h("span", { class: n === 1 ? "on" : "" }, "1 · Choose the release"),
+            h("span", { class: "muted" }, "›"),
+            h("span", { class: n === 2 ? "on" : "" }, "2 · Review and apply"),
+        );
 
-    const artistInput = h("input", {
-        placeholder: "Artist",
-        spellcheck: "false",
-    });
+    // ---- step 1: the release ------------------------------------------------
+
+    const artistInput = h("input", { placeholder: "Artist", spellcheck: "false" });
     const albumInput = h("input", { placeholder: "Album", spellcheck: "false" });
-    const yearInput = h("input", {
-        placeholder: "Year",
-        size: 4,
-        maxlength: 4,
-        style: "width:56px",
-        title: "Releases from this year are listed first",
-    });
+    const yearInput = h("input", { placeholder: "Year", size: 4, maxlength: 4, style: "width:56px", title: "Releases from this year are listed first" });
     const searchBox = h("form", { class: "inline" }, h("strong", {}, "Search MusicBrainz for"), artistInput, albumInput, yearInput, h("button", { type: "submit" }, "Search"));
     const results = h("div");
-    let status = null;
-    const apply = h("button", { class: "primary", disabled: true }, "Apply");
-    const stage = h("button", { disabled: true }, "Stage");
-    const hint = h("span", { class: "muted modal-hint" });
-    modal.footer.append(hint, h("span", { class: "spacer" }), apply, stage, h("button", { onclick: () => modal.close() }, "Close"));
-
-    async function search() {
-        results.replaceChildren(h("div", { class: "muted" }, "Searching MusicBrainz…"));
-        try {
-            const found = await api(`/enrich/candidates${qs({ album_key: albumKey, artist: artistInput.value, album: albumInput.value, year: yearInput.value })}`);
-            render(status, found);
-        } catch (err) {
-            results.replaceChildren(h("div", { class: "err" }, err.message));
-        }
-    }
     searchBox.addEventListener("submit", (e) => {
         e.preventDefault();
         search();
     });
 
-    async function load() {
-        say("Loading…");
+    const next = h("button", { class: "primary", disabled: true, onclick: () => reviewStep() }, "Next");
+
+    async function search() {
+        selected = null;
+        next.disabled = true;
+        results.replaceChildren(h("div", { class: "muted" }, "Searching MusicBrainz…"));
         try {
-            status = await api("/enrich/status");
-            if (!status.configured) return say(status.message, "err");
-            status.default_fields.forEach((f) => chosen.add(f));
-            const guess = await api(`/enrich/guess${qs({ album_key: albumKey })}`);
-            artistInput.value = guess.artist;
-            albumInput.value = guess.album;
-            yearInput.value = guess.year;
-            el.replaceChildren(searchBox, results);
-            await search();
+            renderReleases(await api(`/enrich/candidates${qs({ album_key: albumKey, artist: artistInput.value, album: albumInput.value, year: yearInput.value })}`));
         } catch (err) {
-            say(err.message, "err");
+            results.replaceChildren(h("div", { class: "err" }, err.message));
         }
     }
 
-    function render(status, found) {
+    function renderReleases(found) {
         if (!found.length)
             return results.replaceChildren(
                 h("div", { class: "muted" }, "MusicBrainz has no release for that artist and album. Change the search above (try just the album title, or leave the artist empty)."),
             );
-        const refresh = () => {
-            apply.disabled = stage.disabled = !selected || chosen.size === 0 || !session.canWrite;
-            hint.textContent = !selected ? "Pick a release above." : chosen.size === 0 ? "Choose at least one thing to take." : "";
-        };
-        refresh();
-
         const rows = found.map((c) => {
             const tr = h(
                 "tr",
@@ -97,15 +80,7 @@ export function openMatch(albumKey, { toast }) {
                 h(
                     "td",
                     { class: "wrap" },
-                    h(
-                        "a",
-                        {
-                            href: `https://musicbrainz.org/release/${c.id}`,
-                            target: "_blank",
-                            rel: "noopener",
-                        },
-                        c.title,
-                    ),
+                    h("a", { href: `https://musicbrainz.org/release/${c.id}`, target: "_blank", rel: "noopener" }, c.title),
                     " ",
                     h("span", { class: "muted" }, c.artists.join(", ")),
                 ),
@@ -116,13 +91,7 @@ export function openMatch(albumKey, { toast }) {
                     "td",
                     {},
                     c.checked
-                        ? h(
-                              "span",
-                              {
-                                  class: c.matched === c.total ? "s-applied" : c.matched ? "s-partial" : "s-conflict",
-                              },
-                              `${c.matched}/${c.total} tracks`,
-                          )
+                        ? h("span", { class: c.matched === c.total ? "s-applied" : c.matched ? "s-partial" : "s-conflict" }, `${c.matched}/${c.total} tracks`)
                         : h("span", { class: "muted" }, "not checked"),
                 ),
             );
@@ -131,61 +100,12 @@ export function openMatch(albumKey, { toast }) {
                 selected = c;
                 rows.forEach((r) => r.classList.toggle("sel", r === tr));
                 tr.querySelector("input").checked = true;
-                refresh();
+                next.disabled = false;
             });
+            tr.addEventListener("dblclick", (e) => e.target.tagName !== "A" && reviewStep());
             return tr;
         });
-
-        const boxes = status.fields.map((f) =>
-            h(
-                "label",
-                { class: "check" },
-                h("input", {
-                    type: "checkbox",
-                    checked: chosen.has(f),
-                    onchange: (e) => {
-                        e.target.checked ? chosen.add(f) : chosen.delete(f);
-                        refresh();
-                    },
-                }),
-                ` ${FIELD_LABELS[f] ?? f}`,
-            ),
-        );
-
-        const submit = async (immediately) => {
-            apply.disabled = stage.disabled = true;
-            try {
-                const out = await api("/enrich/stage", {
-                    method: "POST",
-                    body: { album_key: albumKey, release_id: selected.id, fields: [...chosen] },
-                });
-                const note = `${out.matched} matched tracks${out.unmatched ? ` and ${out.unmatched} unmatched ones (album-level tags only)` : ""}`;
-                if (!immediately) {
-                    toast(`Staged ${note} as changeset #${out.changeset.id}. Review it under Changes → Staged.`);
-                } else {
-                    apply.textContent = "Applying…";
-                    const job = await finished(await api(`/changesets/${out.changeset.id}/apply`, { method: "POST" }));
-                    const r = job.result ?? {};
-                    if (job.status !== "succeeded" || r.conflicts || r.failed) {
-                        toast(`Changeset #${out.changeset.id} was not fully applied: ${describe(job)}. See Changes → Applied.`, true);
-                    } else {
-                        toast(`Applied ${r.done} file${r.done === 1 ? "" : "s"} from the release. Undo is under Changes → Applied (#${out.changeset.id}).`);
-                    }
-                    window.dispatchEvent(new Event("overture:changed"));
-                }
-                window.dispatchEvent(new Event("overture:badges"));
-                modal.close();
-            } catch (err) {
-                toast(err.message, true);
-                apply.textContent = "Apply";
-                refresh();
-            }
-        };
-        apply.onclick = () => submit(true);
-        stage.onclick = () => submit(false);
-
         results.replaceChildren(
-            h("h3", {}, "Releases on MusicBrainz"),
             h(
                 "table",
                 { class: "grid" },
@@ -202,10 +122,182 @@ export function openMatch(albumKey, { toast }) {
                 h("thead", {}, h("tr", {}, h("th", {}, ""), h("th", {}, "Release"), h("th", {}, "Date"), h("th", {}, "Ctry"), h("th", { class: "num" }, "Tracks"), h("th", {}, "Fit"))),
                 h("tbody", {}, ...rows),
             ),
+        );
+    }
+
+    async function releaseStep() {
+        footer(h("span", { class: "spacer" }), next, closeButton());
+        el.replaceChildren(steps(1), searchBox, results);
+        if (!results.children.length) await search();
+    }
+
+    async function load() {
+        say("Loading…");
+        try {
+            status = await api("/enrich/status");
+            if (!status.configured) return say(status.message, "err");
+            status.default_fields.forEach((f) => chosen.add(f));
+            const guess = await api(`/enrich/guess${qs({ album_key: albumKey })}`);
+            artistInput.value = guess.artist;
+            albumInput.value = guess.album;
+            yearInput.value = guess.year;
+            await releaseStep();
+        } catch (err) {
+            say(err.message, "err");
+        }
+    }
+
+    // ---- step 2: tracks, what to take, what changes ----------------------------
+
+    const apply = h("button", { class: "primary", disabled: true }, "Apply");
+    const stage = h("button", { disabled: true }, "Stage");
+    const hint = h("span", { class: "muted modal-hint" });
+    let preview = null;
+    let latest = 0;
+
+    const value = (v) => h("span", {}, describeValue(v));
+
+    function changeLines(t) {
+        if (!t.changes.length) return h("span", { class: "muted" }, "no change");
+        return h(
+            "div",
+            { class: "changes" },
+            ...t.changes.map((c) =>
+                h("div", {}, h("span", { class: "diff-field" }, `${TAG_LABELS[c.field] ?? c.field}: `), h("span", { class: "old" }, value(c.old)), " → ", h("span", { class: "new" }, value(c.new))),
+            ),
+        );
+    }
+
+    function renderPreview() {
+        const changed = preview ? preview.tracks.filter((t) => t.changes.length).length : 0;
+        const ready = !!preview && changed > 0 && chosen.size > 0 && session.canWrite;
+        apply.disabled = stage.disabled = !ready;
+        hint.textContent = !chosen.size
+            ? "Choose at least one thing to take."
+            : preview
+              ? changed
+                  ? `${changed} of ${preview.tracks.length} tracks change`
+                  : "Nothing would change with these settings."
+              : "";
+        if (!preview) return table.replaceChildren(h("div", { class: "muted" }, "Working out the changes…"));
+        const note = [];
+        const unmatched = preview.tracks.filter((t) => !t.remote).length;
+        if (unmatched) note.push(h("div", { class: "muted" }, `${unmatched} of your tracks match no track on the release: they only get the album-level tags.`));
+        if (preview.unmatched_remote.length)
+            note.push(
+                h(
+                    "div",
+                    { class: "muted" },
+                    `The release has ${preview.unmatched_remote.length} more track${preview.unmatched_remote.length > 1 ? "s" : ""} that you do not have: ${preview.unmatched_remote.map((r) => r.title).join(", ")}.`,
+                ),
+            );
+        table.replaceChildren(
+            h(
+                "table",
+                { class: "grid compare" },
+                h("colgroup", {}, h("col", { style: "width:30%" }), h("col", { style: "width:30%" }), h("col")),
+                h("thead", {}, h("tr", {}, h("th", {}, "Your track"), h("th", {}, "On the release"), h("th", {}, "What changes"))),
+                h(
+                    "tbody",
+                    {},
+                    ...preview.tracks.map((t) =>
+                        h(
+                            "tr",
+                            {},
+                            h("td", { class: "wrap" }, t.title || h("span", { class: "muted" }, t.path.split("/").pop())),
+                            h(
+                                "td",
+                                { class: "wrap" },
+                                t.remote ? `${t.remote.disc > 1 ? `${t.remote.disc}-` : ""}${t.remote.number}. ${t.remote.title}` : h("span", { class: "s-partial" }, "no match"),
+                            ),
+                            h("td", { class: "wrap" }, changeLines(t)),
+                        ),
+                    ),
+                ),
+            ),
+            ...note,
+        );
+    }
+
+    const table = h("div");
+
+    async function refreshPreview() {
+        preview = null;
+        const mine = ++latest;
+        renderPreview();
+        if (!chosen.size) return;
+        try {
+            const out = await api(`/enrich/preview${qs({ album_key: albumKey, release_id: selected.id, fields: [...chosen] })}`);
+            if (mine !== latest) return;
+            preview = out;
+            renderPreview();
+        } catch (err) {
+            if (mine === latest) table.replaceChildren(h("div", { class: "err" }, err.message));
+        }
+    }
+
+    const submit = async (immediately) => {
+        apply.disabled = stage.disabled = true;
+        try {
+            const out = await api("/enrich/stage", { method: "POST", body: { album_key: albumKey, release_id: selected.id, fields: [...chosen] } });
+            const note = `${out.matched} matched tracks${out.unmatched ? ` and ${out.unmatched} unmatched ones (album-level tags only)` : ""}`;
+            if (!immediately) {
+                toast(`Staged ${note} as changeset #${out.changeset.id}. Review it under Changes → Staged.`);
+            } else {
+                apply.textContent = "Applying…";
+                const job = await finished(await api(`/changesets/${out.changeset.id}/apply`, { method: "POST" }));
+                const r = job.result ?? {};
+                if (job.status !== "succeeded" || r.conflicts || r.failed) {
+                    toast(`Changeset #${out.changeset.id} was not fully applied: ${describe(job)}. See Changes → Applied.`, true);
+                } else {
+                    toast(`Applied ${r.done} file${r.done === 1 ? "" : "s"} from the release. Undo is under Changes → Applied (#${out.changeset.id}).`);
+                }
+                window.dispatchEvent(new Event("overture:changed"));
+            }
+            window.dispatchEvent(new Event("overture:badges"));
+            modal.close();
+        } catch (err) {
+            toast(err.message, true);
+            apply.textContent = "Apply";
+            renderPreview();
+        }
+    };
+    apply.onclick = () => submit(true);
+    stage.onclick = () => submit(false);
+
+    function reviewStep() {
+        if (!selected) return;
+        const boxes = status.fields.map((f) =>
+            h(
+                "label",
+                { class: "check" },
+                h("input", {
+                    type: "checkbox",
+                    checked: chosen.has(f),
+                    onchange: (e) => {
+                        e.target.checked ? chosen.add(f) : chosen.delete(f);
+                        refreshPreview();
+                    },
+                }),
+                ` ${FIELD_LABELS[f] ?? f}`,
+            ),
+        );
+        footer(hint, h("span", { class: "spacer" }), apply, stage, h("button", { onclick: releaseStep }, "Back"), closeButton());
+        el.replaceChildren(
+            steps(2),
+            h(
+                "div",
+                { class: "picked" },
+                h("strong", {}, selected.title),
+                " ",
+                h("span", { class: "muted" }, [selected.artists.join(", "), selected.date, selected.country].filter(Boolean).join(" · ")),
+            ),
             h("h3", {}, "Take from the release"),
             h("div", { class: "checks" }, ...boxes),
+            h("h3", {}, "Tracks"),
+            table,
         );
-        refresh();
+        refreshPreview();
     }
 
     load();

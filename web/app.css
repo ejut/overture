@@ -324,3 +324,9 @@ input.switch:checked { background: var(--ok); }
 input.switch:checked::after { transform: translateX(16px); }
 .panel input:not([type=checkbox]):not([type=radio]), .panel select, .panel button:not(.primary):not(.link) { background: var(--bg); }
 .panel h3 .muted { font-weight: 400; font-size: 12px; }
+.steps { display: flex; gap: 8px; align-items: center; margin: 2px 0 10px; font-size: 12px; color: var(--muted); }
+.steps .on { color: var(--fg); font-weight: 600; }
+.picked { padding: 4px 0 2px; }
+.grid.compare td { vertical-align: top; }
+.changes > div { line-height: 1.45; }
+.changes .old { text-decoration: line-through; }
