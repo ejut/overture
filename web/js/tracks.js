@@ -1,6 +1,13 @@
 import { api, qs } from "./api.js";
+import { h } from "./dom.js";
 import { grid } from "./grid.js";
 import { extension, filename, folder, formatAdded, formatLength, rangeBetween, trackLabel } from "./logic.js";
+
+/** A cell value that links to another page without selecting the row it is in. */
+function link(text, href, title) {
+    if (!text) return "";
+    return h("a", { class: "cell-link", href, title, onclick: (e) => e.stopPropagation() }, text);
+}
 
 /** Track table for the whole library, one album, or search results. */
 export function tracksView({ albumKey, q, ids, sort = "path", dir = "asc" }, selection, toast) {
@@ -70,14 +77,14 @@ export function tracksView({ albumKey, q, ids, sort = "path", dir = "asc" }, sel
                 label: "Artist",
                 width: 180,
                 sort: "artist",
-                cell: (t) => t.artist,
+                cell: (t) => link(t.artist, `#/albums?artist=${encodeURIComponent(t.artist_key)}`, "Open this artist"),
             },
             {
                 id: "album",
                 label: "Album",
                 width: 200,
                 sort: "album",
-                cell: (t) => t.album,
+                cell: (t) => link(t.album, `#/album/${encodeURIComponent(t.album_key)}`, "Open this album"),
             },
             {
                 id: "track",
