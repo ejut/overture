@@ -1,17 +1,41 @@
-:root {
+:root, :root[data-scheme="light"] {
   --bg: #fff; --fg: #1d1d1f; --muted: #86868b; --line: #ececf0; --head: #fff; --side: #f5f5f7;
-  --hover: #f5f5f7; --sel: #fde8eb; --accent: #fa243c; --accent-fg: #fff; --stripe: #fafafc;
+  --hover: #f5f5f7; --accent: #fa243c; --accent-fg: #fff; --stripe: #fafafc;
+  --sel: color-mix(in srgb, var(--accent) 13%, #fff);
   --bad: #d70015; --ok: #1f8a43; --warn: #b36b00; --input: #f2f2f5; --pop: #fff;
   --radius: 7px; --shadow: 0 8px 30px rgba(0, 0, 0, .16), 0 0 0 1px rgba(0, 0, 0, .06);
 }
+:root[data-scheme="dark"] {
+  --bg: #1c1c1e; --fg: #f5f5f7; --muted: #98989f; --line: #2c2c2e; --head: #1c1c1e; --side: #232326;
+  --hover: #2a2a2d; --accent: #ff4258; --accent-fg: #fff; --stripe: #202023;
+  --sel: color-mix(in srgb, var(--accent) 26%, #1c1c1e);
+  --bad: #ff6b6b; --ok: #6fd28c; --warn: #f0b45a; --input: #2c2c2e; --pop: #2a2a2d;
+  --shadow: 0 8px 30px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 255, 255, .08);
+}
+/* before the script has chosen a scheme: follow the system */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-scheme]) {
     --bg: #1c1c1e; --fg: #f5f5f7; --muted: #98989f; --line: #2c2c2e; --head: #1c1c1e; --side: #232326;
-    --hover: #2a2a2d; --sel: #4a2229; --accent: #ff4258; --accent-fg: #fff; --stripe: #202023;
+    --hover: #2a2a2d; --accent: #ff4258; --accent-fg: #fff; --stripe: #202023;
+    --sel: color-mix(in srgb, var(--accent) 26%, #1c1c1e);
     --bad: #ff6b6b; --ok: #6fd28c; --warn: #f0b45a; --input: #2c2c2e; --pop: #2a2a2d;
     --shadow: 0 8px 30px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 255, 255, .08);
   }
 }
+
+/* Colour themes (js/theme.js): an accent per scheme; Spotify also gets its own near-black surfaces */
+:root[data-theme="spotify"][data-scheme="light"] { --accent: #169c46; --ok: #169c46; }
+:root[data-theme="spotify"][data-scheme="dark"] {
+  --accent: #1ed760; --accent-fg: #000; --ok: #1ed760;
+  --bg: #121212; --head: #121212; --side: #000; --line: #282828; --hover: #1f1f1f; --stripe: #151515; --input: #2a2a2a; --pop: #282828;
+  --sel: color-mix(in srgb, var(--accent) 20%, #121212);
+}
+:root[data-theme="ocean"][data-scheme="light"] { --accent: #0071e3; }
+:root[data-theme="ocean"][data-scheme="dark"] { --accent: #2f9bff; --accent-fg: #00111f; }
+:root[data-theme="violet"][data-scheme="light"] { --accent: #8944ab; }
+:root[data-theme="violet"][data-scheme="dark"] { --accent: #bf5af2; }
+:root[data-theme="sunset"][data-scheme="light"] { --accent: #d9660a; }
+:root[data-theme="sunset"][data-scheme="dark"] { --accent: #ff9f0a; --accent-fg: #1a0f00; }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body {
@@ -364,7 +388,7 @@ input.switch:checked::after { transform: translateX(16px); }
 .avatar { width: 160px; height: 160px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 64px; font-weight: 700; color: #fff; background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 45%, #000)); box-shadow: 0 10px 30px rgba(0, 0, 0, .28); }
 .artist-facts { min-height: 20px; }
 .artist-links { display: flex; flex-wrap: wrap; gap: 6px; min-height: 26px; margin-top: 6px; }
-.chip-link { padding: 2px 10px; border-radius: 12px; background: var(--input); color: var(--fg); text-decoration: none; font-size: 12px; }
+.chip-link { display: inline-flex; align-items: center; height: 24px; line-height: 1; padding: 0 11px; border-radius: 12px; background: var(--input); color: var(--fg); text-decoration: none; font-size: 12px; }
 .chip-link:hover { background: var(--sel); }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 20px 16px; max-width: 1100px; }
 .tile { display: block; min-width: 0; color: inherit; text-decoration: none; }
@@ -373,3 +397,15 @@ input.switch:checked::after { transform: translateX(16px); }
 .tile:hover .tile-cover { filter: brightness(1.06); }
 .tile-title { margin-top: 8px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tile-sub { font-size: 12px; }
+
+/* Theme page */
+.segmented { display: inline-flex; padding: 3px; gap: 2px; border-radius: 9px; background: var(--input); }
+.segmented button { background: transparent; height: 26px; padding: 0 14px; border-radius: 7px; }
+.segmented button.on { background: var(--bg); box-shadow: 0 1px 3px rgba(0, 0, 0, .2); font-weight: 600; }
+.swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.swatch { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; height: auto; padding: 14px; border-radius: 12px; background: var(--bg); border: 2px solid transparent; text-align: left; }
+.swatch.on { border-color: var(--accent); }
+.swatch-dot { display: inline-block; width: 28px; height: 28px; border-radius: 50%; }
+.swatch-dots { display: flex; }
+.swatch-dots .swatch-dot + .swatch-dot { margin-left: -9px; box-shadow: -2px 0 0 var(--bg); }
+.swatch-name { font-weight: 600; }

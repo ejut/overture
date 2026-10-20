@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Overture</title>
 <link rel="icon" href="data:,">
+<script>
+// apply the saved theme before the page paints (js/theme.js keeps it in sync afterwards)
+try {
+  var r = document.documentElement, m = localStorage.getItem("overture.mode") || "system";
+  r.dataset.theme = localStorage.getItem("overture.theme") || "apple";
+  r.dataset.scheme = m === "system" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : m;
+} catch (e) {}
+</script>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>

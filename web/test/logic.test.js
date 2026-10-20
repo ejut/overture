@@ -146,7 +146,7 @@ test("sidebar: admin-only entries and empty categories are hidden from viewers",
     );
     assert.deepEqual(
         viewer.find((e) => e.key === "settings").items.map((i) => i.key),
-        ["settings/accounts"],
+        ["settings/theme", "settings/accounts"],
     );
     assert.deepEqual(
         viewer.find((e) => e.key === "changes").items.map((i) => i.key),

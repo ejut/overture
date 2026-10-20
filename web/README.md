@@ -15,6 +15,7 @@ repo root is all you need; the Docker image copies it as is.
 | `js/nav.js` | Sidebar: Overview plus Library / Tools / Changes / System / Settings headers with their pages (admin-only entries hidden for viewers) |
 | `js/grid.js` | Virtualized table: pages load on scroll (keyset cursors) and only rows near the viewport are in the DOM |
 | `js/tracks.js`, `js/albums.js` | Browse views (click, Shift-click range, Ctrl/⌘-click toggle) |
+| `js/theme.js` | Colour themes and light/dark (`data-theme`, `data-scheme` on `<html>`), the Theme page |
 | `js/artist.js` | One artist: hero with MusicBrainz info, albums as covers |
 | `js/editor.js` | Side panel: edit the selection (mixed values shown as ‹mixed›), stage a changeset |
 | `js/changes.js` | Review the diff, apply, undo, discard |
