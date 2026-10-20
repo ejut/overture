@@ -8,6 +8,7 @@ repo root is all you need; the Docker image copies it as is.
 |---|---|
 | `index.html`, `app.css` | Shell and styles (dense layout, light/dark via `prefers-color-scheme`) |
 | `js/app.js` | Hash router (`#/tracks`, `#/albums`, `#/changes/<id>`), search, scan button |
+| `js/filterbar.js` | The frozen bar above Songs / Albums / Artists / Directories with the Filter drop-down; filters live in the hash (`missing=`, `audit=`) |
 | `js/directories.js` | Directories page: folder tree (from `GET /api/folders`) beside the tracks of the chosen folder and its subfolders |
 | `js/icons.js` | Inline SVG line icons for the sidebar |
 | `js/nav.js` | Sidebar: Overview plus Library / Tools / Changes / System / Settings headers with their pages (admin-only entries hidden for viewers) |

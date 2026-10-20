@@ -484,3 +484,42 @@ def test_folders_and_recursive_track_listing(
     assert titles(folder=str(lib.root / "Band" / "LP")) == ["One", "Two"]
     assert titles(folder=str(lib.root / "100%"), recursive=True) == ["Five"]
     assert titles(folder=str(lib.root / "%"), recursive=True) == []
+
+
+def test_list_filters_missing_tags_and_audit_findings(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lib = Library(tmp_path / "music")
+    whole = dict(artists=["A"], album="LP", track_number=1, date="2000", genres=["g"])
+    lib.add("a/ok.flac", title="Whole", **whole)
+    lib.add("a/nogenre.flac", title="No genre", **{**whole, "genres": []})
+    lib.add("b/bare.flac")
+    monkeypatch.setenv("OVERTURE_LIBRARY_ROOTS", str(lib.root))
+    get_settings.cache_clear()
+    scan(get_engine(), [lib.root])
+
+    def titles(path: str = "/api/tracks", **params: object) -> list[str]:
+        items = client.get(path, params=params).json()["items"]
+        return sorted(t["title"] for t in items)
+
+    assert titles(missing="genre") == ["", "No genre"]
+    assert titles(missing="genre,date") == ["", "No genre"]  # any of the listed fields
+    assert titles(missing="title") == [""]
+    assert client.get("/api/tracks", params={"missing": "nonsense"}).status_code == 422
+
+    # the same conditions narrow albums, artists and search results
+    albums = client.get("/api/albums", params={"missing": "genre"}).json()["items"]
+    assert sum(a["track_count"] for a in albums) == 2
+    artists = client.get("/api/artists", params={"missing": "title"}).json()["items"]
+    assert sum(a["track_count"] for a in artists) == 1
+    assert titles("/api/search", q="whole", missing="genre") == []
+    assert titles("/api/search", q="genre", missing="genre") == ["No genre"]
+
+    wait_job(client, client.post("/api/audit/run"))
+    choices = client.get("/api/filters").json()
+    assert [c["id"] for c in choices["missing"]][:3] == ["title", "artist", "album"]
+    audit = {c["id"]: c for c in choices["audit"]}
+    assert "missing_title" not in audit and audit["whitespace"]["open"] == 0
+    assert titles(audit="missing_genre") == ["", "No genre"]
+    assert titles(audit="missing_genre", missing="title") == [""]  # filters narrow each other
+    assert titles(audit="whitespace") == []

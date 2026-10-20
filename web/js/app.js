@@ -10,6 +10,7 @@ import { authScreen } from "./auth.js";
 import { changesView } from "./changes.js";
 import { bucketOf } from "./logic.js";
 import { h } from "./dom.js";
+import { filterBar } from "./filterbar.js";
 import { icon } from "./icons.js";
 import { directoriesView } from "./directories.js";
 import { editorPanel } from "./editor.js";
@@ -250,7 +251,10 @@ function route() {
                           : null,
                   )
                 : null;
-        main.replaceChildren(h("div", { class: "pane" }, chip, view.el), editor.el);
+        const bar = filterBar({ title: "Songs" });
+        const inner = view;
+        view = { ...inner, destroy: () => (bar.destroy(), inner.destroy()) };
+        main.replaceChildren(h("div", { class: "pane" }, bar.el, chip, inner.el), editor.el);
     }
 }
 

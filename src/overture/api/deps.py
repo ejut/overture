@@ -1,11 +1,12 @@
 from collections.abc import Iterator
 
-from fastapi import Depends, HTTPException, Request
-from sqlalchemy import Engine
+from fastapi import Depends, HTTPException, Query, Request
+from sqlalchemy import ColumnElement, Engine
 from sqlalchemy.orm import Session
 
 from overture.config import Settings, get_settings
 from overture.db.engine import get_engine
+from overture.library import filters
 from overture.providers.musicbrainz import MusicBrainzClient
 from overture.security import auth
 
@@ -80,3 +81,14 @@ def musicbrainz_dep(
         yield client
     finally:
         client.close()
+
+
+def track_filters(
+    missing: str | None = Query(None, description="comma-separated fields a track lacks"),
+    audit: str | None = Query(None, description="comma-separated audit checks with open findings"),
+) -> list[ColumnElement[bool]]:
+    """The `missing` / `audit` filter parameters of the browsing lists as SQL conditions."""
+    try:
+        return filters.conditions(missing, audit)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc

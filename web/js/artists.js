@@ -1,4 +1,6 @@
 import { api, qs } from "./api.js";
+import { filterBar, filterQuery } from "./filterbar.js";
+import { h } from "./dom.js";
 import { grid } from "./grid.js";
 
 /** Main artists with album and track counts; a row opens that artist's albums. */
@@ -8,7 +10,7 @@ export function artistsView(toast) {
         empty: "No artists yet.",
         onError: (err) => toast(err.message, true),
         fetch: async (cursor) => {
-            const page = await api(`/artists${qs({ cursor, limit: 200 })}`);
+            const page = await api(`/artists${qs({ cursor, limit: 200, ...filterQuery() })}`);
             return { items: page.items, next: page.next_cursor };
         },
         onRow: (artist) => {
@@ -31,5 +33,13 @@ export function artistsView(toast) {
         ],
     });
     g.reload();
-    return { el: g.el, reload: () => g.reload(), destroy: () => g.destroy() };
+    const bar = filterBar({ title: "Artists" });
+    return {
+        el: h("div", { class: "pane" }, bar.el, g.el),
+        reload: () => g.reload(),
+        destroy: () => {
+            bar.destroy();
+            g.destroy();
+        },
+    };
 }

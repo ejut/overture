@@ -1,0 +1,166 @@
+import { api } from "./api.js";
+import { h } from "./dom.js";
+import { icon } from "./icons.js";
+
+/** Filters of the browsing lists, kept in the page's hash (`missing=genre,date&audit=whitespace`). */
+export function readFilters(hash = location.hash) {
+    const params = new URLSearchParams(hash.split("?")[1] ?? "");
+    const list = (name) => (params.get(name) ?? "").split(",").filter(Boolean);
+    return { missing: list("missing"), audit: list("audit") };
+}
+
+/** The filters as API query parameters (omitted when empty). */
+export function filterQuery(filters = readFilters()) {
+    return { missing: filters.missing.join(",") || undefined, audit: filters.audit.join(",") || undefined };
+}
+
+export const hasFilters = (filters = readFilters()) => filters.missing.length + filters.audit.length > 0;
+
+/** `hash` with its filters replaced. A selected row or other position is dropped: it may no longer be listed. */
+export function hashWith(hash, filters) {
+    const [path, query = ""] = hash.split("?");
+    const params = new URLSearchParams(query);
+    params.delete("select");
+    for (const [name, values] of Object.entries(filters)) {
+        if (values.length) params.set(name, values.join(","));
+        else params.delete(name);
+    }
+    const rest = params.toString();
+    return rest ? `${path}?${rest}` : path;
+}
+
+/** Add the active filters to URLSearchParams that are about to be written to the hash. */
+export function withFilters(params, filters = readFilters()) {
+    for (const [name, values] of Object.entries(filters)) if (values.length) params.set(name, values.join(","));
+    return params;
+}
+
+/**
+ * The frozen bar above a browsing list: the page's title on the left, a Filter button with a
+ * drop-down on the right. The drop-down offers tags a track can lack and the audit's checks;
+ * "Apply" writes the choice to the hash, which reloads the list.
+ */
+export function filterBar({ title }) {
+    const active = readFilters();
+    let choices = null;
+    let draft = null;
+
+    const panel = h("div", { class: "filter-panel", hidden: true });
+    const count = active.missing.length + active.audit.length;
+    const button = h(
+        "button",
+        { class: "filter-button", title: "Filter by missing fields and audit results", onclick: () => toggle() },
+        icon("filter"),
+        "Filter",
+        count ? h("span", { class: "count-badge" }, String(count)) : null,
+    );
+    let pillBox = pills();
+    const bar = h("div", { class: "filterbar" }, h("strong", {}, title), pillBox, h("span", { class: "spacer" }), h("div", { class: "filter-anchor" }, button, panel));
+
+    function pills() {
+        const label = (ids, all) => ids.map((id) => all?.find((c) => c.id === id)?.label ?? id).join(", ");
+        const pill = (kind, text, group) =>
+            h(
+                "span",
+                { class: "pill" },
+                `${kind}: ${text} `,
+                h(
+                    "button",
+                    { class: "pill-x", title: "Remove this filter", "aria-label": "Remove this filter", onclick: () => (location.hash = hashWith(location.hash, { ...readFilters(), [group]: [] })) },
+                    "✕",
+                ),
+            );
+        return h(
+            "span",
+            { class: "pills" },
+            active.missing.length ? pill("Missing", label(active.missing, choices?.missing), "missing") : null,
+            active.audit.length ? pill("Audit", label(active.audit, choices?.audit), "audit") : null,
+        );
+    }
+
+    async function toggle() {
+        if (!panel.hidden) return close();
+        draft = { missing: new Set(active.missing), audit: new Set(active.audit) };
+        panel.hidden = false;
+        panel.replaceChildren(h("div", { class: "muted pad" }, "Loading…"));
+        try {
+            choices = await api("/filters");
+        } catch (err) {
+            panel.replaceChildren(h("div", { class: "pad" }, err.message));
+            return;
+        }
+        draw();
+        document.addEventListener("mousedown", outside, true);
+        document.addEventListener("keydown", escape, true);
+    }
+
+    function close() {
+        panel.hidden = true;
+        document.removeEventListener("mousedown", outside, true);
+        document.removeEventListener("keydown", escape, true);
+    }
+    const outside = (e) => !bar.querySelector(".filter-anchor").contains(e.target) && close();
+    const escape = (e) => e.key === "Escape" && (e.stopPropagation(), close());
+
+    function section(heading, group, items) {
+        return h(
+            "div",
+            { class: "filter-section" },
+            h("div", { class: "filter-heading" }, heading),
+            ...items.map((c) =>
+                h(
+                    "label",
+                    { class: "check filter-item" },
+                    h("input", {
+                        type: "checkbox",
+                        checked: draft[group].has(c.id),
+                        onchange: (e) => (e.target.checked ? draft[group].add(c.id) : draft[group].delete(c.id)),
+                    }),
+                    ` ${c.label}`,
+                    c.open != null ? h("span", { class: "muted count" }, c.open.toLocaleString()) : null,
+                ),
+            ),
+        );
+    }
+
+    function draw() {
+        const apply = () => {
+            close();
+            location.hash = hashWith(location.hash, { missing: [...draft.missing], audit: [...draft.audit] });
+        };
+        panel.replaceChildren(
+            h("div", { class: "filter-cols" }, section("Missing", "missing", choices.missing), section("Audit results", "audit", choices.audit)),
+            h("div", { class: "filter-foot muted" }, "Matches any ticked item in a section; the two sections narrow each other."),
+            h(
+                "div",
+                { class: "filter-actions" },
+                h(
+                    "button",
+                    {
+                        onclick: () => {
+                            draft.missing.clear();
+                            draft.audit.clear();
+                            draw();
+                        },
+                    },
+                    "Clear",
+                ),
+                h("span", { class: "spacer" }),
+                h("button", { class: "primary", onclick: apply }, "Apply"),
+            ),
+        );
+    }
+
+    // Active filters are named by their labels once the choices are known.
+    if (count)
+        api("/filters")
+            .then((found) => {
+                choices = found;
+                const next = pills();
+                pillBox.replaceWith(next);
+                pillBox = next;
+            })
+            .catch(() => {});
+
+    return { el: bar, destroy: close };
+}

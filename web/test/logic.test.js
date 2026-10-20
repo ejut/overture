@@ -217,3 +217,15 @@ test("paths are shown without their library folder", async () => {
     assert.equal(relativePath("/musical/x"), "/musical/x"); // a sibling that merely starts the same
     assert.equal(relativePath("/elsewhere/x"), "/elsewhere/x");
 });
+
+test("list filters live in the hash and replace each other cleanly", async () => {
+    const { readFilters, filterQuery, hashWith, withFilters } = await import("../js/filterbar.js");
+    const f = readFilters("#/tracks?sort=title&missing=genre,date&audit=whitespace");
+    assert.deepEqual(f, { missing: ["genre", "date"], audit: ["whitespace"] });
+    assert.deepEqual(readFilters("#/tracks"), { missing: [], audit: [] });
+    assert.deepEqual(filterQuery({ missing: [], audit: ["a", "b"] }), { missing: undefined, audit: "a,b" });
+    assert.equal(hashWith("#/tracks?sort=title&select=5&missing=genre", { missing: [], audit: ["whitespace"] }), "#/tracks?sort=title&audit=whitespace");
+    assert.equal(hashWith("#/artists", { missing: ["date"], audit: [] }), "#/artists?missing=date");
+    assert.equal(hashWith("#/artists?missing=date", { missing: [], audit: [] }), "#/artists");
+    assert.equal(withFilters(new URLSearchParams({ path: "/m" }), { missing: ["genre"], audit: [] }).toString(), "path=%2Fm&missing=genre");
+});

@@ -1,5 +1,6 @@
 import { api, qs } from "./api.js";
 import { h } from "./dom.js";
+import { filterQuery, hasFilters } from "./filterbar.js";
 import { grid } from "./grid.js";
 import { loadRoots, relativePath } from "./roots.js";
 import { extension, filename, folder, formatAdded, formatLength, rangeBetween, trackLabel } from "./logic.js";
@@ -35,15 +36,15 @@ export function tracksView({ albumKey, q, ids, selectId, folder: inFolder, route
                   params.set("dir", d);
                   location.hash = `#/${route}?${params}`;
               },
-        empty: q ? "No matches." : inFolder ? "No tracks in this folder." : "No tracks yet. Press Scan to index the library.",
+        empty: hasFilters() ? "No tracks match the filter." : q ? "No matches." : inFolder ? "No tracks in this folder." : "No tracks yet. Press Scan to index the library.",
         isSelected: (t) => selection.has(t),
         onError: (err) => toast(err.message, true),
         fetch: async (cursor) => {
             if (q) {
-                const found = await api(`/search${qs({ q, cursor, limit: 200 })}`);
+                const found = await api(`/search${qs({ q, cursor, limit: 200, ...filterQuery() })}`);
                 return { items: found.items, next: found.next_cursor };
             }
-            const page = await api(`/tracks${qs({ cursor, limit: 200, album_key: albumKey, ids, folder: inFolder, recursive: inFolder ? true : undefined, sort, dir })}`);
+            const page = await api(`/tracks${qs({ cursor, limit: 200, album_key: albumKey, ids, folder: inFolder, recursive: inFolder ? true : undefined, sort, dir, ...filterQuery() })}`);
             return { items: page.items, next: page.next_cursor };
         },
         onRow: (track, index, e) => {

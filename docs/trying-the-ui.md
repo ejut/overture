@@ -40,6 +40,11 @@ Pages are in the sidebar on the left: Overview, then the categories Library (Art
    Qualifiers narrow it down: `artist:radiohead`, `year:1990..1999`, `genre:rock`, `has:cover`,
    `missing:genre`, `-format:mp3` (hover the search box for the full list). *Select all matching* under
    the list selects every result, across pages, for a batch edit.
+   Songs, Albums, Artists and Directories have a frozen bar on top with a **Filter** button on the right: tick
+   tags a track is missing (genre, date, cover…) and/or audit results (inconsistent covers, duplicate tracks…),
+   press Apply, and the list shows only the matching tracks (albums and artists with at least one). The choice is
+   kept in the address, so it can be bookmarked; the ✕ on the chip next to the title removes it. Audit results
+   come from the last audit run.
 3. **Edit several tracks:** click a track, Shift-click another to select the range
    (Ctrl/⌘-click toggles one), change a field in the right panel, press **Stage**.
    Fields where the selected tracks differ show ‹mixed›; only fields you touch are changed.

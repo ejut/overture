@@ -1,5 +1,6 @@
 import { api } from "./api.js";
 import { h } from "./dom.js";
+import { filterBar, withFilters } from "./filterbar.js";
 import { ancestors, buildTree } from "./logic.js";
 import { tracksView } from "./tracks.js";
 
@@ -7,7 +8,8 @@ import { tracksView } from "./tracks.js";
 export function directoriesView({ path, sort, dir }, selection, toast) {
     const tree = h("div", { class: "tree", role: "tree" });
     const right = h("div", { class: "tree-tracks" }, h("div", { class: "empty" }, "Choose a folder."));
-    const el = h("div", { class: "tree-split" }, tree, right);
+    const bar = filterBar({ title: "Directories" });
+    const el = h("div", { class: "pane" }, bar.el, h("div", { class: "tree-split" }, tree, right));
     let tracks = null;
     let current = path || null;
     let nodes = [];
@@ -15,7 +17,7 @@ export function directoriesView({ path, sort, dir }, selection, toast) {
 
     function show(folder) {
         current = folder;
-        history.replaceState(null, "", `#/directories?${new URLSearchParams({ path: folder, sort, dir })}`);
+        history.replaceState(null, "", `#/directories?${withFilters(new URLSearchParams({ path: folder, sort, dir }))}`);
         tracks?.destroy();
         selection.clear();
         tracks = tracksView({ folder, route: "directories", layoutKey: "directories", exclude: ["path", "filename"], sort, dir }, selection, toast);
@@ -91,6 +93,9 @@ export function directoriesView({ path, sort, dir }, selection, toast) {
             load();
         },
         selectAll: () => tracks?.selectAll(),
-        destroy: () => tracks?.destroy(),
+        destroy: () => {
+            bar.destroy();
+            tracks?.destroy();
+        },
     };
 }

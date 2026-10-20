@@ -6,7 +6,7 @@ so page cost stays flat however deep the client scrolls. Cursors are opaque stri
 
 import base64
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -114,6 +114,7 @@ def list_tracks(
     ids: list[int] | None = None,
     sort: str = "path",
     descending: bool = False,
+    where: Sequence[ColumnElement[bool]] = (),
 ) -> TrackPage:
     if sort not in SORTS:
         raise ValueError(f"unknown sort {sort!r}; choose from {', '.join(SORTS)}")
@@ -121,7 +122,7 @@ def list_tracks(
     exprs, values_of = SORTS[sort]
     keys = [*exprs, Track.id]
     order = [k.desc() if descending else k.asc() for k in keys]
-    stmt = select(Track).order_by(*order).limit(limit + 1)
+    stmt = select(Track).where(*where).order_by(*order).limit(limit + 1)
     if cursor is not None:
         after = decode_cursor(cursor, len(exprs))
         row = tuple_(*keys)
@@ -156,6 +157,7 @@ def list_albums(
     cursor: str | None = None,
     limit: int = 100,
     artist_key: str | None = None,
+    where: Sequence[ColumnElement[bool]] = (),
 ) -> AlbumPage:
     limit = _clamp(limit)
     stmt = (
@@ -167,6 +169,7 @@ def list_albums(
             func.min(Track.folder),
             func.max(func.json_extract(Track.tags, "$.cover")),
         )
+        .where(*where)
         .group_by(Track.album_key)
         .order_by(Track.album_key)
         .limit(limit + 1)
@@ -181,7 +184,13 @@ def list_albums(
     return AlbumPage(rows, rows[-1].album_key if more else None)
 
 
-def list_artists(session: Session, *, cursor: str | None = None, limit: int = 100) -> ArtistPage:
+def list_artists(
+    session: Session,
+    *,
+    cursor: str | None = None,
+    limit: int = 100,
+    where: Sequence[ColumnElement[bool]] = (),
+) -> ArtistPage:
     """Main artists (album artist, else first track artist) with album and track counts."""
     limit = _clamp(limit)
     stmt = (
@@ -191,6 +200,7 @@ def list_artists(session: Session, *, cursor: str | None = None, limit: int = 10
             func.count(func.distinct(Track.album_key)),
             func.count(),
         )
+        .where(*where)
         .group_by(Track.artist_key)
         .order_by(Track.artist_key)
         .limit(limit + 1)
@@ -208,7 +218,12 @@ class SearchError(ValueError):
 
 
 def search_page(
-    session: Session, query: str, *, cursor: str | None = None, limit: int = 100
+    session: Session,
+    query: str,
+    *,
+    cursor: str | None = None,
+    limit: int = 100,
+    where: Sequence[ColumnElement[bool]] = (),
 ) -> TrackPage:
     """One page of search results; see library.search for the query language.
 
@@ -218,6 +233,7 @@ def search_page(
     parsed = search.parse(query)
     if parsed.errors:
         raise SearchError("; ".join(parsed.errors))
+    parsed.filters.extend(where)
     if parsed.fts is None and not parsed.filters:
         return TrackPage([], None)
     limit = _clamp(limit)

@@ -59,6 +59,7 @@ TAG_NAMES = {
     "mbid": "musicbrainz_albumid",
     "composer": "composers",
     "comment": "comment",
+    "track": "track_number",
     "compilation": "compilation",
 }
 FILTER_NAMES = {"year", "genre", "format", "ext", "has", "missing"}
@@ -84,7 +85,7 @@ def _like(value: str) -> str:
     return "%" + re.sub(r"([\\%_])", r"\\\1", value.strip().lower()) + "%"
 
 
-def _missing(tag: str) -> ColumnElement[bool]:
+def missing_condition(tag: str) -> ColumnElement[bool]:
     value = func.json_extract(Track.tags, f"$.{tag}")
     return or_(value.is_(None), value == "", value == "[]")
 
@@ -112,7 +113,7 @@ def _filter(name: str, value: str, negate: bool) -> ColumnElement[bool] | str:
         tag = TAG_NAMES.get(value.lower())
         if tag is None:
             return f"{name}: unknown field {value!r} (try {', '.join(sorted(TAG_NAMES))})"
-        cond = _missing(tag) if name == "missing" else not_(_missing(tag))
+        cond = missing_condition(tag) if name == "missing" else not_(missing_condition(tag))
     else:  # pragma: no cover - guarded by FILTER_NAMES
         return f"unknown filter {name!r}"
     result: ColumnElement[bool] = not_(cond) if negate else cond

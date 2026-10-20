@@ -1,13 +1,14 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
-from sqlalchemy import Engine
+from sqlalchemy import ColumnElement, Engine
 from sqlalchemy.orm import Session
 
-from overture.api.deps import current_user, engine_dep, session_dep, settings_dep
+from overture.api.deps import current_user, engine_dep, session_dep, settings_dep, track_filters
 from overture.api.schemas import AlbumPageOut, ArtistPageOut
+from overture.audit.runner import check_infos
 from overture.config import Settings
 from overture.db.repositories import audit as audit_repo
-from overture.library import queries
+from overture.library import filters, queries
 from overture.library.album import album_detail
 
 router = APIRouter(tags=["library"], dependencies=[Depends(current_user)])
@@ -18,22 +19,55 @@ def list_albums(
     cursor: str | None = None,
     limit: int = Query(100, ge=1, le=queries.MAX_LIMIT),
     artist_key: str | None = None,
+    where: list[ColumnElement[bool]] = Depends(track_filters),
     session: Session = Depends(session_dep),
 ) -> queries.AlbumPage:
     """Albums, grouped by album identity, with track counts and a cover flag (keyset-paginated by
     `cursor`)."""
-    return queries.list_albums(session, cursor=cursor, limit=limit, artist_key=artist_key)
+    return queries.list_albums(
+        session, cursor=cursor, limit=limit, artist_key=artist_key, where=where
+    )
 
 
 @router.get("/artists", response_model=ArtistPageOut)
 def list_artists(
     cursor: str | None = None,
     limit: int = Query(100, ge=1, le=queries.MAX_LIMIT),
+    where: list[ColumnElement[bool]] = Depends(track_filters),
     session: Session = Depends(session_dep),
 ) -> queries.ArtistPage:
     """Main artists with album and track counts (keyset-paginated by `cursor`). Pass an
     `artist_key` to `/albums` to list one artist's albums."""
-    return queries.list_artists(session, cursor=cursor, limit=limit)
+    return queries.list_artists(session, cursor=cursor, limit=limit, where=where)
+
+
+class FilterChoice(BaseModel):
+    id: str
+    label: str
+    open: int | None = None  # audit checks: open findings
+
+
+class FilterChoices(BaseModel):
+    missing: list[FilterChoice]
+    audit: list[FilterChoice]
+
+
+@router.get("/filters", response_model=FilterChoices)
+def filter_choices(engine: Engine = Depends(engine_dep)) -> FilterChoices:
+    """What the list filters (`missing=`, `audit=` on /tracks, /albums, /artists) accept: the
+    tags a track can lack, and the audit checks with how many findings each has open."""
+    with engine.connect() as conn:
+        open_by_check: dict[str, int] = {}
+        for check, _severity, n in audit_repo.counts(conn):
+            open_by_check[check] = open_by_check.get(check, 0) + n
+    return FilterChoices(
+        missing=[FilterChoice(id=i, label=label) for i, label in filters.MISSING_LABELS.items()],
+        audit=[
+            FilterChoice(id=c.name, label=c.title, open=open_by_check.get(c.name, 0))
+            for c in check_infos()
+            if not c.name.startswith("missing_")  # covered, live, by `missing`
+        ],
+    )
 
 
 class FolderOut(BaseModel):
