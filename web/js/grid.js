@@ -32,6 +32,7 @@ export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () =
     let done = false;
     let loading = false;
     let generation = 0;
+    let replacing = false; // a reload is fetching: the old rows stay on screen until the new first page arrives
     let rowH = 0; // measured
     let range = { start: 0, end: 0 };
     const rendered = new Map(); // row index -> <tr> currently in the DOM
@@ -306,6 +307,15 @@ export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () =
         try {
             const page = await fetch(cursor);
             if (mine !== generation) return;
+            if (replacing) {
+                // swap in one go, so the table never shows an empty moment
+                replacing = false;
+                rows = [];
+                rendered.clear();
+                range = { start: 0, end: 0 };
+                el.scrollTop = 0;
+                if (!page.items.length) tbody.replaceChildren();
+            }
             rows.push(...page.items);
             cursor = page.next;
             done = !page.next;
@@ -315,6 +325,7 @@ export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () =
         } catch (err) {
             if (mine === generation) {
                 done = true;
+                replacing = false;
                 foot.textContent = "";
                 onError?.(err);
             }
@@ -366,16 +377,18 @@ export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () =
         pageSize: () => Math.max(1, Math.floor(el.clientHeight / (rowH || 22)) - 1),
         reload() {
             generation++;
-            rows = [];
             cursor = null;
             done = false;
             loading = false;
-            rowH = 0;
-            range = { start: 0, end: 0 };
-            rendered.clear();
-            tbody.replaceChildren();
-            foot.textContent = "";
-            el.scrollTop = 0;
+            if (rows.length) {
+                replacing = true; // keep what is shown until the new rows are in
+            } else {
+                rowH = 0;
+                range = { start: 0, end: 0 };
+                rendered.clear();
+                tbody.replaceChildren();
+                foot.textContent = "";
+            }
             return loadMore();
         },
         /** Redraw the rows on screen (after their data changed in place). */

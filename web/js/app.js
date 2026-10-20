@@ -201,8 +201,8 @@ function route() {
         view = auditView(id ?? null, { toast, jobs });
         main.replaceChildren(view.el);
     } else if (name === "album") {
-        view = albumView(decodeURIComponent(id ?? ""), { toast });
-        main.replaceChildren(view.el);
+        view = albumView(decodeURIComponent(id ?? ""), { toast, selection });
+        main.replaceChildren(h("div", { class: "pane" }, view.el), editor.el);
     } else if (name === "albums") {
         view = albumsView(toast, params.get("artist"));
         main.replaceChildren(view.el);

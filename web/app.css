@@ -105,7 +105,7 @@ aside .path { word-break: break-all; color: var(--muted); font-size: 12px; margi
 .field input.dirty { border-color: var(--accent); }
 .field input.cleared { text-decoration: line-through; opacity: .6; }
 .field button { padding: 0; width: 20px; }
-.sticky { position: sticky; bottom: 0; background: var(--bg); padding: 4px 0; border-top: 1px solid var(--line); }
+.row.sticky { position: sticky; bottom: 0; background: var(--bg); padding: 4px 0; border-top: 1px solid var(--line); }
 .tools { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 4px; }
 .tools summary { cursor: pointer; font-weight: 600; margin-bottom: 4px; }
 .tools select, .tools input:not([type=checkbox]) { width: 100%; margin-bottom: 3px; }
@@ -243,3 +243,10 @@ a.cell-link:hover { color: var(--accent); text-decoration: underline; }
 .suggest-item:hover, .suggest-item.on { background: var(--sel); }
 .suggest-item.all { border-top: 1px solid var(--line); margin-top: 2px; color: var(--accent); }
 .filterbar .find { width: 200px; min-width: 80px; flex: 0 1 200px; }
+
+/* The edit panel can be folded away to a thin strip */
+.aside-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-bottom: 4px; font-size: 14px; line-height: 1; }
+.aside-count { font-size: 11px; color: var(--muted); }
+aside.collapsed { width: 36px; padding: 4px 3px; overflow: hidden; }
+aside.collapsed .aside-body { display: none; }
+@media (max-width: 800px) { aside.collapsed { width: auto; max-height: none; } }

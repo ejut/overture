@@ -5,19 +5,19 @@ import { session } from "./session.js";
 import { toolsSection } from "./tools.js";
 import { FIELDS, commonValue, buildPatches } from "./logic.js";
 
-const NOW_KEY = "overture.applyNow";
-const readNow = () => {
+const FOLD_KEY = "overture.editorCollapsed";
+const readFolded = () => {
     try {
-        return localStorage.getItem(NOW_KEY) === "1";
+        return localStorage.getItem(FOLD_KEY) === "1";
     } catch {
         return false;
     }
 };
-const saveNow = (on) => {
+const saveFolded = (on) => {
     try {
-        localStorage.setItem(NOW_KEY, on ? "1" : "0");
+        localStorage.setItem(FOLD_KEY, on ? "1" : "0");
     } catch {
-        /* storage unavailable: the choice just does not persist */
+        /* storage unavailable: the panel just opens expanded next time */
     }
 };
 
@@ -37,8 +37,31 @@ async function finished(job) {
  */
 export function editorPanel(selection, { onStaged, onApplied, toast }) {
     const el = h("aside");
+    let folded = readFolded();
     let edits = {};
     let lastKey = "";
+
+    // Every state of the panel gets the fold arrow on top; folded, only the arrow (and a count) remains.
+    function show(...kids) {
+        const toggle = h(
+            "button",
+            {
+                class: "aside-toggle",
+                title: folded ? "Show the edit panel" : "Hide the edit panel",
+                "aria-label": folded ? "Show the edit panel" : "Hide the edit panel",
+                "aria-expanded": String(!folded),
+                onclick: () => {
+                    folded = !folded;
+                    saveFolded(folded);
+                    render();
+                },
+            },
+            folded ? "«" : "»",
+            folded && selection.size ? h("span", { class: "aside-count" }, String(selection.size)) : null,
+        );
+        el.classList.toggle("collapsed", folded);
+        el.replaceChildren(toggle, h("div", { class: "aside-body" }, ...kids));
+    }
 
     function render() {
         const tracks = selection.tracks;
@@ -47,22 +70,29 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
         lastKey = key;
 
         if (!session.canWrite) {
-            el.replaceChildren(h("div", { class: "muted" }, "Read-only account: ask an administrator for edit access."));
+            show(h("div", { class: "muted" }, "Read-only account: ask an administrator for edit access."));
             return;
         }
         if (!tracks.length) {
-            el.replaceChildren(h("div", { class: "muted" }, "Select tracks to edit them. Shift-click selects a range, Ctrl/⌘-click adds."));
+            show(h("div", { class: "muted" }, "Select tracks to edit them. Shift-click selects a range, Ctrl/⌘-click adds."));
             return;
         }
 
         const errorBox = h("div", { class: "err" });
-        const now = h("input", { type: "checkbox", checked: readNow(), onchange: () => (saveNow(now.checked), refreshStage()) });
-        const stage = h("button", { class: "primary", onclick: () => submit(tracks, errorBox, now.checked, stage) }, "Stage changes");
+        const stage = h("button", { title: "Review the changes under Changes → Staged before writing them", onclick: () => submit(tracks, errorBox, false, stage, apply) }, "Stage");
+        const apply = h(
+            "button",
+            { class: "primary", title: "Write the changes to the files now; Undo stays available under Changes → Applied", onclick: () => submit(tracks, errorBox, true, apply, stage) },
+            "Apply",
+        );
         const refreshStage = () => {
             const n = Object.keys(edits).length;
-            const verb = now.checked ? "Apply" : "Stage";
-            stage.disabled = n === 0;
-            stage.textContent = n ? `${verb} ${n} field${n > 1 ? "s" : ""} for ${tracks.length}` : `${verb} changes`;
+            stage.disabled = apply.disabled = n === 0;
+            const what = n ? `${n} field${n > 1 ? "s" : ""} for ${tracks.length} track${tracks.length > 1 ? "s" : ""}` : "";
+            if (what) {
+                stage.title = `Stage ${what} for review`;
+                apply.title = `Write ${what} to the files now`;
+            }
         };
 
         const coverBlock = () => {
@@ -186,23 +216,13 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
             return h("div", { class: "field" }, h("label", { title: field.label }, field.label), input, clearBtn);
         });
 
-        el.replaceChildren(
+        show(
             ...[
                 h("h3", {}, tracks.length === 1 ? "1 track" : `${tracks.length} tracks`),
                 tracks.length === 1 ? h("div", { class: "path" }, tracks[0].path) : null,
                 coverBlock(),
                 ...rows,
-                h(
-                    "div",
-                    { class: "sticky" },
-                    h("div", { class: "row" }, stage, h("button", { onclick: () => selection.clear() }, "Deselect")),
-                    h(
-                        "label",
-                        { class: "check muted", title: "Write the changes to the files right away instead of staging them for review. Undo stays available under Changes → Applied." },
-                        now,
-                        " Apply immediately (skip staging)",
-                    ),
-                ),
+                h("div", { class: "row sticky" }, stage, apply, h("button", { onclick: () => selection.clear() }, "Deselect")),
                 errorBox,
                 toolsSection(tracks, { toast }),
             ].filter(Boolean),
@@ -210,7 +230,7 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
         refreshStage();
     }
 
-    async function submit(tracks, errorBox, immediately, button) {
+    async function submit(tracks, errorBox, immediately, button, other) {
         errorBox.textContent = "";
         const label = tracks.length === 1 ? `Edit ${tracks[0].title || tracks[0].path.split("/").pop()}` : `Edit ${tracks.length} tracks`;
         let cs;
@@ -229,7 +249,7 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
             onStaged(cs);
             return;
         }
-        button.disabled = true;
+        button.disabled = other.disabled = true;
         button.textContent = "Applying…";
         try {
             const job = await finished(await api(`/changesets/${cs.id}/apply`, { method: "POST" }));
