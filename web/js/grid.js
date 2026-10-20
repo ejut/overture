@@ -26,6 +26,8 @@ import { moveColumn, resolveLayout, setVisible, setWidth } from "./columns.js";
 const OVERSCAN = 30; // rows rendered beyond each edge of the viewport
 const PREFETCH = 120; // start loading the next page when this close to the end of the loaded rows
 
+import { rowExtra } from "./density.js";
+
 export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () => false, empty, onError, sort, onSort, rowHeight = 22, footAction }) {
     let rows = [];
     let cursor = null;
@@ -244,7 +246,7 @@ export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () =
             "tr",
             {
                 class: `${onRow ? "clickable" : ""} ${isSelected(row) ? "sel" : ""}`,
-                style: `height:${rowHeight}px`,
+                style: `height:${rowHeight + rowExtra()}px`,
             },
             ...cells,
         );
@@ -337,6 +339,16 @@ export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () =
         if (mine === generation) requestAnimationFrame(maybeLoadMore); // a tall viewport may need another page
     }
 
+    // A new row density: re-measure the rows and draw them again, keeping the place in the list.
+    const onDensity = () => {
+        if (!rows.length || !rowH) return;
+        const topRow = Math.floor(Math.max(0, el.scrollTop - thead.offsetHeight) / rowH);
+        measure();
+        el.scrollTop = topRow * rowH;
+        paint(true);
+    };
+    window.addEventListener("overture:density", onDensity);
+
     let frame = 0;
     el.addEventListener("scroll", () => {
         if (frame) return;
@@ -412,6 +424,7 @@ export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () =
         },
         destroy() {
             closeMenu();
+            window.removeEventListener("overture:density", onDensity);
             generation++;
         },
     };

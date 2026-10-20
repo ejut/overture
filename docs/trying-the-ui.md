@@ -44,7 +44,7 @@ Pages are in the sidebar on the left: Overview, then the categories Library (Art
    Songs, Albums, Artists and Directories have a frozen bar on top. Its search box on the left narrows the list as you type
    (it understands the same qualifiers). The **Filter** button on the right: tick
    tags a track is missing (genre, date, cover…) and/or audit results (inconsistent covers, duplicate tracks…),
-   press Apply, and the list shows only the matching tracks (albums and artists with at least one). On Directories the tree itself narrows to folders holding matching tracks, with their counts. The choice follows you from page to page (an artist's albums, the sidebar) until you change it. The choice is
+   press Apply, and the list shows only the matching tracks (albums and artists with at least one). The gear button next to the filter button sets the row spacing (Compact, Normal or Comfortable; remembered per browser). On Directories the tree itself narrows to folders holding matching tracks, with their counts. The choice follows you from page to page (an artist's albums, the sidebar) until you change it. The choice is
    kept in the address, so it can be bookmarked; the ✕ on the chip next to the title removes it. Audit results
    come from the last audit run.
 3. **Edit several tracks:** click a track, Shift-click another to select the range

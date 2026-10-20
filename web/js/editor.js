@@ -210,7 +210,7 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
                                           render();
                                       },
                                   },
-                                  "Reset",
+                                  icon("reset"),
                               )
                             : null,
                     ),

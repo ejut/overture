@@ -1,5 +1,6 @@
 import { api } from "./api.js";
 import { h } from "./dom.js";
+import { DENSITIES, getDensity, setDensity } from "./density.js";
 import { icon } from "./icons.js";
 
 /** Filters of the browsing lists, kept in the page's hash (`missing=genre,date&audit=whitespace`). */
@@ -64,7 +65,7 @@ export function withFilters(params, filters = readFilters()) {
 
 /**
  * The frozen bar above a browsing list: the page's title and a search box on the left (it filters
- * the list as you type: `onFind` reloads it), a Filter button with a drop-down on the right. The drop-down offers tags a track can lack and the audit's checks;
+ * the list as you type: `onFind` reloads it), a Filter button (icon only) and a gear (row spacing) on the right. The drop-down offers tags a track can lack and the audit's checks;
  * "Apply" writes the choice to the hash, which reloads the list.
  */
 export function filterBar({ title, onFind }) {
@@ -76,9 +77,8 @@ export function filterBar({ title, onFind }) {
     const count = active.missing.length + active.audit.length;
     const button = h(
         "button",
-        { class: "filter-button", title: "Filter by missing fields and audit results", onclick: () => toggle() },
+        { class: "filter-button icon-button", title: "Filter by missing fields and audit results", "aria-label": "Filter", onclick: () => toggle() },
         icon("filter"),
-        "Filter",
         count ? h("span", { class: "count-badge" }, String(count)) : null,
     );
     let pillBox = pills();
@@ -106,7 +106,53 @@ export function filterBar({ title, onFind }) {
             }, 200);
         },
     });
-    const bar = h("div", { class: "filterbar" }, h("strong", {}, title), findBox, pillBox, h("span", { class: "spacer" }), h("div", { class: "filter-anchor" }, button, panel));
+    // the gear: how much air the rows get
+    const viewPanel = h("div", { class: "filter-panel view-panel", hidden: true });
+    const gear = h("button", { class: "icon-button", title: "List options", "aria-label": "List options", onclick: () => toggleView() }, icon("gear"));
+    function toggleView() {
+        if (!viewPanel.hidden) return closeView();
+        close();
+        viewPanel.replaceChildren(
+            h("div", { class: "filter-heading" }, "Row spacing"),
+            ...DENSITIES.map((d) =>
+                h(
+                    "label",
+                    { class: "check filter-item" },
+                    h("input", {
+                        type: "radio",
+                        name: "density",
+                        checked: d.id === getDensity(),
+                        onchange: () => {
+                            setDensity(d.id);
+                            closeView();
+                        },
+                    }),
+                    ` ${d.label}`,
+                ),
+            ),
+        );
+        viewPanel.hidden = false;
+        document.addEventListener("mousedown", outsideView, true);
+        document.addEventListener("keydown", escapeView, true);
+    }
+    function closeView() {
+        viewPanel.hidden = true;
+        document.removeEventListener("mousedown", outsideView, true);
+        document.removeEventListener("keydown", escapeView, true);
+    }
+    const outsideView = (e) => !viewPanel.parentElement.contains(e.target) && closeView();
+    const escapeView = (e) => e.key === "Escape" && (e.stopPropagation(), closeView());
+
+    const bar = h(
+        "div",
+        { class: "filterbar" },
+        h("strong", {}, title),
+        findBox,
+        pillBox,
+        h("span", { class: "spacer" }),
+        h("div", { class: "filter-anchor" }, button, panel),
+        h("div", { class: "filter-anchor" }, gear, viewPanel),
+    );
 
     function pills() {
         const label = (ids, all) => ids.map((id) => all?.find((c) => c.id === id)?.label ?? id).join(", ");
@@ -214,6 +260,7 @@ export function filterBar({ title, onFind }) {
         destroy: () => {
             clearTimeout(findTimer);
             close();
+            closeView();
         },
     };
 }
