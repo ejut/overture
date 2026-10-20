@@ -10,6 +10,7 @@ import { authScreen } from "./auth.js";
 import { changesView } from "./changes.js";
 import { bucketOf } from "./logic.js";
 import { h } from "./dom.js";
+import { icon } from "./icons.js";
 import { directoriesView } from "./directories.js";
 import { editorPanel } from "./editor.js";
 import { activeKey, renderSidebar } from "./nav.js";
@@ -27,8 +28,8 @@ const main = document.getElementById("main");
 const statusBar = document.getElementById("status");
 const search = document.getElementById("q");
 const side = document.getElementById("side");
-const scanButton = document.getElementById("scan");
-const userBox = document.getElementById("user");
+const searchButton = document.getElementById("searchbtn");
+searchButton.append(icon("search"));
 const selection = new Selection();
 
 let toastTimer;
@@ -112,8 +113,6 @@ function showAuth(status) {
 function signedIn(user) {
     session.user = user;
     document.body.dataset.mode = "app";
-    scanButton.style.display = session.canWrite ? "" : "none";
-    userBox.replaceChildren(h("a", { href: "#/settings/accounts", title: "Account", style: "color:inherit" }, `${user.username}${session.canWrite ? "" : " (viewer)"}`));
     selection.clear();
     editor.rerender?.();
     jobs.start();
@@ -157,6 +156,7 @@ function route() {
     view?.destroy?.();
     const q = name === "tracks" ? params.get("q") : null;
     search.value = q ?? "";
+    search.classList.toggle("open", !!q);
     activePage = activeKey(name, id);
     drawSidebar();
     refreshBadges();
@@ -265,13 +265,14 @@ search.addEventListener("input", () => {
     }, 250);
 });
 
-scanButton.addEventListener("click", async () => {
-    try {
-        jobs.track(await api("/jobs/scan", { method: "POST" }));
-    } catch (err) {
-        toast(err.message, true);
-    }
-});
+// The search field is folded into its button until it is wanted or holds a query.
+function openSearch() {
+    search.classList.add("open");
+    search.focus();
+}
+searchButton.addEventListener("mousedown", (e) => e.preventDefault()); // keep focus so the blur handler does not undo the click
+searchButton.addEventListener("click", () => (search.classList.contains("open") && !search.value ? search.classList.remove("open") : openSearch()));
+search.addEventListener("blur", () => !search.value && search.classList.remove("open"));
 
 document.addEventListener("keydown", (e) => {
     if (document.body.dataset.mode !== "app") return;
@@ -282,7 +283,7 @@ document.addEventListener("keydown", (e) => {
         view.selectAll();
     } else if (!typing && e.key === "/") {
         e.preventDefault();
-        search.focus();
+        openSearch();
     }
 });
 

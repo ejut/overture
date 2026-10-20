@@ -30,7 +30,9 @@ input, select, button {
   border-radius: 3px; padding: 1px 5px; height: 22px;
 }
 input:focus, button:focus-visible { outline: 1px solid var(--accent); border-color: var(--accent); }
-#q { width: 220px; }
+#q { width: 220px; display: none; }
+#q.open { display: inline-block; }
+#searchbtn { display: inline-flex; align-items: center; padding: 3px 6px; }
 button { cursor: pointer; }
 button:hover:not(:disabled) { background: var(--hover); }
 button:disabled { opacity: .5; cursor: default; }

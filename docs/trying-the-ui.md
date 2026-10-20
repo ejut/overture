@@ -34,8 +34,8 @@ rm -rf /tmp/overture-demo              # start over (then run the script again)
 
 Pages are in the sidebar on the left: Overview, then the categories Library (Artists, Albums, Songs, Directories), Tools (Audit, Matches), Changes (Staged, Applied, Undone; Staged and Matches show how many are waiting), System (Status, Jobs, Trash) and Settings (Library, Safety, Integrations, Accounts).
 
-1. **Browse:** the Library → Songs page lists everything. Press Scan to index again.
-2. **Search:** type in the search box (`/` focuses it). Matching ignores accents and case, and
+1. **Browse:** the Library → Songs page lists everything. Press Scan on the System → Status page to index again.
+2. **Search:** click the magnifying glass at the top right (or press `/`) and type. Matching ignores accents and case, and
    works on prefixes: "bjork" finds Björk.
    Qualifiers narrow it down: `artist:radiohead`, `year:1990..1999`, `genre:rock`, `has:cover`,
    `missing:genre`, `-format:mp3` (hover the search box for the full list). *Select all matching* under
@@ -56,7 +56,7 @@ Pages are in the sidebar on the left: Overview, then the categories Library (Art
    Applying now marks that file as a conflict and leaves it untouched. Within a few seconds the
    filesystem watcher also updates the index with the outside edit.
 7. **Accounts:** open Settings → Accounts, add a *viewer*, sign out and sign in as them: they can
-   browse and search but the edit panel, Scan, Apply and Undo are gone (and the API refuses
+   browse and search but the edit panel, Apply and Undo are gone (and the API refuses
    them with 403). Changing a password signs that user out everywhere else.
 8. **Moves:** rename an album folder in Finder, then look at Tracks. The tracks keep their
    identity, and any staged changeset follows them.
@@ -113,7 +113,7 @@ See `architecture.md` (Authentication) for roles and the security model.
 
 ## Troubleshooting
 
-- **Empty track list:** check the server log for "library root missing", or press Scan.
+- **Empty track list:** check the server log for "library root missing", or press Scan on the Status page.
 - **Port in use:** pass another port, `scripts/demo.sh /tmp/overture-demo 8001`.
 - **Page looks stale after a code change:** hard-refresh. The UI is served as plain files
   with no build step.
