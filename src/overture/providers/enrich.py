@@ -3,7 +3,7 @@
 import os
 import re
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -374,14 +374,16 @@ def stage_matches(
     roots: Sequence[Path],
     matches: Sequence[tuple[str, str]],
     fields: Sequence[str],
+    covers: Mapping[str, str] | None = None,
 ) -> StagedMatch:
-    """Several albums at once, as one changeset. `matches` is [(album_key, release_id)]."""
-    _check_fields(fields)
+    """Several albums at once, as one changeset. `matches` is [(album_key, release_id)];
+    `covers` maps an album key to a stored cover (artwork sha) to put on all its tracks."""
+    _check_fields(fields, "covers" if covers else None)
     patches: list[TagPatch] = []
     matched = unmatched = 0
     for album_key, release_id in matches:
         album_patches, _, found, missed = _album_patches(
-            engine, client, album_key, release_id, fields
+            engine, client, album_key, release_id, fields, (covers or {}).get(album_key)
         )
         patches += album_patches
         matched += found

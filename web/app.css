@@ -469,3 +469,7 @@ input.switch:checked::after { transform: translateX(16px); }
 .audit-detail a { text-decoration: none; }
 .audit-detail a:hover { text-decoration: underline; }
 @media (max-width: 800px) { .audit-list { width: auto; max-height: 40%; border-right: 0; } }
+.page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.page.matches-page .page-head { max-width: none; }
+.big { height: 36px; padding: 0 22px; font-size: 14px; border-radius: 18px; margin-top: 18px; flex: none; }
+.table-tools { display: flex; gap: 6px; margin: 0 0 8px; }

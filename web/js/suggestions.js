@@ -27,6 +27,20 @@ export function suggestionsView({ toast, jobs }) {
     const more = h("button", { style: "display:none" }, "Load more");
     const chosen = new Set();
     const fields = new Set(savedFields());
+    const tools = h("div", { class: "table-tools" });
+    const findButton = h(
+        "button",
+        {
+            class: "primary big",
+            title: "Look for confident MusicBrainz matches for albums without a release id",
+            onclick: () =>
+                guard(async () => {
+                    jobs.track(await api("/enrich/suggest", { method: "POST" }));
+                    toast("Looking for matches in the background. This takes a while (about a second per request); you can keep working.");
+                })(),
+        },
+        "Find matches",
+    );
     const fieldBar = h("section", { class: "panel take-panel" });
     let fieldNames = [];
     let status = "open";
@@ -41,7 +55,17 @@ export function suggestionsView({ toast, jobs }) {
         }
     };
 
+    const setAll = (on) =>
+        body.querySelectorAll("input[type=checkbox]:not(:disabled)").forEach((b) => {
+            if (b.checked === on) return;
+            b.checked = on;
+            b.dispatchEvent(new Event("change"));
+        });
+
     function renderHeader() {
+        tools.replaceChildren(
+            ...(session.canWrite && status === "open" ? [h("button", { onclick: () => setAll(true) }, "Select all"), h("button", { onclick: () => setAll(false) }, "Select none")] : []),
+        );
         const tab = (id, label) =>
             h(
                 "button",
@@ -64,34 +88,8 @@ export function suggestionsView({ toast, jobs }) {
                 h("span", { class: "spacer" }),
                 session.canWrite
                     ? [
-                          h(
-                              "button",
-                              {
-                                  title: "Look for confident MusicBrainz matches for albums without a release id",
-                                  onclick: guard(async () => {
-                                      jobs.track(await api("/enrich/suggest", { method: "POST" }));
-                                      toast("Looking for matches in the background. This takes a while (about a second per request); you can keep working.");
-                                  }),
-                              },
-                              "Find matches",
-                          ),
                           status === "open"
-                              ? [
-                                    h(
-                                        "button",
-                                        {
-                                            onclick: () => {
-                                                body.querySelectorAll("input[type=checkbox]").forEach((b) => {
-                                                    b.checked = true;
-                                                    b.dispatchEvent(new Event("change"));
-                                                });
-                                            },
-                                        },
-                                        "Select shown",
-                                    ),
-                                    h("button", { onclick: guard(() => act("reject")) }, "Reject selected"),
-                                    h("button", { class: "primary", onclick: guard(accept) }, "Accept selected"),
-                                ]
+                              ? [h("button", { onclick: guard(() => act("reject")) }, "Reject selected"), h("button", { class: "primary", onclick: guard(accept) }, "Accept selected")]
                               : null,
                       ]
                     : null,
@@ -109,7 +107,7 @@ export function suggestionsView({ toast, jobs }) {
             h(
                 "div",
                 { class: "checks" },
-                ...fieldNames.map((f) =>
+                ...[...fieldNames, "cover"].map((f) =>
                     h(
                         "label",
                         { class: "check" },
@@ -133,9 +131,9 @@ export function suggestionsView({ toast, jobs }) {
         if (!fields.size) return toast("Choose at least one thing to take from the releases", true);
         const out = await api("/enrich/suggestions/accept", {
             method: "POST",
-            body: { ids: [...chosen], fields: [...fields].filter((f) => fieldNames.includes(f)) },
+            body: { ids: [...chosen], fields: [...fields].filter((f) => fieldNames.includes(f)), cover: fields.has("cover") },
         });
-        toast(`Staged ${out.matched} tracks from ${chosen.size} albums`);
+        toast(`Staged ${out.matched} tracks from ${chosen.size} albums${fields.has("cover") ? `, ${out.covers} with album art` : ""}`);
         location.hash = `#/staged?id=${out.changeset.id}`;
     }
 
@@ -241,10 +239,20 @@ export function suggestionsView({ toast, jobs }) {
     const el = h(
         "div",
         { class: "list page matches-page" },
-        h("h1", { class: "page-title" }, "Matches"),
-        h("p", { class: "muted lede" }, "Albums that MusicBrainz knows with high confidence. Accept the ones that look right and they are staged as one changeset to review."),
+        h(
+            "div",
+            { class: "page-head" },
+            h(
+                "div",
+                {},
+                h("h1", { class: "page-title" }, "Matches"),
+                h("p", { class: "muted lede" }, "Albums that MusicBrainz knows with high confidence. Accept the ones that look right and they are staged as one changeset to review."),
+            ),
+            session.canWrite ? findButton : null,
+        ),
         header,
         fieldBar,
+        tools,
         h(
             "table",
             { class: "grid" },

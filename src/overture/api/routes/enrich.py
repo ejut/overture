@@ -54,6 +54,7 @@ class StageOut(BaseModel):
     changeset: ChangesetOut
     matched: int
     unmatched: int
+    covers: int = 0  # albums that got a cover (bulk accept with covers)
 
 
 class EnrichStatus(BaseModel):
@@ -315,6 +316,7 @@ class SuggestionPage(BaseModel):
 class AcceptIn(BaseModel):
     ids: list[int]
     fields: list[str] = list(enrich.BULK_FIELDS)
+    cover: bool = False  # also download each release's front cover and put it on the album
 
 
 @router.post(
@@ -373,12 +375,26 @@ def accept(
     engine: Engine = Depends(engine_dep),
     settings: Settings = Depends(settings_dep),
     client: MusicBrainzClient = Depends(musicbrainz_dep),
+    art: CoverArtClient = Depends(coverart_dep),
 ) -> StageOut:
-    """Stage the chosen suggestions as ONE changeset (ids by default); mark them accepted."""
+    """Stage the chosen suggestions as ONE changeset (ids by default); mark them accepted.
+
+    With `cover`, each release's front cover is fetched from the Cover Art Archive (one request
+    per album, so it takes a while); albums whose release has none are staged without one."""
     with engine.connect() as conn:
         rows = suggestions_repo.get_many(conn, body.ids)
     if not rows:
         raise HTTPException(404, "none of those suggestions is open")
+    covers: dict[str, str] = {}
+    if body.cover:
+        for r in rows:
+            try:
+                data = art.front(r.release_id, size=1200)
+                covers[r.album_key] = (
+                    get_store().put_validated(normalize(data, max_px=1000, jpeg=True)).sha
+                )
+            except (ProviderError, ArtworkError):
+                continue  # this release has no usable cover: the rest of its data still goes in
     try:
         staged = enrich.stage_matches(
             engine,
@@ -386,6 +402,7 @@ def accept(
             settings.library_roots,
             [(r.album_key, r.release_id) for r in rows],
             body.fields,
+            covers,
         )
         summary = changes.summary(engine, staged.changeset_id)
     except changes.StageError as exc:
@@ -400,6 +417,7 @@ def accept(
         changeset=ChangesetOut(**summary.__dict__),
         matched=staged.matched,
         unmatched=staged.unmatched,
+        covers=len(covers),
     )
 
 

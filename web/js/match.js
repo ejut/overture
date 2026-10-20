@@ -13,6 +13,7 @@ export const FIELD_LABELS = {
     album_artists: "Album artist",
     date: "Release date",
     numbers: "Track / disc numbers and totals",
+    cover: "Album art",
 };
 
 const CHOICES_KEY = "overture.matchFields";

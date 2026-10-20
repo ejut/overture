@@ -695,3 +695,21 @@ def test_release_art_is_passed_through_for_the_matches_page(
     assert "max-age" in ok.headers["cache-control"]
     assert client.get("/api/enrich/release-art", params={"release_id": BIG}).status_code == 404
     assert client.get("/api/enrich/release-art", params={"release_id": "x"}).status_code == 422
+
+
+def test_accepting_suggestions_can_take_the_cover_art_too(client: TestClient, lib: Library) -> None:
+    def archive(request: httpx.Request) -> httpx.Response:
+        if request.url.path == f"/release/{GOOD}/front-1200":
+            return httpx.Response(200, content=cover_png())
+        return httpx.Response(404)
+
+    client.app.dependency_overrides[coverart_dep] = lambda: CoverArtClient(  # type: ignore[attr-defined]
+        "Overture-test/0.1 (me@example.org)", transport=httpx.MockTransport(archive)
+    )
+    bulk.suggest_albums(get_engine(), make_client())
+    (s,) = client.get("/api/enrich/suggestions").json()["items"]
+    r = client.post("/api/enrich/suggestions/accept", json={"ids": [s["id"]], "cover": True})
+    assert r.status_code == 201, r.text
+    assert r.json()["covers"] == 1
+    wait_job(client, client.post(f"/api/changesets/{r.json()['changeset']['id']}/apply"))
+    assert read_tags(lib.root / "Radiohead/OK/02.flac").cover is not None
