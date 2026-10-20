@@ -60,8 +60,11 @@ export function directoriesView({ path, sort, dir }, selection, toast) {
         return [item, ...(isOpen ? n.children.flatMap((c) => row(c, depth + 1)) : [])];
     }
 
+    // A lone library root is not worth a row of its own: show what is inside it.
+    const shown = () => (nodes.length === 1 && !nodes[0].own ? nodes[0].children : nodes);
+
     function draw() {
-        tree.replaceChildren(...nodes.flatMap((n) => row(n, 0)));
+        tree.replaceChildren(...shown().flatMap((n) => row(n, 0)));
         tree.querySelector(".node.active")?.scrollIntoView({ block: "nearest" });
     }
 
@@ -69,7 +72,6 @@ export function directoriesView({ path, sort, dir }, selection, toast) {
         try {
             const body = await api("/folders");
             nodes = buildTree(body.roots, body.folders);
-            if (!current && nodes.length === 1) open.add(nodes[0].path);
             for (const n of nodes) if (current && (current === n.path || current.startsWith(n.path + "/"))) open.add(n.path);
             if (!nodes.length) tree.replaceChildren(h("div", { class: "empty" }, "No folders yet. Press Scan to index the library."));
             else draw();
