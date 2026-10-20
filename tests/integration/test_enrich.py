@@ -661,3 +661,19 @@ def test_cover_art_is_fetched_previewed_and_staged_on_every_track(
     assert only_cover.status_code == 201, only_cover.text
     wait_job(client, client.post(f"/api/changesets/{only_cover.json()['changeset']['id']}/apply"))
     assert read_tags(lib.root / "Radiohead/OK/01.flac").cover == sha
+
+
+def test_cover_archive_server_errors_are_explained(client: TestClient, lib: Library) -> None:
+    calls = []
+
+    def broken(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.path)
+        return httpx.Response(500, text="<html>500 Internal Server Error</html>")
+
+    client.app.dependency_overrides[coverart_dep] = lambda: CoverArtClient(  # type: ignore[attr-defined]
+        "Overture-test/0.1 (me@example.org)", transport=httpx.MockTransport(broken)
+    )
+    r = client.post("/api/enrich/cover", params={"release_id": GOOD})
+    assert r.status_code == 502
+    assert "their side" in r.json()["detail"] and "upload" in r.json()["detail"]
+    assert len(calls) == 2  # retried once
