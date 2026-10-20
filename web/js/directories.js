@@ -16,6 +16,10 @@ export function directoriesView({ path, sort, dir }, selection, toast) {
     const open = new Set(current ? ancestors(current) : []);
 
     function show(folder) {
+        // the order may have been changed since this view was made (the tracks re-sort in place)
+        const now = new URLSearchParams(location.hash.split("?")[1] ?? "");
+        sort = now.get("sort") ?? sort;
+        dir = now.get("dir") ?? dir;
         current = folder;
         history.replaceState(null, "", `#/directories?${withFilters(new URLSearchParams({ path: folder, sort, dir }))}`);
         tracks?.destroy();

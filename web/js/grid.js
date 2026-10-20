@@ -32,6 +32,7 @@ export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () =
     let done = false;
     let loading = false;
     let generation = 0;
+    let keepScroll = false; // a reload that should leave the scroll position alone (re-sorting)
     let replacing = false; // a reload is fetching: the old rows stay on screen until the new first page arrives
     let rowH = 0; // measured
     let range = { start: 0, end: 0 };
@@ -313,7 +314,8 @@ export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () =
                 rows = [];
                 rendered.clear();
                 range = { start: 0, end: 0 };
-                el.scrollTop = 0;
+                if (!keepScroll) el.scrollTop = 0;
+                keepScroll = false;
                 if (!page.items.length) tbody.replaceChildren();
             }
             rows.push(...page.items);
@@ -375,7 +377,9 @@ export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () =
         loadAll,
         scrollToIndex,
         pageSize: () => Math.max(1, Math.floor(el.clientHeight / (rowH || 22)) - 1),
-        reload() {
+        /** Fetch the first page again; `keepPlace` leaves the scroll position as it is (a new sort order). */
+        reload(keepPlace = false) {
+            keepScroll = keepPlace;
             generation++;
             cursor = null;
             done = false;
@@ -390,6 +394,11 @@ export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () =
                 foot.textContent = "";
             }
             return loadMore();
+        },
+        /** Show a different sort order in the header (the caller then reloads). */
+        setSort(next) {
+            sort = next;
+            relayout(false);
         },
         /** Redraw the rows on screen (after their data changed in place). */
         repaint() {

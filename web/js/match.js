@@ -97,13 +97,13 @@ export function openMatch(albumKey, { toast }) {
                         : h("span", { class: "muted" }, "not checked"),
                 ),
             );
-            tr.addEventListener("click", (e) => {
-                if (e.target.tagName === "A") return;
+            tr.choose = () => {
                 selected = c;
                 rows.forEach((r) => r.classList.toggle("sel", r === tr));
                 tr.querySelector("input").checked = true;
                 next.disabled = false;
-            });
+            };
+            tr.addEventListener("click", (e) => e.target.tagName !== "A" && tr.choose());
             tr.addEventListener("dblclick", (e) => e.target.tagName !== "A" && reviewStep());
             return tr;
         });
@@ -125,6 +125,7 @@ export function openMatch(albumKey, { toast }) {
                 h("tbody", {}, ...rows),
             ),
         );
+        rows[0].choose(); // the candidates come best first: start with that one selected
     }
 
     async function releaseStep() {

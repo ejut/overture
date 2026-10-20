@@ -31,10 +31,15 @@ export function tracksView({ albumKey, q, ids, selectId, folder: inFolder, route
         onSort: q
             ? undefined
             : (key, d) => {
+                  // Re-sort in place: no page rebuild, so nothing blinks and the scroll position stays.
+                  sort = key;
+                  dir = d;
                   const params = new URLSearchParams(location.hash.split("?")[1] ?? "");
                   params.set("sort", key);
                   params.set("dir", d);
-                  location.hash = `#/${route}?${params}`;
+                  history.replaceState(null, "", `#/${route}?${params}`);
+                  g.setSort({ key, dir: d });
+                  g.reload(true);
               },
         empty: isFiltered() ? "No tracks match the filter." : q ? "No matches." : inFolder ? "No tracks in this folder." : "No tracks yet. Press Scan to index the library.",
         isSelected: (t) => selection.has(t),
