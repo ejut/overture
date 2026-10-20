@@ -13,7 +13,7 @@ export function albumsView(toast, artistKey = null) {
             return { items: page.items, next: page.next_cursor };
         },
         onRow: (album) => {
-            location.hash = `#/tracks?album=${encodeURIComponent(album.album_key)}`;
+            location.hash = `#/album/${encodeURIComponent(album.album_key)}`;
         },
         columns: [
             {

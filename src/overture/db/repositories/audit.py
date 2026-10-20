@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Connection, Row, delete, func, insert, select
+from sqlalchemy import Connection, Row, bindparam, delete, func, insert, select, text
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from overture.db.tables import AuditDismissed, AuditFinding, Job
@@ -99,3 +99,20 @@ def restore(conn: Connection, fingerprint: str) -> None:
 def last_run(conn: Connection) -> datetime | None:
     stmt = select(func.max(Job.finished_at)).where(Job.kind == "audit", Job.status == "succeeded")
     return conn.execute(stmt).scalar()
+
+
+def for_tracks(conn: Connection, track_ids: Sequence[int]) -> list[Row[Any]]:
+    """Open (not dismissed) findings that mention at least one of the tracks."""
+    if not track_ids:
+        return []
+    hit = text(
+        "SELECT f.id FROM audit_findings f WHERE EXISTS "
+        "(SELECT 1 FROM json_each(f.track_ids) j WHERE j.value IN :ids)"
+    ).bindparams(bindparam("ids", expanding=True))
+    found = [r[0] for r in conn.execute(hit, {"ids": list(track_ids)})]
+    stmt = (
+        select(AuditFinding)
+        .where(AuditFinding.id.in_(found), _visible(False))
+        .order_by(AuditFinding.id)
+    )
+    return list(conn.execute(stmt))

@@ -71,12 +71,14 @@ rm -rf /tmp/overture-demo              # start over (then run the script again)
 13. **Columns:** in the track list, drag a header to move a column, drag its right edge to resize, and
     right-click a header (or press ⋯) to show or hide columns, including *Path (folders)*, *Filename*
     *Length*, *Added on* and *Format* in the track list. The layout is remembered per list in this browser.
-14. **Artists:** the Artists tab lists main artists (album artist, else first track artist) with album and
+14. **Album page:** click an album on the Albums tab for its cover, totals, genres, formats, folder, MusicBrainz
+    release state, open audit findings about it and its tracks. *Edit tags* opens its tracks in the editor.
+15. **Artists:** the Artists tab lists main artists (album artist, else first track artist) with album and
     track counts; a row opens that artist's albums.
-15. **Status:** (administrators) library folders and counts, the last scan and last full rescan, watcher,
+16. **Status:** (administrators) library folders and counts, the last scan and last full rescan, watcher,
     safety, MusicBrainz and Navidrome settings. *Scan* and *Full rescan* live here; run a full rescan after
     an upgrade that records new information (it re-reads every file).
-16. **MusicBrainz:** Albums tab, *Match*. Needs `OVERTURE_MUSICBRAINZ_USER_AGENT` with a real contact
+17. **MusicBrainz:** Albums tab, *Match*. Needs `OVERTURE_MUSICBRAINZ_USER_AGENT` with a real contact
     address (see `.env.example`) and internet access; pick a release, choose what to take, stage.
 
 ## Using your own music

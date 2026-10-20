@@ -1,9 +1,13 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel
+from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
-from overture.api.deps import current_user, session_dep
+from overture.api.deps import current_user, engine_dep, session_dep
 from overture.api.schemas import AlbumPageOut, ArtistPageOut
+from overture.db.repositories import audit as audit_repo
 from overture.library import queries
+from overture.library.album import album_detail
 
 router = APIRouter(tags=["library"], dependencies=[Depends(current_user)])
 
@@ -29,3 +33,74 @@ def list_artists(
     """Main artists with album and track counts (keyset-paginated by `cursor`). Pass an
     `artist_key` to `/albums` to list one artist's albums."""
     return queries.list_artists(session, cursor=cursor, limit=limit)
+
+
+class AlbumSuggestionOut(BaseModel):
+    release_id: str
+    release_title: str
+    release_artists: list[str]
+    release_date: str | None
+    fit: float
+    status: str
+
+
+class AlbumFindingOut(BaseModel):
+    id: int
+    check: str
+    severity: str
+    message: str
+    fixable: bool
+
+
+class AlbumDetailOut(BaseModel):
+    album_key: str
+    album: str
+    album_artist: str
+    artist_key: str
+    track_count: int
+    disc_count: int
+    total_length_s: float
+    tracks_without_length: int
+    total_size: int
+    years: list[str]
+    genres: list[str]
+    formats: dict[str, int]
+    folders: list[str]
+    cover: str | None
+    release_ids: list[str]
+    tracks_without_release_id: int
+    suggestion: AlbumSuggestionOut | None
+    findings: list[AlbumFindingOut]
+
+
+@router.get("/album", response_model=AlbumDetailOut)
+def get_album(
+    album_key: str,
+    session: Session = Depends(session_dep),
+    engine: Engine = Depends(engine_dep),
+) -> AlbumDetailOut:
+    """One album: totals, years, genres, formats, folders, cover, its MusicBrainz release ids, a
+    pending match suggestion and the open audit findings about its tracks. List its tracks with
+    `/tracks?album_key=`."""
+    detail = album_detail(session, album_key)
+    if detail is None:
+        raise HTTPException(404, "no such album")
+    with engine.connect() as conn:
+        findings = audit_repo.for_tracks(conn, detail.track_ids)
+    suggestion = detail.suggestion
+    return AlbumDetailOut(
+        **{k: v for k, v in vars(detail).items() if k not in ("track_ids", "suggestion")},
+        suggestion=AlbumSuggestionOut.model_validate(suggestion, from_attributes=True)
+        if suggestion
+        else None,
+        findings=[
+            AlbumFindingOut(
+                id=f.id,
+                check=f.check_name,
+                severity=f.severity,
+                message=f.message,
+                fixable=bool(f.fix),
+            )
+            for f in findings
+        ],
+    )

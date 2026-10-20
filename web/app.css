@@ -157,3 +157,13 @@ body.viewer .needs-admin { display: none !important; }
 .status .kv th { text-align: left; font-weight: normal; color: var(--muted); padding: 1px 16px 1px 0; white-space: nowrap; vertical-align: top; }
 .status .kv td { padding: 1px 0; overflow-wrap: anywhere; }
 .status .row { margin-top: 4px; }
+
+.album { padding: 6px 10px; }
+.album h2 { margin: 0 0 2px; }
+.album h3 { margin: 12px 0 3px; font-size: 1em; }
+.album-head { display: flex; gap: 12px; align-items: flex-start; }
+.cover-img.big { width: 192px; height: 192px; font-size: 64px; }
+.album .kv { border-collapse: collapse; }
+.album .kv th { text-align: left; font-weight: normal; color: var(--muted); padding: 1px 16px 1px 0; white-space: nowrap; vertical-align: top; }
+.album .kv td { padding: 1px 0; overflow-wrap: anywhere; }
+.album table.plain { table-layout: auto; width: 100%; }

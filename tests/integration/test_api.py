@@ -141,6 +141,65 @@ def test_system_status_reports_roots_scans_and_hides_secrets(
     assert status["database_bytes"] > 0
 
 
+def test_album_page_data(client: TestClient, tmp_path: Path) -> None:
+    from overture.db.repositories import audit as audit_repo
+
+    lib = Library(tmp_path / "music")
+    for i in range(3):
+        lib.add(
+            f"Band/LP/{i}.flac",
+            title=f"S{i}",
+            artists=["Band"],
+            album="LP",
+            date="1999-05-01",
+            genres=["Rock"],
+            track_number=i + 1,
+        )
+    lib.add("Band/Other/x.flac", title="X", artists=["Band"], album="Other")
+    engine = get_engine()
+    scan(engine, [lib.root])
+    album = next(a for a in client.get("/api/albums").json()["items"] if a["album"] == "LP")
+    ids = [
+        t["id"]
+        for t in client.get("/api/tracks", params={"album_key": album["album_key"]}).json()["items"]
+    ]
+    with engine.begin() as conn:
+        audit_repo.replace_findings(
+            conn,
+            [
+                {
+                    "check_name": "c",
+                    "severity": "warning",
+                    "message": "mine",
+                    "fingerprint": "a",
+                    "track_ids": [ids[1]],
+                },
+                {
+                    "check_name": "c",
+                    "severity": "warning",
+                    "message": "elsewhere",
+                    "fingerprint": "b",
+                    "track_ids": [999],
+                },
+            ],
+        )
+
+    detail = client.get("/api/album", params={"album_key": album["album_key"]}).json()
+    assert (detail["album"], detail["album_artist"], detail["track_count"]) == ("LP", "Band", 3)
+    assert (
+        detail["years"] == ["1999"]
+        and detail["genres"] == ["Rock"]
+        and detail["formats"] == {"flac": 3}
+    )
+    assert (
+        detail["total_length_s"] > 0
+        and detail["tracks_without_release_id"] == 3
+        and detail["release_ids"] == []
+    )
+    assert [f["message"] for f in detail["findings"]] == ["mine"]
+    assert client.get("/api/album", params={"album_key": "nope"}).status_code == 404
+
+
 def test_navidrome_endpoints(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     status = client.get("/api/integrations/navidrome").json()
     assert status == {"configured": False, "rescan_pending": False, "last_rescan": None}

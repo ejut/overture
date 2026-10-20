@@ -11,6 +11,7 @@ cookie from `POST /api/auth/login`.
 
 | Method | Path | Access | What it does |
 |---|---|---|---|
+| GET | `/api/album` | user | One album: totals, years, genres, formats, folders, cover, its MusicBrainz release ids, a pending match suggestion and the open audit findings about its tracks. List its tracks with `/tracks?album_key=`. |
 | GET | `/api/albums` | user | Albums, grouped by album identity, with track counts and a cover flag (keyset-paginated by `cursor`). |
 | GET | `/api/albums/art` | user | A cover for an album: the one embedded in its lowest-numbered track that has one. |
 | GET | `/api/artists` | user | Main artists with album and track counts (keyset-paginated by `cursor`). Pass an `artist_key` to `/albums` to list one artist's albums. |

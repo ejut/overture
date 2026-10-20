@@ -1,5 +1,6 @@
 import { api } from "./api.js";
 import { accountView } from "./account.js";
+import { albumView } from "./album.js";
 import { albumsView } from "./albums.js";
 import { artistsView } from "./artists.js";
 import { statusView } from "./status.js";
@@ -153,6 +154,9 @@ function route() {
         main.replaceChildren(view.el);
     } else if (name === "audit") {
         view = auditView(id ?? null, { toast, jobs });
+        main.replaceChildren(view.el);
+    } else if (name === "album") {
+        view = albumView(decodeURIComponent(id ?? ""), { toast });
         main.replaceChildren(view.el);
     } else if (name === "albums") {
         view = albumsView(toast, params.get("artist"));
