@@ -58,7 +58,7 @@ export function albumView(albumKey, { toast }) {
                 h(
                     "span",
                     {},
-                    `${s.release_title} by ${s.release_artists.join(", ")}${s.release_date ? ` (${s.release_date})` : ""}, ${Math.round(s.fit * 100)}% fit `,
+                    `${s.release_title} by ${s.release_artists.join(", ")}${s.release_date ? ` (${s.release_date})` : ""}, ${Math.round(Math.min(s.fit, 1) * 100)}% fit `,
                     h("a", { href: "#/suggestions" }, "review"),
                 ),
             ]);

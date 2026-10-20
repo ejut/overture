@@ -524,6 +524,7 @@ def test_year_hint_finds_and_ranks_the_original_release_first(
     key = album_key(client)
     found = client.get("/api/enrich/candidates", params={"album_key": key}).json()
     assert [c["id"] for c in found][0] == ORIGINAL  # the year search surfaced it and it ranks first
+    assert all(c["fit"] <= 1 for c in found)  # the year bonus only orders results, it is not shown
     assert (
         found[0]["matched"] == 13 and found[0]["total"] == 14
     )  # the split track simply stays unmatched

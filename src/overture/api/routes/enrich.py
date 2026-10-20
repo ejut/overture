@@ -132,7 +132,7 @@ def candidates(
             matched=s.matched,
             total=s.total,
             checked=s.checked,
-            fit=round(s.fit, 3),
+            fit=round(min(s.fit, 1.0), 3),  # the year bonus can push it past 1
         )
         for s in found
     ]

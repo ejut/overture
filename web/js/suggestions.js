@@ -125,7 +125,7 @@ export function suggestionsView({ toast, jobs }) {
             ),
             h("td", {}, s.release_date ?? ""),
             h("td", { class: "num" }, s.track_count),
-            h("td", { class: "num" }, `${Math.round(s.fit * 100)}%`),
+            h("td", { class: "num" }, `${Math.round(Math.min(s.fit, 1) * 100)}%`),
             h("td", {}, h("a", { href: `#/tracks?album=${encodeURIComponent(s.album_key)}` }, "Tracks")),
         );
     }

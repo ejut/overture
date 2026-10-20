@@ -108,7 +108,7 @@ def suggest_albums(
                 release_artists=c.artists,
                 release_date=c.date,
                 track_count=c.track_count,
-                fit=best.fit,
+                fit=min(best.fit, 1.0),
             )
         result.suggested += 1
     if on_progress:
