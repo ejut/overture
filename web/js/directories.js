@@ -47,10 +47,12 @@ export function directoriesView({ path, sort, dir }, selection, toast) {
                 style: `padding-left:${depth * 14 + 2}px`,
                 role: "treeitem",
                 title: n.path,
-                onclick: () => show(n.path),
-                ondblclick: () => {
-                    isOpen ? open.delete(n.path) : open.add(n.path);
-                    draw();
+                // The first click redraws the tree, so a "dblclick" event would miss its target: use the click count.
+                onclick: (e) => {
+                    if (e.detail >= 2 && n.children.length) {
+                        isOpen ? open.delete(n.path) : open.add(n.path);
+                        draw();
+                    } else if (n.path !== current) show(n.path);
                 },
             },
             toggle,
