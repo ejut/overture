@@ -1,9 +1,12 @@
+import re
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 
 from overture.api.deps import (
+    coverart_dep,
     current_user,
     engine_dep,
     musicbrainz_dep,
@@ -12,6 +15,7 @@ from overture.api.deps import (
     settings_dep,
 )
 from overture.api.schemas import ChangesetOut, JobOut
+from overture.artwork.store import ArtworkError, get_store, normalize
 from overture.changes import engine as changes
 from overture.config import Settings
 from overture.db.repositories import suggestions as suggestions_repo
@@ -19,6 +23,7 @@ from overture.db.tables import Track
 from overture.jobs import queue
 from overture.providers import enrich
 from overture.providers.base import ProviderError, ReleaseTrack
+from overture.providers.coverart import CoverArtClient
 from overture.providers.musicbrainz import MusicBrainzClient
 
 router = APIRouter(prefix="/enrich", tags=["enrich"], dependencies=[Depends(current_user)])
@@ -42,6 +47,7 @@ class StageIn(BaseModel):
     album_key: str
     release_id: str
     fields: list[str] = list(enrich.DEFAULT_FIELDS)
+    cover_sha: str | None = None  # a cover from POST /enrich/cover, put on every track
 
 
 class StageOut(BaseModel):
@@ -150,7 +156,13 @@ def stage(
     """Stage the chosen release's data for the album's matched tracks as a changeset."""
     try:
         staged = enrich.stage_match(
-            engine, client, settings.library_roots, body.album_key, body.release_id, body.fields
+            engine,
+            client,
+            settings.library_roots,
+            body.album_key,
+            body.release_id,
+            body.fields,
+            body.cover_sha,
         )
         summary = changes.summary(engine, staged.changeset_id)
     except changes.StageError as exc:
@@ -164,6 +176,36 @@ def stage(
         matched=staged.matched,
         unmatched=staged.unmatched,
     )
+
+
+class CoverOut(BaseModel):
+    sha: str
+    width: int
+    height: int
+    size: int
+
+
+_MBID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+
+
+@router.post("/cover", response_model=CoverOut, dependencies=[Depends(require_admin)])
+def fetch_cover(
+    release_id: str,
+    max_px: int = Query(1000, ge=64, le=3000),
+    client: CoverArtClient = Depends(coverart_dep),
+) -> CoverOut:
+    """Download a release's front cover from the Cover Art Archive into the artwork store (shrunk
+    to `max_px` and stored as JPEG). Use the returned `sha` as a `cover` edit or `cover_sha`."""
+    if not _MBID.match(release_id):
+        raise HTTPException(422, "release_id must be a MusicBrainz release id")
+    try:
+        data = client.front(release_id, size=1200 if max_px > 500 else 500)
+        info = get_store().put_validated(normalize(data, max_px=max_px, jpeg=True))
+    except ProviderError as exc:
+        raise HTTPException(502, str(exc)) from exc
+    except ArtworkError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return CoverOut(sha=info.sha, width=info.width, height=info.height, size=info.size)
 
 
 class PreviewChangeOut(BaseModel):
@@ -203,6 +245,7 @@ def preview(
     album_key: str,
     release_id: str,
     fields: list[str] = Query(list(enrich.DEFAULT_FIELDS)),
+    cover_sha: str | None = None,
     engine: Engine = Depends(engine_dep),
     client: MusicBrainzClient = Depends(musicbrainz_dep),
 ) -> PreviewOut:
@@ -210,7 +253,7 @@ def preview(
     try:
         # the page sends them comma-separated; repeated parameters work too
         wanted = [f for item in fields for f in item.split(",") if f]
-        p = enrich.preview_match(engine, client, album_key, release_id, wanted)
+        p = enrich.preview_match(engine, client, album_key, release_id, wanted, cover_sha)
     except enrich.EnrichError as exc:
         raise HTTPException(409, str(exc)) from exc
     except ProviderError as exc:

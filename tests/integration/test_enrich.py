@@ -5,10 +5,11 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from overture.api.deps import musicbrainz_dep
+from overture.api.deps import coverart_dep, musicbrainz_dep
 from overture.config import get_settings
 from overture.db.engine import get_engine
 from overture.library.scanner import scan
+from overture.providers.coverart import CoverArtClient
 from overture.providers.musicbrainz import MusicBrainzClient
 from overture.providers.ratelimit import RateLimiter
 from overture.tagio.registry import read_tags
@@ -615,3 +616,48 @@ def test_artist_info_matches_by_exact_name_and_keeps_safe_links(
         "wikipedia": "https://en.wikipedia.org/wiki/Radiohead",
     }
     assert client.get("/api/enrich/artist", params={"artist_key": "nobody"}).status_code == 404
+
+
+def cover_png() -> bytes:
+    import io
+
+    from PIL import Image
+
+    out = io.BytesIO()
+    Image.new("RGB", (600, 600), "red").save(out, "PNG")
+    return out.getvalue()
+
+
+def test_cover_art_is_fetched_previewed_and_staged_on_every_track(
+    client: TestClient, lib: Library
+) -> None:
+    def archive(request: httpx.Request) -> httpx.Response:
+        if request.url.path == f"/release/{GOOD}/front-1200":
+            return httpx.Response(200, content=cover_png())
+        return httpx.Response(404)
+
+    client.app.dependency_overrides[coverart_dep] = lambda: CoverArtClient(  # type: ignore[attr-defined]
+        "Overture-test/0.1 (me@example.org)", transport=httpx.MockTransport(archive)
+    )
+    fetched = client.post("/api/enrich/cover", params={"release_id": GOOD})
+    assert fetched.status_code == 200, fetched.text
+    sha = fetched.json()["sha"]
+    assert fetched.json()["width"] == 600
+    assert client.get(f"/api/artwork/{sha}").status_code == 200  # in the store
+
+    missing = client.post("/api/enrich/cover", params={"release_id": BIG})
+    assert missing.status_code == 502 and "no front cover" in missing.text
+    assert client.post("/api/enrich/cover", params={"release_id": "../x"}).status_code == 422
+
+    key = album_key(client)
+    params = {"album_key": key, "release_id": GOOD, "cover_sha": sha}
+    preview = client.get("/api/enrich/preview", params={**params, "fields": "ids"}).json()
+    assert all("cover" in {c["field"] for c in t["changes"]} for t in preview["tracks"])
+
+    only_cover = client.post(
+        "/api/enrich/stage",
+        json={"album_key": key, "release_id": GOOD, "fields": [], "cover_sha": sha},
+    )
+    assert only_cover.status_code == 201, only_cover.text
+    wait_job(client, client.post(f"/api/changesets/{only_cover.json()['changeset']['id']}/apply"))
+    assert read_tags(lib.root / "Radiohead/OK/01.flac").cover == sha

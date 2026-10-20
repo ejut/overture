@@ -129,6 +129,17 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
             } else if (mixed) {
                 caption = "Covers differ across the selection";
             }
+            // A cover can be looked up once the album is tied to a MusicBrainz release.
+            const ids = new Set(tracks.map((t) => t.tags.musicbrainz_albumid || ""));
+            const release = ids.size === 1 && [...ids][0] ? { id: [...ids][0] } : { reason: "Match this album on MusicBrainz first: the cover is found through its release id." };
+            const findOnline = async () => {
+                try {
+                    edits.cover = { sha: (await api(`/enrich/cover${qs({ release_id: release.id })}`, { method: "POST" })).sha };
+                    render();
+                } catch (err) {
+                    errorBox.textContent = err.message;
+                }
+            };
             const shrink = h("input", { type: "checkbox", checked: true });
             const file = h("input", {
                 type: "file",
@@ -169,6 +180,11 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
                         "div",
                         { class: "row" },
                         h("button", { onclick: () => file.click() }, "Choose image…"),
+                        h(
+                            "button",
+                            { title: release.id ? "Download the front cover of this release from the Cover Art Archive" : release.reason, disabled: !release.id || undefined, onclick: findOnline },
+                            "Find online",
+                        ),
                         h(
                             "button",
                             {

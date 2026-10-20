@@ -331,3 +331,8 @@ input.switch:checked::after { transform: translateX(16px); }
 .grid.compare td { vertical-align: top; }
 .changes > div { line-height: 1.45; }
 .changes .old { text-decoration: line-through; }
+.mini-cover { width: 28px; height: 28px; object-fit: cover; border-radius: 4px; vertical-align: middle; box-shadow: 0 0 0 1px rgba(0, 0, 0, .1); }
+
+/* A little air to the left of the first column in the browsing tables */
+.list .grid th:first-child, .list .grid td:first-child { padding-left: 16px; }
+.panel .grid th:first-child, .panel .grid td:first-child, .modal-body .grid th:first-child, .modal-body .grid td:first-child { padding-left: 8px; }

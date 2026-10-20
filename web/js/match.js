@@ -29,6 +29,8 @@ export function openMatch(albumKey, { toast }) {
     let status = null;
     let selected = null;
     const chosen = new Set();
+    let coverSha = null; // the release's cover, once fetched and ticked
+    const covers = new Map(); // release id → fetched cover, so ticking twice does not download twice
 
     const say = (text, cls = "muted") => el.replaceChildren(h("div", { class: cls }, text));
     const footer = (...buttons) => modal.footer.replaceChildren(...buttons.flat().filter(Boolean));
@@ -163,16 +165,33 @@ export function openMatch(albumKey, { toast }) {
             "div",
             { class: "changes" },
             ...t.changes.map((c) =>
-                h("div", {}, h("span", { class: "diff-field" }, `${TAG_LABELS[c.field] ?? c.field}: `), h("span", { class: "old" }, value(c.old)), " → ", h("span", { class: "new" }, value(c.new))),
+                c.field === "cover"
+                    ? h(
+                          "div",
+                          {},
+                          h("span", { class: "diff-field" }, "Cover: "),
+                          h("span", { class: "old" }, c.old ? "current" : "none"),
+                          " → ",
+                          h("img", { class: "mini-cover", src: `/api/artwork/${c.new}?size=64`, alt: "new cover" }),
+                      )
+                    : h(
+                          "div",
+                          {},
+                          h("span", { class: "diff-field" }, `${TAG_LABELS[c.field] ?? c.field}: `),
+                          h("span", { class: "old" }, value(c.old)),
+                          " → ",
+                          h("span", { class: "new" }, value(c.new)),
+                      ),
             ),
         );
     }
 
     function renderPreview() {
         const changed = preview ? preview.tracks.filter((t) => t.changes.length).length : 0;
-        const ready = !!preview && changed > 0 && chosen.size > 0 && session.canWrite;
+        const something = chosen.size > 0 || !!coverSha;
+        const ready = !!preview && changed > 0 && something && session.canWrite;
         apply.disabled = stage.disabled = !ready;
-        hint.textContent = !chosen.size
+        hint.textContent = !something
             ? "Choose at least one thing to take."
             : preview
               ? changed
@@ -225,9 +244,10 @@ export function openMatch(albumKey, { toast }) {
         preview = null;
         const mine = ++latest;
         renderPreview();
-        if (!chosen.size) return;
+        if (!chosen.size && !coverSha) return;
         try {
-            const out = await api(`/enrich/preview${qs({ album_key: albumKey, release_id: selected.id, fields: [...chosen] })}`);
+            // "," stands for no field groups (an absent parameter would mean the defaults)
+            const out = await api(`/enrich/preview${qs({ album_key: albumKey, release_id: selected.id, fields: [...chosen].join(",") || ",", cover_sha: coverSha })}`);
             if (mine !== latest) return;
             preview = out;
             renderPreview();
@@ -239,7 +259,7 @@ export function openMatch(albumKey, { toast }) {
     const submit = async (immediately) => {
         apply.disabled = stage.disabled = true;
         try {
-            const out = await api("/enrich/stage", { method: "POST", body: { album_key: albumKey, release_id: selected.id, fields: [...chosen] } });
+            const out = await api("/enrich/stage", { method: "POST", body: { album_key: albumKey, release_id: selected.id, fields: [...chosen], cover_sha: coverSha } });
             const note = `${out.matched} matched tracks${out.unmatched ? ` and ${out.unmatched} unmatched ones (album-level tags only)` : ""}`;
             if (!immediately) {
                 toast(`Staged ${note} as changeset #${out.changeset.id}. Review it under Changes → Staged.`);
@@ -267,6 +287,7 @@ export function openMatch(albumKey, { toast }) {
 
     function reviewStep() {
         if (!selected) return;
+        coverSha = null; // a cover belongs to one release: tick it again after choosing
         const boxes = status.fields.map((f) =>
             h(
                 "label",
@@ -282,6 +303,28 @@ export function openMatch(albumKey, { toast }) {
                 ` ${FIELD_LABELS[f] ?? f}`,
             ),
         );
+        const coverBox = h("input", { type: "checkbox", checked: !!coverSha });
+        const coverNote = h("span", { class: "muted" });
+        coverBox.addEventListener("change", async () => {
+            coverNote.textContent = "";
+            coverNote.className = "muted";
+            if (!coverBox.checked) {
+                coverSha = null;
+            } else {
+                coverNote.textContent = "downloading…";
+                try {
+                    if (!covers.has(selected.id)) covers.set(selected.id, (await api(`/enrich/cover${qs({ release_id: selected.id })}`, { method: "POST" })).sha);
+                    coverSha = covers.get(selected.id);
+                    coverNote.textContent = "";
+                } catch (err) {
+                    coverBox.checked = false;
+                    coverNote.textContent = err.message;
+                    coverNote.className = "s-failed";
+                }
+            }
+            refreshPreview();
+        });
+        boxes.push(h("label", { class: "check" }, coverBox, " Cover art (Cover Art Archive) ", coverNote));
         footer(hint, h("span", { class: "spacer" }), apply, stage, h("button", { onclick: releaseStep }, "Back"), closeButton());
         el.replaceChildren(
             steps(2),

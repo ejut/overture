@@ -242,6 +242,7 @@ def _album_patches(
     album_key: str,
     release_id: str,
     fields: Sequence[str],
+    cover: str | None = None,
 ) -> tuple[list[TagPatch], Release, int, int]:
     """Patches that bring one local album in line with a release, the release, how many tracks
     were matched to a release track, and how many were not.
@@ -268,6 +269,8 @@ def _album_patches(
             if remote is not None
             else _album_level(release, fields, common)
         )
+        if cover:
+            values = {**values, "cover": cover}  # the release's cover goes on every track
         if values:
             patches.append(TagPatch(path=Path(os.fspath(row.path)), set=values))
     return patches, release, len(mapping), len(rows) - len(mapping)
@@ -289,11 +292,11 @@ def _album_level(release: Release, fields: Sequence[str], artists: list[str]) ->
     return values
 
 
-def _check_fields(fields: Sequence[str]) -> None:
+def _check_fields(fields: Sequence[str], cover: str | None = None) -> None:
     unknown = set(fields) - set(FIELD_GROUPS)
     if unknown:
         raise EnrichError(f"unknown field group(s): {', '.join(sorted(unknown))}")
-    if not fields:
+    if not fields and not cover:
         raise EnrichError("choose at least one thing to take from the release")
 
 
@@ -304,10 +307,11 @@ def stage_match(
     album_key: str,
     release_id: str,
     fields: Sequence[str],
+    cover: str | None = None,
 ) -> StagedMatch:
-    _check_fields(fields)
+    _check_fields(fields, cover)
     patches, release, matched, unmatched = _album_patches(
-        engine, client, album_key, release_id, fields
+        engine, client, album_key, release_id, fields, cover
     )
     if not matched:
         raise EnrichError("none of the tracks could be matched to that release")
@@ -337,10 +341,11 @@ def preview_match(
     album_key: str,
     release_id: str,
     fields: Sequence[str],
+    cover: str | None = None,
 ) -> MatchPreview:
     """What `stage_match` would change, track by track, without staging anything."""
-    _check_fields(fields)
-    patches, release, _, _ = _album_patches(engine, client, album_key, release_id, fields)
+    _check_fields(fields, cover)
+    patches, release, _, _ = _album_patches(engine, client, album_key, release_id, fields, cover)
     rows = _album_tracks(engine, album_key)
     mapping = match_tracks(_local(rows), release)
     new = {os.fspath(p.path): p.set for p in patches}

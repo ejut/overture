@@ -43,6 +43,7 @@ cookie from `POST /api/auth/login`.
 | POST | `/api/duplicates/{finding_id}/resolve` | admin | Keep one copy and move the other copies to the trash (restorable). |
 | GET | `/api/enrich/artist` | user | What MusicBrainz knows about one of the library's artists (type, country, active years, genres, links to Wikipedia and others). Matched by exact name; `found` is false when MusicBrainz has no artist with that name. Contacts MusicBrainz (cached). |
 | GET | `/api/enrich/candidates` | user | Releases that might be this album, best fit first. Contacts MusicBrainz (cached). |
+| POST | `/api/enrich/cover` | admin | Download a release's front cover from the Cover Art Archive into the artwork store (shrunk to `max_px` and stored as JPEG). Use the returned `sha` as a `cover` edit or `cover_sha`. |
 | GET | `/api/enrich/guess` | user | The artist and album Overture would search for, from tags and folder names. |
 | GET | `/api/enrich/preview` | user | Per local track, what taking `fields` from the release would change (nothing is staged). |
 | POST | `/api/enrich/stage` | admin | Stage the chosen release's data for the album's matched tracks as a changeset. |

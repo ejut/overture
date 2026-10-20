@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from overture.config import Settings, get_settings
 from overture.db.engine import get_engine
 from overture.library import filters
+from overture.providers.coverart import CoverArtClient
 from overture.providers.musicbrainz import MusicBrainzClient
 from overture.security import auth
 
@@ -77,6 +78,21 @@ def musicbrainz_dep(
         base_url=settings.musicbrainz_base_url,
         cache=ResponseCache(engine, timedelta(days=settings.musicbrainz_cache_days)),
     )
+    try:
+        yield client
+    finally:
+        client.close()
+
+
+def coverart_dep(settings: Settings = Depends(settings_dep)) -> Iterator[CoverArtClient]:
+    """A Cover Art Archive client (overridden in tests)."""
+    from overture.providers.enrich import EnrichError, require_identity
+
+    try:
+        require_identity(settings)
+    except EnrichError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    client = CoverArtClient(settings.musicbrainz_user_agent)
     try:
         yield client
     finally:
