@@ -1,11 +1,41 @@
-import { api, upload } from "./api.js";
+import { api, qs, upload } from "./api.js";
 import { h } from "./dom.js";
+import { describe } from "./jobs.js";
 import { session } from "./session.js";
 import { toolsSection } from "./tools.js";
 import { FIELDS, commonValue, buildPatches } from "./logic.js";
 
-/** Side panel: edit the selected tracks and stage the result as a changeset. */
-export function editorPanel(selection, { onStaged, toast }) {
+const NOW_KEY = "overture.applyNow";
+const readNow = () => {
+    try {
+        return localStorage.getItem(NOW_KEY) === "1";
+    } catch {
+        return false;
+    }
+};
+const saveNow = (on) => {
+    try {
+        localStorage.setItem(NOW_KEY, on ? "1" : "0");
+    } catch {
+        /* storage unavailable: the choice just does not persist */
+    }
+};
+
+/** Wait for a background job to end; resolves with the finished job. */
+async function finished(job) {
+    for (let delay = 250; ; delay = Math.min(delay * 1.5, 1500)) {
+        const now = await api(`/jobs/${job.id}`);
+        if (now.status !== "queued" && now.status !== "running") return now;
+        await new Promise((r) => setTimeout(r, delay));
+    }
+}
+
+/**
+ * Side panel: edit the selected tracks and stage the result as a changeset, or (with "Apply
+ * immediately") write it to the files at once and stay on the page: `onApplied(ids)` then
+ * refreshes the rows that were edited.
+ */
+export function editorPanel(selection, { onStaged, onApplied, toast }) {
     const el = h("aside");
     let edits = {};
     let lastKey = "";
@@ -26,11 +56,13 @@ export function editorPanel(selection, { onStaged, toast }) {
         }
 
         const errorBox = h("div", { class: "err" });
-        const stage = h("button", { class: "primary", onclick: () => submit(tracks, errorBox) }, "Stage changes");
+        const now = h("input", { type: "checkbox", checked: readNow(), onchange: () => (saveNow(now.checked), refreshStage()) });
+        const stage = h("button", { class: "primary", onclick: () => submit(tracks, errorBox, now.checked, stage) }, "Stage changes");
         const refreshStage = () => {
             const n = Object.keys(edits).length;
+            const verb = now.checked ? "Apply" : "Stage";
             stage.disabled = n === 0;
-            stage.textContent = n ? `Stage ${n} field${n > 1 ? "s" : ""} for ${tracks.length}` : "Stage changes";
+            stage.textContent = n ? `${verb} ${n} field${n > 1 ? "s" : ""} for ${tracks.length}` : `${verb} changes`;
         };
 
         const coverBlock = () => {
@@ -160,7 +192,17 @@ export function editorPanel(selection, { onStaged, toast }) {
                 tracks.length === 1 ? h("div", { class: "path" }, tracks[0].path) : null,
                 coverBlock(),
                 ...rows,
-                h("div", { class: "row sticky" }, stage, h("button", { onclick: () => selection.clear() }, "Deselect")),
+                h(
+                    "div",
+                    { class: "sticky" },
+                    h("div", { class: "row" }, stage, h("button", { onclick: () => selection.clear() }, "Deselect")),
+                    h(
+                        "label",
+                        { class: "check muted", title: "Write the changes to the files right away instead of staging them for review. Undo stays available under Changes → Applied." },
+                        now,
+                        " Apply immediately (skip staging)",
+                    ),
+                ),
                 errorBox,
                 toolsSection(tracks, { toast }),
             ].filter(Boolean),
@@ -168,19 +210,44 @@ export function editorPanel(selection, { onStaged, toast }) {
         refreshStage();
     }
 
-    async function submit(tracks, errorBox) {
+    async function submit(tracks, errorBox, immediately, button) {
         errorBox.textContent = "";
         const label = tracks.length === 1 ? `Edit ${tracks[0].title || tracks[0].path.split("/").pop()}` : `Edit ${tracks.length} tracks`;
+        let cs;
         try {
-            const cs = await api("/changesets", {
+            cs = await api("/changesets", {
                 method: "POST",
                 body: { label, patches: buildPatches(tracks, edits) },
             });
-            edits = {};
-            onStaged(cs);
         } catch (err) {
             errorBox.textContent = err.message;
             toast("Could not stage changes", true);
+            return;
+        }
+        if (!immediately) {
+            edits = {};
+            onStaged(cs);
+            return;
+        }
+        button.disabled = true;
+        button.textContent = "Applying…";
+        try {
+            const job = await finished(await api(`/changesets/${cs.id}/apply`, { method: "POST" }));
+            const r = job.result ?? {};
+            if (job.status !== "succeeded" || r.conflicts || r.failed) {
+                // what could not be written stays visible under Changes
+                errorBox.textContent = `${describe(job)}. See Changes → Applied, changeset #${cs.id}.`;
+                toast(`Changeset #${cs.id} was not fully applied`, true);
+            } else {
+                toast(`Applied ${r.done} file${r.done === 1 ? "" : "s"}. Undo is under Changes → Applied (#${cs.id}).`);
+                edits = {};
+            }
+            await onApplied?.(tracks.map((t) => t.id));
+        } catch (err) {
+            errorBox.textContent = `${err.message}. The changes are staged as #${cs.id}.`;
+        } finally {
+            window.dispatchEvent(new Event("overture:badges"));
+            render();
         }
     }
 

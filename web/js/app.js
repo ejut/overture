@@ -1,4 +1,4 @@
-import { api } from "./api.js";
+import { api, qs } from "./api.js";
 import { accountView } from "./account.js";
 import { albumView } from "./album.js";
 import { albumsView } from "./albums.js";
@@ -52,6 +52,15 @@ const jobs = jobTracker(document.getElementById("job"), {
 
 const editor = editorPanel(selection, {
     toast,
+    // Edits written straight to the files: refresh the edited rows in place, without leaving the page.
+    onApplied: async (ids) => {
+        for (let i = 0; i < ids.length; i += 500) {
+            const page = await api(`/tracks${qs({ ids: ids.slice(i, i + 500).join(","), limit: 500 })}`);
+            const fresh = new Map(page.items.map((t) => [t.id, t]));
+            for (const old of selection.tracks) if (fresh.has(old.id)) Object.assign(old, fresh.get(old.id));
+        }
+        view?.repaint?.();
+    },
     onStaged: (cs) => {
         toast(`Staged changeset #${cs.id} (${Object.values(cs.counts).reduce((a, b) => a + b, 0)} files)`);
         location.hash = `#/staged?id=${cs.id}`;

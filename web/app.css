@@ -105,7 +105,7 @@ aside .path { word-break: break-all; color: var(--muted); font-size: 12px; margi
 .field input.dirty { border-color: var(--accent); }
 .field input.cleared { text-decoration: line-through; opacity: .6; }
 .field button { padding: 0; width: 20px; }
-.row.sticky { position: sticky; bottom: 0; background: var(--bg); padding: 4px 0; border-top: 1px solid var(--line); }
+.sticky { position: sticky; bottom: 0; background: var(--bg); padding: 4px 0; border-top: 1px solid var(--line); }
 .tools { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 4px; }
 .tools summary { cursor: pointer; font-weight: 600; margin-bottom: 4px; }
 .tools select, .tools input:not([type=checkbox]) { width: 100%; margin-bottom: 3px; }

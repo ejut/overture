@@ -378,6 +378,10 @@ export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () =
             el.scrollTop = 0;
             return loadMore();
         },
+        /** Redraw the rows on screen (after their data changed in place). */
+        repaint() {
+            paint(true);
+        },
         refreshSelection() {
             for (const [i, tr] of rendered) {
                 const on = isSelected(rows[i]);

@@ -195,6 +195,7 @@ export function tracksView({ albumKey, q, ids, selectId, folder: inFolder, route
     return {
         el: g.el,
         reload: () => g.reload(),
+        repaint: () => g.repaint(),
         selectAll: () => selection.add(g.rows()),
         destroy: () => {
             off();

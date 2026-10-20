@@ -48,7 +48,7 @@ Pages are in the sidebar on the left: Overview, then the categories Library (Art
    kept in the address, so it can be bookmarked; the ✕ on the chip next to the title removes it. Audit results
    come from the last audit run.
 3. **Edit several tracks:** click a track, Shift-click another to select the range
-   (Ctrl/⌘-click toggles one), change a field in the right panel, press **Stage**.
+   (Ctrl/⌘-click toggles one), change a field in the right panel, press **Stage**. Tick **Apply immediately (skip staging)** under the button to write the edit to the files at once instead: the page stays where it is, the edited rows update in place, and the change is still recorded under Changes → Applied so it can be undone.
    Fields where the selected tracks differ show ‹mixed›; only fields you touch are changed.
    The × button removes a tag. List fields (artists, genres) take `;`-separated values.
 4. **Review and apply:** the Changes → Staged page shows old → new per file. Press **Apply** and watch the

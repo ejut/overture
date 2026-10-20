@@ -94,6 +94,7 @@ export function directoriesView({ path, sort, dir }, selection, toast) {
     return {
         el,
         reload,
+        repaint: () => tracks?.repaint(),
         selectAll: () => tracks?.selectAll(),
         destroy: () => {
             bar.destroy();
