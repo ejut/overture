@@ -3,7 +3,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
-from sqlalchemy import Engine
+from sqlalchemy import Engine, select
 
 from overture.api.deps import current_user, engine_dep, require_admin, settings_dep
 from overture.api.schemas import ChangesetOut, JobOut
@@ -12,11 +12,14 @@ from overture.audit.runner import check_infos
 from overture.changes import engine as changes
 from overture.config import Settings
 from overture.db.repositories import audit as repo
+from overture.db.tables import Track
 from overture.jobs import queue
 
 router = APIRouter(prefix="/audit", tags=["audit"], dependencies=[Depends(current_user)])
 
 MAX_BULK_FIX = 20_000
+MAX_ALBUMS = 5
+MAX_FILES = 3
 
 
 class CheckSummary(BaseModel):
@@ -34,6 +37,14 @@ class AuditSummary(BaseModel):
     last_run: datetime | None
 
 
+class FindingAlbum(BaseModel):
+    album_key: str
+    album: str
+    album_artist: str
+    folder: str
+    track_count: int  # how many of the finding's tracks belong to this album
+
+
 class FindingOut(BaseModel):
     id: int
     check: str
@@ -41,6 +52,9 @@ class FindingOut(BaseModel):
     message: str
     track_ids: list[int]
     fixable: bool
+    albums: list[FindingAlbum] = []  # the albums involved, largest first (at most MAX_ALBUMS)
+    album_total: int = 0  # how many albums are involved in all
+    files: list[str] = []  # file names, only when the finding is about a handful of tracks
 
 
 class FindingPage(BaseModel):
@@ -62,6 +76,42 @@ def _finding(row: Any) -> FindingOut:
         track_ids=row.track_ids,
         fixable=bool(row.fix),
     )
+
+
+def _with_context(engine: Engine, rows: list[Any]) -> list[FindingOut]:
+    """Findings plus the albums (and, for small ones, the files) their tracks belong to."""
+    ids = sorted({i for r in rows for i in r.track_ids})
+    info: dict[int, Any] = {}
+    with engine.connect() as conn:
+        for start in range(0, len(ids), 500):
+            stmt = select(
+                Track.id, Track.album_key, Track.album, Track.album_artist, Track.folder, Track.path
+            ).where(Track.id.in_(ids[start : start + 500]))
+            info.update({r.id: r for r in conn.execute(stmt)})
+    out = []
+    for row in rows:
+        finding = _finding(row)
+        tracks = [info[i] for i in row.track_ids if i in info]
+        by_album: dict[str, FindingAlbum] = {}
+        for t in tracks:
+            seen = by_album.get(t.album_key)
+            if seen is None:
+                by_album[t.album_key] = FindingAlbum(
+                    album_key=t.album_key,
+                    album=t.album,
+                    album_artist=t.album_artist,
+                    folder=t.folder,
+                    track_count=1,
+                )
+            else:
+                seen.track_count += 1
+        ranked = sorted(by_album.values(), key=lambda a: (-a.track_count, a.album))
+        finding.albums = ranked[:MAX_ALBUMS]
+        finding.album_total = len(ranked)
+        if len(tracks) <= MAX_FILES:
+            finding.files = [t.path.rsplit("/", 1)[-1] for t in tracks]
+        out.append(finding)
+    return out
 
 
 def _stage(engine: Engine, settings: Settings, rows: list[Any], label: str) -> ChangesetOut:
@@ -122,7 +172,7 @@ def findings(
             conn, check=check, severity=severity, dismissed=dismissed, after_id=after, limit=limit
         )
     return FindingPage(
-        items=[_finding(r) for r in rows], next_after=rows[-1].id if len(rows) == limit else None
+        items=_with_context(engine, rows), next_after=rows[-1].id if len(rows) == limit else None
     )
 
 

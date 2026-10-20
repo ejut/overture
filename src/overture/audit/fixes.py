@@ -30,15 +30,23 @@ def _folder_image(folder: Path) -> bytes | None:
         names = {e.name.lower(): e for e in folder.iterdir() if e.is_file()}
     except OSError:
         return None
-    for stem in _FOLDER_NAMES:
-        for ext in _FOLDER_EXTS:
-            entry = names.get(stem + ext)
-            if entry is None:
-                continue
-            try:
-                return normalize(entry.read_bytes(), max_px=FOLDER_IMAGE_MAX_PX, jpeg=True)
-            except (OSError, ArtworkError):
-                continue
+    candidates = [
+        names[stem + ext] for stem in _FOLDER_NAMES for ext in _FOLDER_EXTS if stem + ext in names
+    ]
+    if (
+        not candidates
+    ):  # no conventional name: a lone image in the folder is almost surely the cover
+        images = [
+            e
+            for n, e in sorted(names.items())
+            if n.endswith(_FOLDER_EXTS) and not n.startswith("._")
+        ]
+        candidates = images if len(images) == 1 else []
+    for entry in candidates:
+        try:
+            return normalize(entry.read_bytes(), max_px=FOLDER_IMAGE_MAX_PX, jpeg=True)
+        except (OSError, ArtworkError):
+            continue
     return None
 
 
@@ -104,12 +112,16 @@ def stage_fixes(
 
     resolver = _CoverResolver(paths, engine)
     patches = []
+    vanished = 0
+    no_image = 0
     for tid, entry in merged.items():
         if tid not in paths:
-            continue  # the track vanished since the audit
+            vanished += 1  # the track vanished since the audit
+            continue
         if "cover" in entry["set"]:
             cover = resolver.resolve(tid, entry["set"]["cover"])
             if cover is None:
+                no_image += 1
                 del entry["set"]["cover"]  # no image to use: leave the cover alone
             else:
                 entry["set"]["cover"] = cover
@@ -119,5 +131,15 @@ def stage_fixes(
         set_ = {f: v for f, v in entry["set"].items() if f not in clear}
         patches.append(TagPatch(path=Path(paths[tid]), set=set_, clear=clear))
     if not patches:
-        raise NoFixError("the affected tracks no longer exist; run the audit again")
+        if no_image:
+            raise NoFixError(
+                "There is no cover image to embed: the folders of the affected tracks contain no "
+                "cover, folder, front, album or albumart image (.jpg or .png), nor a single "
+                "other image. Choose an image for the album in the track editor instead."
+            )
+        raise NoFixError(
+            f"the affected tracks no longer exist ({vanished}); run the audit again"
+            if vanished
+            else "these findings need no change"
+        )
     return changes.stage(engine, patches, roots, label=label)

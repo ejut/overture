@@ -10,8 +10,8 @@ class MissingCover(Check):
     name = "missing_cover"
     title = "Missing cover art"
     description = (
-        "Tracks with no embedded cover image. Fix: embed cover.jpg / folder.jpg from the track's "
-        "folder (tracks whose folder has no such image are skipped)."
+        "Tracks with no embedded cover image. Fix: embed cover.jpg / folder.jpg (or the folder's "
+        "only image) from the track's folder; tracks whose folder has no such image are skipped."
     )
     fixable = True
 

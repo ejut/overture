@@ -199,6 +199,15 @@ def test_album_page_data(client: TestClient, tmp_path: Path) -> None:
     assert [f["message"] for f in detail["findings"]] == ["mine"]
     assert client.get("/api/album", params={"album_key": "nope"}).status_code == 404
 
+    listed = client.get("/api/audit/findings", params={"check": "c"}).json()["items"]
+    mine = next(f for f in listed if f["message"] == "mine")
+    assert [(x["album"], x["album_artist"], x["track_count"]) for x in mine["albums"]] == [
+        ("LP", "Band", 1)
+    ]
+    assert mine["album_total"] == 1 and mine["files"] == ["1.flac"]
+    elsewhere = next(f for f in listed if f["message"] == "elsewhere")
+    assert elsewhere["albums"] == [] and elsewhere["album_total"] == 0
+
 
 def test_navidrome_endpoints(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     status = client.get("/api/integrations/navidrome").json()

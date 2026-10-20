@@ -121,6 +121,23 @@ export function auditView(selectedCheck, { toast, jobs }) {
         await loadItems();
     }
 
+    /** Which albums (or files) a finding is about, linked to the album page. */
+    function context(f) {
+        const albums = f.albums.map((a) =>
+            h(
+                "div",
+                { class: "ctx" },
+                h("a", { href: `#/album/${encodeURIComponent(a.album_key)}` }, a.album || "(no album)"),
+                a.album_artist ? ` · ${a.album_artist}` : "",
+                a.album ? "" : h("span", { class: "muted" }, ` ${a.folder}`),
+                f.track_ids.length > 1 ? h("span", { class: "muted" }, ` · ${a.track_count} track${a.track_count === 1 ? "" : "s"}`) : "",
+            ),
+        );
+        if (f.album_total > f.albums.length) albums.push(h("div", { class: "ctx muted" }, `and ${f.album_total - f.albums.length} more album${f.album_total - f.albums.length === 1 ? "" : "s"}`));
+        if (f.files.length) albums.push(h("div", { class: "ctx muted" }, f.files.join(", ")));
+        return h("div", {}, ...albums);
+    }
+
     function row(f) {
         const reload = () => {
             summary = null;
@@ -135,7 +152,12 @@ export function auditView(selectedCheck, { toast, jobs }) {
             "tr",
             {},
             h("td", {}, h("span", { class: `sev-${f.severity}` }, f.severity)),
-            h("td", { class: "wrap", title: f.message }, f.message, " ", h("span", { class: "muted" }, `(${f.track_ids.length} track${f.track_ids.length === 1 ? "" : "s"})`)),
+            h(
+                "td",
+                { class: "wrap", title: f.message },
+                h("div", {}, f.message, " ", h("span", { class: "muted" }, `(${f.track_ids.length} track${f.track_ids.length === 1 ? "" : "s"})`)),
+                context(f),
+            ),
             h(
                 "td",
                 {},

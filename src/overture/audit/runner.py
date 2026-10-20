@@ -1,6 +1,7 @@
 """Runs all audit checks in one pass over the index and stores the findings."""
 
-from collections.abc import Callable
+import hashlib
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
 from sqlalchemy import Engine, func, select
@@ -58,13 +59,44 @@ def _row(finding: Finding) -> dict[str, object]:
     }
 
 
+def _merge_per_track(findings: list[tuple[str, Finding]]) -> list[Finding]:
+    """One finding per album and problem instead of one per track.
+
+    Findings about a single track that read the same ("No cover", "Double space in title") are
+    merged for each album, keeping the first track's order. Their fixes are combined, and the
+    fingerprint depends only on the check, the album and the message, so dismissals survive."""
+    merged: dict[tuple[str, str, str, str], Finding] = {}
+    for album_key, f in findings:
+        key = (f.check, f.severity, f.message, album_key)
+        into = merged.get(key)
+        if into is None:
+            digest = hashlib.sha1(f.message.encode()).hexdigest()[:10]
+            merged[key] = Finding(
+                f.check,
+                f.severity,
+                f.message,
+                f"{f.check}:{album_key}:{digest}",
+                list(f.track_ids),
+                list(f.fix) if f.fix else None,
+            )
+            continue
+        into.track_ids.extend(f.track_ids)
+        if f.fix:
+            into.fix = [*(into.fix or []), *f.fix]
+    return list(merged.values())
+
+
 def run_audit(engine: Engine, *, on_progress: ProgressFn | None = None) -> AuditResult:
     checks = all_checks()
     result = AuditResult()
     rows: list[dict[str, object]] = []
+    per_track: list[tuple[str, Finding]] = []
 
-    def collect(findings: object) -> None:
-        for f in findings:  # type: ignore[attr-defined]
+    def collect(findings: Iterable[Finding], album_key: str | None = None) -> None:
+        for f in findings:
+            if album_key is not None and len(f.track_ids) == 1:
+                per_track.append((album_key, f))  # merged per album once the pass is over
+                continue
             rows.append(_row(f))
             result.by_check[f.check] = result.by_check.get(f.check, 0) + 1
 
@@ -78,11 +110,13 @@ def run_audit(engine: Engine, *, on_progress: ProgressFn | None = None) -> Audit
         for done, r in enumerate(conn.execution_options(yield_per=2000).execute(stmt), 1):
             row = Row(*r)
             for check in checks:
-                collect(check.observe(row))
+                collect(check.observe(row), row.album_key)
             if on_progress and (done % 1000 == 0 or done == total):
                 on_progress(done, total)
         result.tracks = total
 
+    for f in _merge_per_track(per_track):
+        collect([f])
     for check in checks:
         collect(check.finish())
 

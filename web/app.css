@@ -167,3 +167,4 @@ body.viewer .needs-admin { display: none !important; }
 .album .kv th { text-align: left; font-weight: normal; color: var(--muted); padding: 1px 16px 1px 0; white-space: nowrap; vertical-align: top; }
 .album .kv td { padding: 1px 0; overflow-wrap: anywhere; }
 .album table.plain { table-layout: auto; width: 100%; }
+.ctx { padding-left: 10px; }

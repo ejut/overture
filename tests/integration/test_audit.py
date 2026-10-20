@@ -240,7 +240,8 @@ def test_progress_and_counts(engine: Engine, library: Library) -> None:
     scan(engine, [library.root])
     seen: list[tuple[int, int]] = []
     result = run_audit(engine, on_progress=lambda d, t: seen.append((d, t)))
-    assert result.tracks == 3 and result.by_check["missing_title"] == 3 and seen[-1] == (3, 3)
+    assert result.tracks == 3 and result.by_check["missing_title"] == 1 and seen[-1] == (3, 3)
+    assert len(findings(engine, "missing_title")[0]["track_ids"]) == 3  # one finding per album
     assert result.findings == sum(result.by_check.values())
 
 
@@ -253,7 +254,7 @@ def test_bulk_stage_all_fixable_findings_of_a_check(engine: Engine, library: Lib
     audit(engine, library)
     with engine.connect() as conn:
         rows = repo.fixable_for_check(conn, "whitespace", None, 100)
-    assert len(rows) == 3
+    assert len(rows) == 1  # the three tracks share an album, so one finding
     cs_id = stage_fixes(engine, rows, [library.root], label="all")
     assert cs.summary(engine, cs_id).counts == {"pending": 3}
     with engine.connect() as conn:
@@ -345,7 +346,7 @@ def test_missing_cover_fix_embeds_the_folder_image_and_skips_folders_without_one
     audit(engine, library)
     with engine.connect() as conn:
         rows = repo.fixable_for_check(conn, "missing_cover", None, 100)
-    assert len(rows) == 4
+    assert len(rows) == 2  # one finding per album
     cs_id = stage_fixes(engine, rows, [library.root], label="covers")
     assert cs.summary(engine, cs_id).counts == {
         "pending": 3
@@ -383,3 +384,28 @@ def test_cover_mismatch_fix_copies_the_majority_cover(engine: Engine, library: L
     run_audit(engine)
     tied_finding = [f for f in findings(engine, "cover_mismatch") if "Tied" in f["message"]][0]
     assert tied_finding["fix"] is None  # no clear majority, no guess
+
+
+def test_findings_are_grouped_per_album_and_a_missing_image_is_explained(
+    engine: Engine, library: Library
+) -> None:
+    from overture.audit.fixes import NoFixError, stage_fixes
+
+    for i in range(3):
+        library.add(f"A/{i}.flac", title=f"t{i}", artists=["X"], album="A")
+    library.add("B/1.flac", title="b", artists=["Y"], album="B")
+    audit(engine, library)
+    found = findings(engine, "missing_cover")
+    assert sorted(len(f["track_ids"]) for f in found) == [1, 3]
+    assert len({f["fingerprint"] for f in found}) == 2
+
+    with engine.connect() as conn:
+        rows = repo.fixable_for_check(conn, "missing_cover", None, 100)
+    with pytest.raises(NoFixError, match="no cover image to embed"):
+        stage_fixes(engine, rows, [library.root], label="covers")
+
+    # a lone image with an unusual name is taken as the cover
+    from PIL import Image
+
+    Image.new("RGB", (50, 50), "red").save(library.root / "A" / "scan0001.jpg")
+    assert stage_fixes(engine, rows, [library.root], label="covers")
