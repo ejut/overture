@@ -71,51 +71,13 @@ export function activeKey(name, id) {
     return name;
 }
 
-const STORE = "overture.nav";
-
-function loadOpen() {
-    try {
-        return JSON.parse(localStorage.getItem(STORE) ?? "{}");
-    } catch {
-        return {};
-    }
-}
-
-function saveOpen(open) {
-    try {
-        localStorage.setItem(STORE, JSON.stringify(open));
-    } catch {
-        /* a convenience only */
-    }
-}
-
-/** Fill the sidebar element. The category holding the current page is always open; the others remember the user's choice. */
+/** Fill the sidebar element: Overview, then a header per category with its pages beneath. */
 export function renderSidebar(el, canWrite, active, badges = {}) {
-    const open = loadOpen();
+    const link = (i) => h("a", { href: `#/${i.key}`, class: i.key === active ? "active" : "" }, i.label, badges[i.badge] > 0 ? h("span", { class: "count-badge" }, String(badges[i.badge])) : null);
     el.replaceChildren(
         ...visibleNav(canWrite).map((entry) => {
             if (!entry.items) return h("a", { href: `#/${entry.key}`, class: `top${entry.key === active ? " active" : ""}` }, entry.label);
-            const holds = entry.items.some((i) => i.key === active);
-            const body = h(
-                "div",
-                { class: "group-items" },
-                ...entry.items.map((i) =>
-                    h("a", { href: `#/${i.key}`, class: i.key === active ? "active" : "" }, i.label, badges[i.badge] > 0 ? h("span", { class: "count-badge" }, String(badges[i.badge])) : null),
-                ),
-            );
-            const head = h("button", { class: "group-head", "aria-expanded": "false" }, h("span", { class: "chev" }, "▸"), entry.label);
-            const group = h("div", { class: "group" }, head, body);
-            const set = (value) => {
-                group.classList.toggle("open", value);
-                head.setAttribute("aria-expanded", String(value));
-            };
-            set(holds || open[entry.key] === true);
-            head.addEventListener("click", () => {
-                const value = !group.classList.contains("open");
-                set(value);
-                saveOpen({ ...loadOpen(), [entry.key]: value });
-            });
-            return group;
+            return h("div", { class: "group" }, h("div", { class: "group-head" }, entry.label), h("div", { class: "group-items" }, ...entry.items.map(link)));
         }),
     );
 }
