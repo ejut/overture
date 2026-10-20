@@ -10,8 +10,8 @@ const SOURCE = {
 const display = (s) => (Array.isArray(s.value) ? s.value.join("\n") : (s.value ?? ""));
 
 /** Settings an administrator can change; saved ones win over the environment (.env). */
-export function settingsView({ toast, groups: shown }) {
-    const el = h("div", { class: "list settings" });
+export function settingsView({ toast, groups: shown, title = "Settings" }) {
+    const el = h("div", { class: "list page settings" });
     let items = [];
     let edited = {};
     let errors = {};
@@ -22,7 +22,7 @@ export function settingsView({ toast, groups: shown }) {
             save.disabled = false;
         };
         if (s.kind === "bool") {
-            return h("input", { type: "checkbox", checked: Boolean(s.value), onchange: (e) => change(e.target.checked) });
+            return h("input", { type: "checkbox", class: "switch", checked: Boolean(s.value), onchange: (e) => change(e.target.checked) });
         }
         if (s.kind === "lines") {
             return h("textarea", { rows: Math.max(2, (s.value ?? []).length), spellcheck: "false", oninput: (e) => change(e.target.value) }, display(s));
@@ -62,12 +62,16 @@ export function settingsView({ toast, groups: shown }) {
                 : null;
         return h(
             "div",
-            { class: "setting" },
-            h("label", {}, s.label),
-            h("div", {}, control(s), " ", h("span", { class: "muted" }, SOURCE[s.source]), s.restart ? h("span", { class: "muted" }, " · applies after a restart") : null, " ", reset),
-            h("div", { class: "muted help" }, s.help),
-            errors[s.key] ? h("div", { class: "s-failed" }, errors[s.key]) : null,
-            s.pending_restart ? h("div", { class: "s-failed" }, "Saved, but the running server still uses the old value. Restart Overture to apply it.") : null,
+            { class: `setting ${s.kind}` },
+            h(
+                "div",
+                { class: "setting-text" },
+                h("label", {}, s.label),
+                h("div", { class: "muted help" }, s.help),
+                errors[s.key] ? h("div", { class: "s-failed" }, errors[s.key]) : null,
+                s.pending_restart ? h("div", { class: "s-failed" }, "Saved, but the running server still uses the old value. Restart Overture to apply it.") : null,
+            ),
+            h("div", { class: "setting-control" }, control(s), h("div", { class: "muted source" }, SOURCE[s.source], s.restart ? " · applies after a restart" : "", " ", reset)),
         );
     }
 
@@ -94,13 +98,14 @@ export function settingsView({ toast, groups: shown }) {
     function draw() {
         const groups = shown.filter((g) => items.some((s) => s.group === g));
         el.replaceChildren(
+            h("h1", { class: "page-title" }, title),
             h(
                 "p",
-                { class: "muted" },
+                { class: "muted lede" },
                 "Values changed here are saved in Overture's database and win over environment variables and .env. Reset returns a setting to its environment value or default.",
             ),
-            ...groups.map((g) => h("section", {}, h("h3", {}, g), ...items.filter((s) => s.group === g).map(field))),
-            h("div", { class: "row sticky" }, save),
+            ...groups.map((g) => h("section", { class: "panel" }, h("h3", {}, g), ...items.filter((s) => s.group === g).map(field))),
+            h("div", { class: "savebar" }, save),
         );
         save.disabled = Object.keys(edited).length === 0;
     }

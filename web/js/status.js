@@ -22,14 +22,14 @@ const scanText = (scan) => {
 
 /** Configuration and health of this installation, with the scan controls (administrators only). */
 export function statusView({ toast, jobs }) {
-    const el = h("div", { class: "list status" });
+    const el = h("div", { class: "list page status" });
     let timer = null;
     let shown = ""; // last data rendered: an unchanged page is not rebuilt, so a click is never lost to a refresh
 
     const section = (title, rows, actions = []) =>
         h(
             "section",
-            {},
+            { class: "panel" },
             h("h3", {}, title),
             h("table", { class: "kv" }, ...rows.map(([k, v]) => h("tr", {}, h("th", {}, k), h("td", {}, v)))),
             actions.length ? h("div", { class: "row" }, ...actions) : null,
@@ -59,64 +59,73 @@ export function statusView({ toast, jobs }) {
             if (JSON.stringify(s) === shown) return;
             shown = JSON.stringify(s);
             const warn = (text) => h("span", { class: "s-failed" }, text);
+            const ok = (text) => h("span", { class: "dot ok" }, text);
             el.replaceChildren(
-                section(
-                    "Library",
-                    [
-                        ["Tracks indexed", s.tracks.toLocaleString()],
-                        ...s.roots.map((r) => [
-                            r.exists ? "Folder" : "Folder (missing)",
-                            h("span", {}, r.path, " ", h("span", { class: "muted" }, `${r.tracks.toLocaleString()} tracks`), r.exists ? null : warn(" not found: is the volume mounted?")),
-                        ]),
-                        ["Last scan", scanText(s.last_scan)],
-                        ["Last full rescan", scanText(s.last_full_scan)],
-                        ["Jobs running or queued", s.active_jobs],
-                    ],
-                    [
-                        h("button", { title: "Look for new, changed and removed files", onclick: () => start("/jobs/scan", "Scan started") }, "Scan"),
-                        h(
-                            "button",
-                            {
-                                title: "Read every file again, even ones that look unchanged. Needed after an upgrade that records new information; slow on a big library.",
-                                onclick: () => confirm("Re-read every file in the library? This can take a long time on a large library.") && start("/jobs/scan?full=true", "Full rescan started"),
-                            },
-                            "Full rescan",
+                h("h1", { class: "page-title" }, "Status"),
+                h(
+                    "div",
+                    { class: "panels" },
+                    ...[
+                        section(
+                            "Library",
+                            [
+                                ["Tracks indexed", s.tracks.toLocaleString()],
+                                ...s.roots.map((r) => [
+                                    r.exists ? "Folder" : "Folder (missing)",
+                                    h("span", {}, r.path, " ", h("span", { class: "muted" }, `${r.tracks.toLocaleString()} tracks`), r.exists ? null : warn(" not found: is the volume mounted?")),
+                                ]),
+                                ["Last scan", scanText(s.last_scan)],
+                                ["Last full rescan", scanText(s.last_full_scan)],
+                                ["Jobs running or queued", s.active_jobs],
+                            ],
+                            [
+                                h("button", { title: "Look for new, changed and removed files", onclick: () => start("/jobs/scan", "Scan started") }, "Scan"),
+                                h(
+                                    "button",
+                                    {
+                                        title: "Read every file again, even ones that look unchanged. Needed after an upgrade that records new information; slow on a big library.",
+                                        onclick: () =>
+                                            confirm("Re-read every file in the library? This can take a long time on a large library.") && start("/jobs/scan?full=true", "Full rescan started"),
+                                    },
+                                    "Full rescan",
+                                ),
+                            ],
                         ),
+                        section("Watching for changes", [
+                            ["File watcher", { off: "off", events: "on (file system events)", polling: "on (polling)" }[s.watcher]],
+                            ["Scan at startup", s.scan_on_startup ? "yes" : "no"],
+                            ["Periodic full scan", s.full_scan_interval_minutes ? `every ${s.full_scan_interval_minutes} minutes` : "off"],
+                            ["Scan workers", s.scan_workers],
+                        ]),
+                        section("Safety", [
+                            ["Read-only mode", s.read_only ? "on: nothing can be written to files" : "off"],
+                            ["Sign-in required", s.auth_enabled ? "yes" : h("span", {}, warn("no"), " anyone who can reach this page can edit files")],
+                            ["Backups before writes", s.backup_dir ? `${s.backup_dir} (kept ${s.backup_keep_days ? `${s.backup_keep_days} days` : "forever"})` : "off"],
+                        ]),
+                        section("MusicBrainz", [
+                            ["Status", s.musicbrainz_configured ? ok("ready") : h("span", {}, warn("not set up"), " set OVERTURE_MUSICBRAINZ_USER_AGENT with contact details")],
+                            ["Identifies as", s.musicbrainz_user_agent],
+                        ]),
+                        section(
+                            "Navidrome",
+                            [
+                                ["Status", s.navidrome_configured ? ok("configured") : "not configured (optional)"],
+                                ["Address", s.navidrome_url ?? ""],
+                            ],
+                            s.navidrome_configured
+                                ? [
+                                      h("button", { onclick: () => navidrome("/test", () => "Navidrome answered") }, "Test connection"),
+                                      h("button", { onclick: () => navidrome("/rescan", () => "Navidrome rescan requested") }, "Rescan now"),
+                                  ]
+                                : [],
+                        ),
+                        section("Software", [
+                            ["Version", s.version],
+                            ["Database", `${s.database_path} (${fmtBytes(s.database_bytes)})`],
+                            ["Schema revision", s.schema_revision ?? ""],
+                        ]),
                     ],
                 ),
-                section("Watching for changes", [
-                    ["File watcher", { off: "off", events: "on (file system events)", polling: "on (polling)" }[s.watcher]],
-                    ["Scan at startup", s.scan_on_startup ? "yes" : "no"],
-                    ["Periodic full scan", s.full_scan_interval_minutes ? `every ${s.full_scan_interval_minutes} minutes` : "off"],
-                    ["Scan workers", s.scan_workers],
-                ]),
-                section("Safety", [
-                    ["Read-only mode", s.read_only ? "on: nothing can be written to files" : "off"],
-                    ["Sign-in required", s.auth_enabled ? "yes" : h("span", {}, warn("no"), " anyone who can reach this page can edit files")],
-                    ["Backups before writes", s.backup_dir ? `${s.backup_dir} (kept ${s.backup_keep_days ? `${s.backup_keep_days} days` : "forever"})` : "off"],
-                ]),
-                section("MusicBrainz", [
-                    ["Status", s.musicbrainz_configured ? "ready" : h("span", {}, warn("not set up"), " set OVERTURE_MUSICBRAINZ_USER_AGENT with contact details")],
-                    ["Identifies as", s.musicbrainz_user_agent],
-                ]),
-                section(
-                    "Navidrome",
-                    [
-                        ["Status", s.navidrome_configured ? "configured" : "not configured (optional)"],
-                        ["Address", s.navidrome_url ?? ""],
-                    ],
-                    s.navidrome_configured
-                        ? [
-                              h("button", { onclick: () => navidrome("/test", () => "Navidrome answered") }, "Test connection"),
-                              h("button", { onclick: () => navidrome("/rescan", () => "Navidrome rescan requested") }, "Rescan now"),
-                          ]
-                        : [],
-                ),
-                section("Software", [
-                    ["Version", s.version],
-                    ["Database", `${s.database_path} (${fmtBytes(s.database_bytes)})`],
-                    ["Schema revision", s.schema_revision ?? ""],
-                ]),
             );
         } catch (err) {
             toast(err.message, true);

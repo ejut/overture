@@ -4,14 +4,16 @@ import { session } from "./session.js";
 
 /** Your account, and (for administrators) user management. */
 export function accountView({ toast, onSignOut }) {
-    const el = h("div", { class: "list pad" });
+    const el = h("div", { class: "list page" });
 
     async function render() {
-        const sections = [h("h3", {}, `${session.user.username} `, h("span", { class: "badge" }, session.user.role))];
+        const sections = [h("h1", { class: "page-title" }, "Accounts")];
+        const me = h("section", { class: "panel" }, h("h3", {}, `${session.user.username} `, h("span", { class: "badge" }, session.user.role)));
+        sections.push(me);
         if (!session.authEnabled) {
-            sections.push(h("div", { class: "muted" }, "Authentication is disabled: everyone who can reach this server is an administrator."));
+            me.append(h("div", { class: "muted" }, "Authentication is disabled: everyone who can reach this server is an administrator."));
         } else {
-            sections.push(h("div", { class: "row" }, h("button", { onclick: onSignOut }, "Sign out")), passwordForm());
+            me.append(passwordForm(), h("div", { class: "row" }, h("button", { onclick: onSignOut }, "Sign out")));
             if (session.canWrite) sections.push(await usersSection());
         }
         el.replaceChildren(...sections);
@@ -141,8 +143,8 @@ export function accountView({ toast, onSignOut }) {
         });
 
         return h(
-            "div",
-            {},
+            "section",
+            { class: "panel" },
             h("h3", {}, "Users ", h("span", { class: "muted" }, "viewers can browse; admins can also edit and scan")),
             h(
                 "table",

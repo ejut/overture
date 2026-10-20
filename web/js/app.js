@@ -71,9 +71,9 @@ const editor = editorPanel(selection, {
 });
 
 const SETTINGS_PAGES = {
-    library: { groups: ["Library", "Watching"] },
-    safety: { groups: ["Safety"] },
-    integrations: { groups: ["MusicBrainz", "Navidrome"] },
+    library: { groups: ["Library", "Watching"], title: "Library settings" },
+    safety: { groups: ["Safety"], title: "Safety settings" },
+    integrations: { groups: ["MusicBrainz", "Navidrome"], title: "Integrations" },
 };
 
 let activePage = "";
