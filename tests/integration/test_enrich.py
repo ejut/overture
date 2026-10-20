@@ -173,6 +173,8 @@ def test_preview_shows_what_taking_the_fields_would_change(
     assert changed["title"][1] == "Paranoid Android" and changed["date"][1] == "1997-06-16"
     assert "musicbrainz_albumid" not in changed  # ids were not asked for
     assert client.get("/api/changesets").json() == before  # a preview stages nothing
+    comma = client.get("/api/enrich/preview", params={**params, "fields": "ids,title,date"})
+    assert comma.status_code == 200, comma.text  # the page sends one comma-separated value
     assert (
         client.get("/api/enrich/preview", params={**params, "fields": ["nope"]}).status_code == 409
     )

@@ -208,7 +208,9 @@ def preview(
 ) -> PreviewOut:
     """Per local track, what taking `fields` from the release would change (nothing is staged)."""
     try:
-        p = enrich.preview_match(engine, client, album_key, release_id, fields)
+        # the page sends them comma-separated; repeated parameters work too
+        wanted = [f for item in fields for f in item.split(",") if f]
+        p = enrich.preview_match(engine, client, album_key, release_id, wanted)
     except enrich.EnrichError as exc:
         raise HTTPException(409, str(exc)) from exc
     except ProviderError as exc:
