@@ -109,6 +109,38 @@ def test_scan_job_with_progress_stream(
     assert client.get("/api/jobs/999/events").status_code == 404
 
 
+def test_system_status_reports_roots_scans_and_hides_secrets(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lib = Library(tmp_path / "music")
+    for i in range(2):
+        lib.add(f"A/{i}.flac", title=f"S{i}")
+    monkeypatch.setenv("OVERTURE_LIBRARY_ROOTS", str(lib.root))
+    monkeypatch.setenv("OVERTURE_NAVIDROME_URL", "http://nd.example")
+    monkeypatch.setenv("OVERTURE_NAVIDROME_USER", "u")
+    monkeypatch.setenv("OVERTURE_NAVIDROME_PASSWORD", "hunter2-secret")
+    get_settings.cache_clear()
+
+    before = client.get("/api/system").json()
+    assert before["last_scan"] is None and before["tracks"] == 0
+
+    wait_job(client, client.post("/api/jobs/scan"))
+    wait_job(client, client.post("/api/jobs/scan", params={"full": True}))
+    monkeypatch.setenv("OVERTURE_LIBRARY_ROOTS", f"{lib.root},{tmp_path / 'missing'}")
+    get_settings.cache_clear()
+    r = client.get("/api/system")
+    status = r.json()
+    assert "hunter2-secret" not in r.text
+    assert [(x["exists"], x["tracks"]) for x in status["roots"]] == [(True, 2), (False, 0)]
+    assert status["tracks"] == 2 and status["schema_revision"]
+    assert (
+        status["last_scan"]["full"] is True
+        and status["last_full_scan"]["job_id"] == status["last_scan"]["job_id"]
+    )
+    assert status["navidrome_configured"] is True and status["musicbrainz_configured"] is False
+    assert status["database_bytes"] > 0
+
+
 def test_navidrome_endpoints(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     status = client.get("/api/integrations/navidrome").json()
     assert status == {"configured": False, "rescan_pending": False, "last_rescan": None}

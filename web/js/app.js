@@ -2,6 +2,7 @@ import { api } from "./api.js";
 import { accountView } from "./account.js";
 import { albumsView } from "./albums.js";
 import { artistsView } from "./artists.js";
+import { statusView } from "./status.js";
 import { auditView } from "./audit.js";
 import { authScreen } from "./auth.js";
 import { changesView } from "./changes.js";
@@ -130,6 +131,7 @@ function route() {
             ["audit", "Audit"],
             ["suggestions", "Matches"],
             ["jobs", "Jobs"],
+            ...(session.canWrite ? [["status", "Status"]] : []),
             ["account", "Account"],
         ].map(([key, label]) => h("a", { href: `#/${key}`, class: key === name ? "active" : "" }, label)),
     );
@@ -157,6 +159,9 @@ function route() {
         main.replaceChildren(view.el);
     } else if (name === "artists") {
         view = artistsView(toast);
+        main.replaceChildren(view.el);
+    } else if (name === "status" && session.canWrite) {
+        view = statusView({ toast, jobs });
         main.replaceChildren(view.el);
     } else if (name === "account") {
         view = accountView({ toast, onSignOut: signOut });

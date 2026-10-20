@@ -150,3 +150,10 @@ body[data-mode="auth"] header, body[data-mode="auth"] footer { display: none; }
 form.inline { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 4px 0; }
 .userbox { display: inline-flex; gap: 4px; align-items: center; color: var(--muted); }
 body.viewer .needs-admin { display: none !important; }
+
+.status { padding: 6px 10px; }
+.status h3 { margin: 10px 0 3px; font-size: 1em; }
+.status .kv { border-collapse: collapse; }
+.status .kv th { text-align: left; font-weight: normal; color: var(--muted); padding: 1px 16px 1px 0; white-space: nowrap; vertical-align: top; }
+.status .kv td { padding: 1px 0; overflow-wrap: anywhere; }
+.status .row { margin-top: 4px; }

@@ -58,6 +58,7 @@ cookie from `POST /api/auth/login`.
 | POST | `/api/ops/{name}` | admin | Stage a batch operation on the given tracks as a changeset (nothing is written yet). |
 | GET | `/api/search` | user | Search with qualifiers (artist:, year:1990..1999, genre:, has:cover, ...), keyset-paginated. |
 | GET | `/api/stats` | user | Library totals and breakdowns (cached for 30 seconds). |
+| GET | `/api/system` | admin | Configuration and health of this installation (administrators only). Never includes passwords. |
 | GET | `/api/tracks` | user | Tracks, keyset-paginated; filter by album, artist, folder or ids, sort by path, title, artist, album, album artist or track. |
 | GET | `/api/tracks/{track_id}/art` | user | The embedded cover of one track (optionally as a thumbnail). |
 | GET | `/api/users` | admin | All users. |
