@@ -1,4 +1,5 @@
 import { h } from "./dom.js";
+import { icon } from "./icons.js";
 
 /** Sidebar structure: plain links and expandable categories. `admin` items are hidden from viewers. */
 export const NAV = [
@@ -9,7 +10,7 @@ export const NAV = [
         items: [
             { key: "artists", label: "Artists" },
             { key: "albums", label: "Albums", also: ["album"] },
-            { key: "tracks", label: "Songs" },
+            { key: "tracks", label: "Songs", icon: "songs" },
             { key: "directories", label: "Directories" },
         ],
     },
@@ -18,7 +19,7 @@ export const NAV = [
         label: "Tools",
         items: [
             { key: "audit", label: "Audit" },
-            { key: "suggestions", label: "Matches", badge: "matches", also: ["match"] },
+            { key: "suggestions", label: "Matches", icon: "matches", badge: "matches", also: ["match"] },
         ],
     },
     {
@@ -71,12 +72,16 @@ export function activeKey(name, id) {
     return name;
 }
 
+/** Settings pages share names with other pages ("Library"), so their icon is the last part of the key. */
+const iconName = (item) => item.icon ?? item.key.split("/").pop();
+
 /** Fill the sidebar element: Overview, then a header per category with its pages beneath. */
 export function renderSidebar(el, canWrite, active, badges = {}) {
-    const link = (i) => h("a", { href: `#/${i.key}`, class: i.key === active ? "active" : "" }, i.label, badges[i.badge] > 0 ? h("span", { class: "count-badge" }, String(badges[i.badge])) : null);
+    const link = (i) =>
+        h("a", { href: `#/${i.key}`, class: i.key === active ? "active" : "" }, icon(iconName(i)), i.label, badges[i.badge] > 0 ? h("span", { class: "count-badge" }, String(badges[i.badge])) : null);
     el.replaceChildren(
         ...visibleNav(canWrite).map((entry) => {
-            if (!entry.items) return h("a", { href: `#/${entry.key}`, class: `top${entry.key === active ? " active" : ""}` }, entry.label);
+            if (!entry.items) return h("a", { href: `#/${entry.key}`, class: `top${entry.key === active ? " active" : ""}` }, icon(iconName(entry)), entry.label);
             return h("div", { class: "group" }, h("div", { class: "group-head" }, entry.label), h("div", { class: "group-items" }, ...entry.items.map(link)));
         }),
     );
