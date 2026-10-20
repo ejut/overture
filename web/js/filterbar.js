@@ -29,6 +29,26 @@ export function hashWith(hash, filters) {
     return rest ? `${path}?${rest}` : path;
 }
 
+// The filters last chosen: they follow you between the browsing pages until you change them.
+let sticky = { missing: [], audit: [] };
+
+/** Choose filters: remembered for the other browsing pages, and written to the current page's hash. */
+export function setFilters(filters) {
+    sticky = { missing: [...filters.missing], audit: [...filters.audit] };
+    location.hash = hashWith(location.hash, sticky);
+}
+
+/** `hash` of a browsing page, carrying the remembered filters when it names none (a sidebar link, a row's link). */
+export function carryFilters(hash) {
+    if (!/^#\/(tracks|albums|artists|directories)(?=[/?]|$)/.test(hash)) return hash;
+    const named = readFilters(hash);
+    if (hasFilters(named)) {
+        sticky = named; // a bookmark or a pasted link
+        return hash;
+    }
+    return hasFilters(sticky) ? hashWith(hash, sticky) : hash;
+}
+
 /** Add the active filters to URLSearchParams that are about to be written to the hash. */
 export function withFilters(params, filters = readFilters()) {
     for (const [name, values] of Object.entries(filters)) if (values.length) params.set(name, values.join(","));
@@ -64,11 +84,7 @@ export function filterBar({ title }) {
                 "span",
                 { class: "pill" },
                 `${kind}: ${text} `,
-                h(
-                    "button",
-                    { class: "pill-x", title: "Remove this filter", "aria-label": "Remove this filter", onclick: () => (location.hash = hashWith(location.hash, { ...readFilters(), [group]: [] })) },
-                    "✕",
-                ),
+                h("button", { class: "pill-x", title: "Remove this filter", "aria-label": "Remove this filter", onclick: () => setFilters({ ...readFilters(), [group]: [] }) }, "✕"),
             );
         return h(
             "span",
@@ -126,7 +142,7 @@ export function filterBar({ title }) {
     function draw() {
         const apply = () => {
             close();
-            location.hash = hashWith(location.hash, { missing: [...draft.missing], audit: [...draft.audit] });
+            setFilters({ missing: [...draft.missing], audit: [...draft.audit] });
         };
         panel.replaceChildren(
             h("div", { class: "filter-cols" }, section("Missing", "missing", choices.missing), section("Audit results", "audit", choices.audit)),

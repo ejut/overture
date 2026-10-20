@@ -145,9 +145,11 @@ def list_tracks(
     return TrackPage(rows, next_cursor)
 
 
-def folder_counts(session: Session) -> list[tuple[str, int]]:
-    """Every folder that holds tracks directly, with how many."""
-    rows = session.execute(select(Track.folder, func.count()).group_by(Track.folder))
+def folder_counts(
+    session: Session, where: Sequence[ColumnElement[bool]] = ()
+) -> list[tuple[str, int]]:
+    """Every folder that holds tracks directly, with how many (only tracks passing `where`)."""
+    rows = session.execute(select(Track.folder, func.count()).where(*where).group_by(Track.folder))
     return [(f, n) for f, n in rows]
 
 

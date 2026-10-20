@@ -88,11 +88,13 @@ def list_roots(settings: Settings = Depends(settings_dep)) -> list[str]:
 
 @router.get("/folders", response_model=FoldersOut)
 def list_folders(
-    session: Session = Depends(session_dep), settings: Settings = Depends(settings_dep)
+    where: list[ColumnElement[bool]] = Depends(track_filters),
+    session: Session = Depends(session_dep),
+    settings: Settings = Depends(settings_dep),
 ) -> FoldersOut:
     """The library roots and every folder that holds tracks, for the directory browser. List a
     folder's tracks with `/tracks?folder=…&recursive=true`."""
-    folders = sorted(queries.folder_counts(session))
+    folders = sorted(queries.folder_counts(session, where))
     return FoldersOut(
         roots=[str(r) for r in settings.library_roots],
         folders=[FolderOut(path=p, tracks=n) for p, n in folders],

@@ -1,6 +1,6 @@
-import { api } from "./api.js";
+import { api, qs } from "./api.js";
 import { h } from "./dom.js";
-import { filterBar, withFilters } from "./filterbar.js";
+import { filterBar, filterQuery, hasFilters, withFilters } from "./filterbar.js";
 import { ancestors, buildTree } from "./logic.js";
 import { tracksView } from "./tracks.js";
 
@@ -74,10 +74,10 @@ export function directoriesView({ path, sort, dir }, selection, toast) {
 
     async function load() {
         try {
-            const body = await api("/folders");
+            const body = await api(`/folders${qs(filterQuery())}`);
             nodes = buildTree(body.roots, body.folders);
             for (const n of nodes) if (current && (current === n.path || current.startsWith(n.path + "/"))) open.add(n.path);
-            if (!nodes.length) tree.replaceChildren(h("div", { class: "empty" }, "No folders yet. Press Scan to index the library."));
+            if (!nodes.length) tree.replaceChildren(h("div", { class: "empty" }, hasFilters() ? "No folders hold tracks that match the filter." : "No folders yet. Press Scan to index the library."));
             else draw();
             if (current && !tracks) show(current);
         } catch (err) {

@@ -10,7 +10,7 @@ import { authScreen } from "./auth.js";
 import { changesView } from "./changes.js";
 import { bucketOf } from "./logic.js";
 import { h } from "./dom.js";
-import { filterBar } from "./filterbar.js";
+import { carryFilters, filterBar } from "./filterbar.js";
 import { icon } from "./icons.js";
 import { directoriesView } from "./directories.js";
 import { editorPanel } from "./editor.js";
@@ -153,6 +153,8 @@ function parse() {
 
 function route() {
     if (document.body.dataset.mode !== "app") return;
+    const carried = carryFilters(location.hash);
+    if (carried !== location.hash) history.replaceState(null, "", carried);
     const { name, id, params } = parse();
     view?.destroy?.();
     const q = name === "tracks" ? params.get("q") : null;

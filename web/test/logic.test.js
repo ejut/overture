@@ -229,3 +229,16 @@ test("list filters live in the hash and replace each other cleanly", async () =>
     assert.equal(hashWith("#/artists?missing=date", { missing: [], audit: [] }), "#/artists");
     assert.equal(withFilters(new URLSearchParams({ path: "/m" }), { missing: ["genre"], audit: [] }).toString(), "path=%2Fm&missing=genre");
 });
+
+test("remembered filters follow you to other browsing pages", async () => {
+    const { carryFilters, readFilters } = await import("../js/filterbar.js");
+    globalThis.location = { hash: "#/artists" };
+    assert.equal(carryFilters("#/albums"), "#/albums"); // nothing chosen yet
+    carryFilters("#/artists?missing=genre"); // arriving with a filter in the link
+    assert.equal(carryFilters("#/albums?artist=x"), "#/albums?artist=x&missing=genre");
+    assert.equal(carryFilters("#/tracks"), "#/tracks?missing=genre");
+    assert.equal(carryFilters("#/tracks?audit=whitespace"), "#/tracks?audit=whitespace");
+    assert.equal(carryFilters("#/album/abc"), "#/album/abc"); // not a browsing list
+    assert.equal(carryFilters("#/staged"), "#/staged");
+    assert.deepEqual(readFilters("#/tracks"), { missing: [], audit: [] });
+});

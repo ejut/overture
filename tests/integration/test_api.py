@@ -523,3 +523,10 @@ def test_list_filters_missing_tags_and_audit_findings(
     assert titles(audit="missing_genre") == ["", "No genre"]
     assert titles(audit="missing_genre", missing="title") == [""]  # filters narrow each other
     assert titles(audit="whitespace") == []
+
+    # the directory tree only counts matching tracks
+    counts = {
+        f["path"].removeprefix(str(lib.root)): f["tracks"]
+        for f in client.get("/api/folders", params={"missing": "title"}).json()["folders"]
+    }
+    assert counts == {"/b": 1}
