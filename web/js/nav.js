@@ -18,7 +18,7 @@ export const NAV = [
         label: "Tools",
         items: [
             { key: "audit", label: "Audit" },
-            { key: "suggestions", label: "Matches", also: ["match"] },
+            { key: "suggestions", label: "Matches", badge: "matches", also: ["match"] },
         ],
     },
     {

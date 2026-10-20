@@ -101,7 +101,7 @@ export function changesView(selectedId, { toast, jobs, bucket }) {
                 await api(`/changesets/${cs.id}`, { method: "DELETE" });
                 current = null;
                 detail.replaceChildren(h("div", { class: "empty" }, "Select a changeset."));
-                window.dispatchEvent(new Event("overture:changesets"));
+                window.dispatchEvent(new Event("overture:badges"));
                 if (location.hash.startsWith(`#/${bucket}?`)) location.hash = `#/${bucket}`;
                 else loadList();
             } catch (err) {

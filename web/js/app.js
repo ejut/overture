@@ -70,14 +70,15 @@ function drawSidebar() {
 
 async function refreshBadges() {
     try {
-        badges = { staged: (await api("/changesets/counts")).staged ?? 0 };
+        const [changesets, matches] = await Promise.all([api("/changesets/counts"), api("/enrich/suggestions?limit=1")]);
+        badges = { staged: changesets.staged ?? 0, matches: matches.counts.open ?? 0 };
         drawSidebar();
     } catch {
         /* the badge is a convenience */
     }
 }
 
-window.addEventListener("overture:changesets", refreshBadges);
+window.addEventListener("overture:badges", refreshBadges);
 
 setInterval(() => {
     if (document.body.dataset.mode === "app" && !document.hidden) refreshBadges();

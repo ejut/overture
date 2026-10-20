@@ -32,7 +32,7 @@ rm -rf /tmp/overture-demo              # start over (then run the script again)
 
 ## 3. What to try
 
-Pages are in the sidebar on the left: Overview, then the expandable categories Library (Artists, Albums, Songs, Directories), Tools (Audit, Matches), Changes (Staged, Applied, Undone; Staged shows how many are waiting), System (Status, Jobs, Trash) and Settings (Library, Safety, Integrations, Accounts).
+Pages are in the sidebar on the left: Overview, then the expandable categories Library (Artists, Albums, Songs, Directories), Tools (Audit, Matches), Changes (Staged, Applied, Undone; Staged and Matches show how many are waiting), System (Status, Jobs, Trash) and Settings (Library, Safety, Integrations, Accounts).
 
 1. **Browse:** the Library → Songs page lists everything. Press Scan to index again.
 2. **Search:** type in the search box (`/` focuses it). Matching ignores accents and case, and

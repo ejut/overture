@@ -94,6 +94,7 @@ export function suggestionsView({ toast, jobs }) {
             body: { ids: [...chosen] },
         });
         chosen.clear();
+        window.dispatchEvent(new Event("overture:badges"));
         reset();
     }
 
