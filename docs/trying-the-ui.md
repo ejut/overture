@@ -78,7 +78,10 @@ rm -rf /tmp/overture-demo              # start over (then run the script again)
 16. **Status:** (administrators) library folders and counts, the last scan and last full rescan, watcher,
     safety, MusicBrainz and Navidrome settings. *Scan* and *Full rescan* live here; run a full rescan after
     an upgrade that records new information (it re-reads every file).
-17. **MusicBrainz:** Albums tab, *Match*. Needs `OVERTURE_MUSICBRAINZ_USER_AGENT` with a real contact
+17. **Settings:** (administrators) change library folders, watching, safety (read-only, backups, sign-in
+    length), MusicBrainz and Navidrome without editing `.env`. Saved values win over the environment;
+    *Reset* goes back to it. Settings marked "applies after a restart" are read at startup only.
+18. **MusicBrainz:** Albums tab, *Match*. Needs `OVERTURE_MUSICBRAINZ_USER_AGENT` with a real contact
     address (see `.env.example`) and internet access; pick a release, choose what to take, stage.
 
 ## Using your own music

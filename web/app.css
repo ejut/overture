@@ -168,3 +168,11 @@ body.viewer .needs-admin { display: none !important; }
 .album .kv td { padding: 1px 0; overflow-wrap: anywhere; }
 .album table.plain { table-layout: auto; width: 100%; }
 .ctx { padding-left: 10px; }
+
+.settings { padding: 6px 10px; max-width: 760px; }
+.settings h3 { margin: 12px 0 4px; font-size: 1em; }
+.setting { margin-bottom: 8px; }
+.setting label { display: block; font-weight: 600; }
+.setting input[type=text], .setting input[type=password], .setting input[type=number], .setting textarea { width: 100%; max-width: 520px; }
+.setting .help { font-size: .92em; }
+button.link { border: 0; background: none; color: var(--accent); cursor: pointer; padding: 0; text-decoration: underline; }

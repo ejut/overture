@@ -1,6 +1,6 @@
 from functools import lru_cache
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -66,6 +66,27 @@ class Settings(BaseSettings):
         return self.data_dir / "overture.db"
 
 
+# Values saved from the settings page (see runtime_settings.py); they win over the environment.
+_overrides: dict[str, Any] = {}
+
+
+def set_overrides(values: dict[str, Any]) -> None:
+    """Replace the saved overrides (already validated) and rebuild the cached settings."""
+    _overrides.clear()
+    _overrides.update(values)
+    get_settings.cache_clear()
+
+
+def saved_overrides() -> dict[str, Any]:
+    return dict(_overrides)
+
+
 @lru_cache
 def get_settings() -> Settings:
+    settings = env_settings()
+    return settings.model_copy(update=_overrides) if _overrides else settings
+
+
+def env_settings() -> Settings:
+    """Settings from the environment and .env only, without anything saved in the database."""
     return Settings()

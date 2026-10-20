@@ -58,6 +58,8 @@ cookie from `POST /api/auth/login`.
 | GET | `/api/ops` | user | Available operations and their titles. |
 | POST | `/api/ops/{name}` | admin | Stage a batch operation on the given tracks as a changeset (nothing is written yet). |
 | GET | `/api/search` | user | Search with qualifiers (artist:, year:1990..1999, genre:, has:cover, ...), keyset-paginated. |
+| GET | `/api/settings` | admin | The settings that can be changed here, with their current value and where it comes from (administrators only). Passwords are never returned. |
+| PUT | `/api/settings` | admin | Save changed settings; they win over the environment. A `null` value returns that setting to its environment or default value, and a blank password keeps the stored one. All or nothing: any invalid value refuses the whole request (422, one message per setting). |
 | GET | `/api/stats` | user | Library totals and breakdowns (cached for 30 seconds). |
 | GET | `/api/system` | admin | Configuration and health of this installation (administrators only). Never includes passwords. |
 | GET | `/api/tracks` | user | Tracks, keyset-paginated; filter by album, artist, folder or ids, sort by path, title, artist, album, album artist or track. |

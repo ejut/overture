@@ -363,3 +363,15 @@ The job is slow on purpose (the 1.1 s request spacing applies, and each album co
 release lookups), cancellable from the Jobs tab, resumable (albums that already have a suggestion are
 skipped; responses are cached for 14 days) and stops with an error if MusicBrainz starts rate limiting,
 keeping what it found.
+
+## Settings page
+
+`config.Settings` still reads the environment and `.env`. A whitelist of settings (`runtime_settings.SPECS`)
+can also be changed from the UI: values are validated by constructing `Settings` with them, stored in the
+`app_settings` table, loaded into `config.set_overrides` when the engine is created, and layered over the
+environment by `get_settings()` (so everything that calls it, including the running worker and the Navidrome
+notifier, sees a change at once). Settings read only at startup (library folders, watcher, scan schedule) are
+flagged `restart` and reported as `pending_restart` until the server has restarted with the saved value.
+Not editable on purpose: the data folder, `auth_enabled` (would allow locking yourself out) and the bootstrap
+admin credentials. The Navidrome password is stored in the database in clear text (the same trust level as
+`.env`) and is never returned by the API.

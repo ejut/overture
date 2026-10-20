@@ -3,6 +3,7 @@ import { accountView } from "./account.js";
 import { albumView } from "./album.js";
 import { albumsView } from "./albums.js";
 import { artistsView } from "./artists.js";
+import { settingsView } from "./settings.js";
 import { statusView } from "./status.js";
 import { auditView } from "./audit.js";
 import { authScreen } from "./auth.js";
@@ -132,7 +133,12 @@ function route() {
             ["audit", "Audit"],
             ["suggestions", "Matches"],
             ["jobs", "Jobs"],
-            ...(session.canWrite ? [["status", "Status"]] : []),
+            ...(session.canWrite
+                ? [
+                      ["status", "Status"],
+                      ["settings", "Settings"],
+                  ]
+                : []),
             ["account", "Account"],
         ].map(([key, label]) => h("a", { href: `#/${key}`, class: key === name ? "active" : "" }, label)),
     );
@@ -166,6 +172,9 @@ function route() {
         main.replaceChildren(view.el);
     } else if (name === "status" && session.canWrite) {
         view = statusView({ toast, jobs });
+        main.replaceChildren(view.el);
+    } else if (name === "settings" && session.canWrite) {
+        view = settingsView({ toast });
         main.replaceChildren(view.el);
     } else if (name === "account") {
         view = accountView({ toast, onSignOut: signOut });

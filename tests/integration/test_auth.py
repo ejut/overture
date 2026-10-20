@@ -180,6 +180,8 @@ def test_viewer_can_read_but_not_write(make_client) -> None:  # type: ignore[no-
         ("post", "/api/integrations/navidrome/rescan", None),
         ("get", "/api/users", None),
         ("get", "/api/system", None),
+        ("get", "/api/settings", None),
+        ("put", "/api/settings", {"values": {}}),
         ("post", "/api/users", {"username": "x", "password": PW}),
     ):
         r = getattr(c, method)(path, headers=CSRF, **({"json": body} if body else {}))

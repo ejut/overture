@@ -184,3 +184,13 @@ class EnrichSuggestion(Base):
     fit: Mapped[float] = mapped_column()
     status: Mapped[str] = mapped_column(String, default="open")  # open|rejected|accepted
     created_at: Mapped[datetime] = mapped_column(default=_now)
+
+
+class AppSetting(Base):
+    """A setting changed on the settings page. Wins over the environment; deleting the row
+    returns the setting to its environment or default value."""
+
+    __tablename__ = "app_settings"
+
+    key: Mapped[str] = mapped_column(String, primary_key=True)
+    value: Mapped[Any] = mapped_column(JSON)

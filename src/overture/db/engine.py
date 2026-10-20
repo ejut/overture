@@ -2,6 +2,7 @@ from functools import lru_cache
 
 from sqlalchemy import Engine, create_engine, event
 
+from overture import runtime_settings
 from overture.config import Settings, get_settings
 from overture.db import migrate
 
@@ -32,4 +33,5 @@ def init_db(engine: Engine) -> None:
 def get_engine() -> Engine:
     engine = make_engine(get_settings())
     init_db(engine)
+    runtime_settings.load(engine)
     return engine
