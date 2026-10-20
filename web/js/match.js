@@ -2,7 +2,7 @@ import { api, qs } from "./api.js";
 import { h } from "./dom.js";
 import { session } from "./session.js";
 
-const FIELD_LABELS = {
+export const FIELD_LABELS = {
     ids: "MusicBrainz IDs",
     title: "Track titles",
     artists: "Track artists",

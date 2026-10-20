@@ -1,5 +1,6 @@
 import { api, qs } from "./api.js";
 import { h } from "./dom.js";
+import { FIELD_LABELS } from "./match.js";
 import { session } from "./session.js";
 
 const PAGE = 100;
@@ -10,6 +11,9 @@ export function suggestionsView({ toast, jobs }) {
     const body = h("tbody");
     const more = h("button", { style: "display:none" }, "Load more");
     const chosen = new Set();
+    const fields = new Set(["ids"]);
+    const fieldBar = h("div", { class: "bar" });
+    let fieldNames = [];
     let status = "open";
     let after = 0;
     let counts = {};
@@ -77,11 +81,32 @@ export function suggestionsView({ toast, jobs }) {
         );
     }
 
+    function renderFields() {
+        const show = session.canWrite && status === "open" && fieldNames.length;
+        fieldBar.style.display = show ? "" : "none";
+        fieldBar.replaceChildren(
+            h("span", { class: "muted" }, "When accepting, take:"),
+            ...fieldNames.map((f) =>
+                h(
+                    "label",
+                    { class: "check" },
+                    h("input", {
+                        type: "checkbox",
+                        checked: fields.has(f),
+                        onchange: (e) => (e.target.checked ? fields.add(f) : fields.delete(f)),
+                    }),
+                    ` ${FIELD_LABELS[f] ?? f}`,
+                ),
+            ),
+        );
+    }
+
     async function accept() {
         if (!chosen.size) return toast("Select some suggestions first", true);
+        if (!fields.size) return toast("Choose at least one thing to take from the releases", true);
         const out = await api("/enrich/suggestions/accept", {
             method: "POST",
-            body: { ids: [...chosen] },
+            body: { ids: [...chosen], fields: [...fields] },
         });
         toast(`Staged ${out.matched} tracks from ${chosen.size} albums`);
         location.hash = `#/staged?id=${out.changeset.id}`;
@@ -132,6 +157,10 @@ export function suggestionsView({ toast, jobs }) {
     }
 
     async function load() {
+        if (!fieldNames.length) {
+            const st = await api("/enrich/status");
+            fieldNames = st.fields;
+        }
         const page = await api(`/enrich/suggestions${qs({ status, after, limit: PAGE })}`);
         counts = page.counts;
         body.append(...page.items.map(row));
@@ -140,6 +169,7 @@ export function suggestionsView({ toast, jobs }) {
         if (!body.children.length)
             body.append(h("tr", {}, h("td", { colspan: 7, class: "empty" }, status === "open" ? "No open suggestions. Press “Find matches” to look for some." : "Nothing here.")));
         renderHeader();
+        renderFields();
     }
 
     function reset() {
@@ -154,6 +184,7 @@ export function suggestionsView({ toast, jobs }) {
         "div",
         { class: "list" },
         header,
+        fieldBar,
         h(
             "table",
             { class: "grid" },
