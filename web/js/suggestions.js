@@ -155,6 +155,14 @@ export function suggestionsView({ toast, jobs }) {
         return h("span", { class: `fit-pill ${pct >= 90 ? "high" : pct >= 70 ? "mid" : "low"}` }, `${pct}%`);
     };
 
+    // A cover thumbnail that falls back to the empty cover when there is no image.
+    const thumb = (src) => {
+        const none = () => h("div", { class: "thumb none" }, "♪");
+        const img = h("img", { class: "thumb", loading: "lazy", alt: "", src });
+        img.addEventListener("error", () => img.replaceWith(none()));
+        return img;
+    };
+
     function row(s) {
         const box = h("input", {
             type: "checkbox",
@@ -165,21 +173,39 @@ export function suggestionsView({ toast, jobs }) {
             "tr",
             {},
             h("td", {}, box),
-            h("td", { class: "wrap" }, h("div", {}, s.album), h("div", { class: "muted" }, s.album_key.split("|")[0])),
             h(
                 "td",
                 { class: "wrap" },
                 h(
-                    "a",
-                    {
-                        href: `https://musicbrainz.org/release/${s.release_id}`,
-                        target: "_blank",
-                        rel: "noopener",
-                    },
-                    s.release_title,
+                    "div",
+                    { class: "with-thumb" },
+                    thumb(`/api/albums/art${qs({ album_key: s.album_key, size: 64 })}`),
+                    h("div", {}, h("div", {}, s.album), h("div", { class: "muted" }, s.album_key.split("|")[0])),
                 ),
-                " ",
-                h("span", { class: "muted" }, s.release_artists.join(", ")),
+            ),
+            h(
+                "td",
+                { class: "wrap" },
+                h(
+                    "div",
+                    { class: "with-thumb" },
+                    thumb(`/api/enrich/release-art${qs({ release_id: s.release_id })}`),
+                    h(
+                        "div",
+                        {},
+                        h(
+                            "a",
+                            {
+                                href: `https://musicbrainz.org/release/${s.release_id}`,
+                                target: "_blank",
+                                rel: "noopener",
+                            },
+                            s.release_title,
+                        ),
+                        " ",
+                        h("span", { class: "muted" }, s.release_artists.join(", ")),
+                    ),
+                ),
             ),
             h("td", {}, s.release_date ?? ""),
             h("td", { class: "num" }, s.track_count),

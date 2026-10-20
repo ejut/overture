@@ -677,3 +677,21 @@ def test_cover_archive_server_errors_are_explained(client: TestClient, lib: Libr
     assert r.status_code == 502
     assert "their side" in r.json()["detail"] and "upload" in r.json()["detail"]
     assert len(calls) == 2  # retried once
+
+
+def test_release_art_is_passed_through_for_the_matches_page(
+    client: TestClient, lib: Library
+) -> None:
+    def archive(request: httpx.Request) -> httpx.Response:
+        if request.url.path == f"/release/{GOOD}/front-250":
+            return httpx.Response(200, content=cover_png())
+        return httpx.Response(404)
+
+    client.app.dependency_overrides[coverart_dep] = lambda: CoverArtClient(  # type: ignore[attr-defined]
+        "Overture-test/0.1 (me@example.org)", transport=httpx.MockTransport(archive)
+    )
+    ok = client.get("/api/enrich/release-art", params={"release_id": GOOD})
+    assert ok.status_code == 200 and ok.headers["content-type"] == "image/png"
+    assert "max-age" in ok.headers["cache-control"]
+    assert client.get("/api/enrich/release-art", params={"release_id": BIG}).status_code == 404
+    assert client.get("/api/enrich/release-art", params={"release_id": "x"}).status_code == 422

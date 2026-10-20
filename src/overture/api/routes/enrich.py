@@ -1,6 +1,6 @@
 import re
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel
 from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
@@ -15,7 +15,7 @@ from overture.api.deps import (
     settings_dep,
 )
 from overture.api.schemas import ChangesetOut, JobOut
-from overture.artwork.store import ArtworkError, get_store, normalize
+from overture.artwork.store import ArtworkError, get_store, inspect, normalize
 from overture.changes import engine as changes
 from overture.config import Settings
 from overture.db.repositories import suggestions as suggestions_repo
@@ -206,6 +206,24 @@ def fetch_cover(
     except ArtworkError as exc:
         raise HTTPException(422, str(exc)) from exc
     return CoverOut(sha=info.sha, width=info.width, height=info.height, size=info.size)
+
+
+@router.get("/release-art")
+def release_art(
+    release_id: str,
+    size: int = Query(250, ge=250, le=500),
+    client: CoverArtClient = Depends(coverart_dep),
+) -> Response:
+    """A release's front cover from the Cover Art Archive, passed through for the Matches page
+    (the browser never talks to the archive itself). 404 when there is none."""
+    if not _MBID.match(release_id):
+        raise HTTPException(422, "release_id must be a MusicBrainz release id")
+    try:
+        data = client.front(release_id, size=500 if size > 250 else 250)
+        mime = inspect(data).mime
+    except (ProviderError, ArtworkError) as exc:
+        raise HTTPException(404, str(exc)) from exc
+    return Response(data, media_type=mime, headers={"Cache-Control": "private, max-age=86400"})
 
 
 class PreviewChangeOut(BaseModel):

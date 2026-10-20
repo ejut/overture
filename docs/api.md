@@ -46,6 +46,7 @@ cookie from `POST /api/auth/login`.
 | POST | `/api/enrich/cover` | admin | Download a release's front cover from the Cover Art Archive into the artwork store (shrunk to `max_px` and stored as JPEG). Use the returned `sha` as a `cover` edit or `cover_sha`. |
 | GET | `/api/enrich/guess` | user | The artist and album Overture would search for, from tags and folder names. |
 | GET | `/api/enrich/preview` | user | Per local track, what taking `fields` from the release would change (nothing is staged). |
+| GET | `/api/enrich/release-art` | user | A release's front cover from the Cover Art Archive, passed through for the Matches page (the browser never talks to the archive itself). 404 when there is none. |
 | POST | `/api/enrich/stage` | admin | Stage the chosen release's data for the album's matched tracks as a changeset. |
 | GET | `/api/enrich/status` | user | Whether MusicBrainz lookups are configured, and which field groups can be taken. |
 | POST | `/api/enrich/suggest` | admin | Start a background lookup of confident MusicBrainz matches for albums without a release id. |
