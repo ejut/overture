@@ -6,13 +6,13 @@ import { filterBar, filterQuery, isFiltered } from "./filterbar.js";
 import { grid } from "./grid.js";
 import { loadRoots, relativePath } from "./roots.js";
 
-export function albumsView(toast, artistKey = null) {
+export function albumsView(toast) {
     const g = grid({
         rowHeight: 40,
         empty: isFiltered() ? "No albums match the filter." : "No albums yet.",
         onError: (err) => toast(err.message, true),
         fetch: async (cursor) => {
-            const page = await api(`/albums${qs({ cursor, limit: 200, artist_key: artistKey, ...filterQuery() })}`);
+            const page = await api(`/albums${qs({ cursor, limit: 200, ...filterQuery() })}`);
             return { items: page.items, next: page.next_cursor };
         },
         onRow: (album) => {
@@ -61,68 +61,13 @@ export function albumsView(toast, artistKey = null) {
         ],
     });
     loadRoots().then(() => g.reload());
-    const info = h("div", { class: "chips muted artist-info" }, artistKey ? "Loading artist information…" : null);
-    if (artistKey) loadArtistInfo(artistKey, info);
-    const chip = artistKey
-        ? h(
-              "div",
-              { class: "chips" },
-              h(
-                  "button",
-                  {
-                      title: "Show all albums",
-                      onclick: () => (location.hash = "#/albums"),
-                  },
-                  "Clear filter ✕",
-              ),
-              h("button", { onclick: () => (location.hash = "#/artists") }, "← Artists"),
-          )
-        : null;
     const bar = filterBar({ title: "Albums", onFind: () => g.reload() });
     return {
-        el: h("div", { class: "pane" }, bar.el, chip, chip ? info : null, g.el),
+        el: h("div", { class: "pane" }, bar.el, g.el),
         reload: () => g.reload(),
         destroy: () => {
             bar.destroy();
             g.destroy();
         },
     };
-}
-
-const LINK_LABELS = {
-    "official homepage": "Website",
-    wikipedia: "Wikipedia",
-    wikidata: "Wikidata",
-    discogs: "Discogs",
-    bandcamp: "Bandcamp",
-    allmusic: "AllMusic",
-    "last.fm": "Last.fm",
-    "social network": "Social",
-    streaming: "Streaming",
-};
-
-/** One line from MusicBrainz about the artist (best effort: silent if it is not configured). */
-async function loadArtistInfo(artistKey, box) {
-    try {
-        const a = await api(`/enrich/artist${qs({ artist_key: artistKey })}`);
-        if (!a.found) return box.replaceChildren(`${a.name}: not found on MusicBrainz`);
-        const years = a.begin ? `${a.begin}–${a.ended ? (a.end ?? "") : "present"}` : "";
-        const facts = [a.type, a.area ?? a.country, years, a.disambiguation, a.genres.slice(0, 4).join(", ")].filter(Boolean);
-        box.replaceChildren(
-            h("strong", {}, a.name),
-            facts.length ? ` — ${facts.join(" · ")} ` : " ",
-            ...Object.entries(a.links).flatMap(([kind, url]) => [h("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, LINK_LABELS[kind] ?? kind), " "]),
-            h(
-                "a",
-                {
-                    href: `https://musicbrainz.org/artist/${a.id}`,
-                    target: "_blank",
-                    rel: "noopener noreferrer",
-                },
-                "MusicBrainz",
-            ),
-        );
-    } catch {
-        box.replaceChildren(); // not configured or offline: the albums are what matters
-    }
 }

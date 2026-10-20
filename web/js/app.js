@@ -2,6 +2,7 @@ import { api, qs } from "./api.js";
 import { accountView } from "./account.js";
 import { albumView } from "./album.js";
 import { albumsView } from "./albums.js";
+import { artistView } from "./artist.js";
 import { artistsView } from "./artists.js";
 import { settingsView } from "./settings.js";
 import { statusView } from "./status.js";
@@ -180,7 +181,7 @@ function route() {
     const q = name === "tracks" ? params.get("q") : null;
     search.value = q ?? "";
     search.classList.toggle("open", !!q);
-    activePage = activeKey(name, id);
+    activePage = name === "albums" && params.get("artist") ? "artists" : activeKey(name, id); // an artist's page belongs under Artists
     drawSidebar();
     refreshBadges();
 
@@ -218,7 +219,7 @@ function route() {
         view = albumView(decodeURIComponent(id ?? ""), { toast, selection });
         main.replaceChildren(h("div", { class: "pane" }, view.el), editor.el);
     } else if (name === "albums") {
-        view = albumsView(toast, params.get("artist"));
+        view = params.get("artist") ? artistView(toast, params.get("artist")) : albumsView(toast);
         main.replaceChildren(view.el);
     } else if (name === "artists") {
         view = artistsView(toast);
