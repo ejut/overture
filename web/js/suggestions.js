@@ -22,12 +22,12 @@ function saveFields(fields) {
 
 /** Confident MusicBrainz matches found in the background; accept them in bulk as one changeset. */
 export function suggestionsView({ toast, jobs }) {
-    const header = h("div", { class: "bar" });
+    const header = h("div", { class: "match-bar" });
     const body = h("tbody");
     const more = h("button", { style: "display:none" }, "Load more");
     const chosen = new Set();
     const fields = new Set(savedFields());
-    const fieldBar = h("div", { class: "bar" });
+    const fieldBar = h("section", { class: "panel take-panel" });
     let fieldNames = [];
     let status = "open";
     let after = 0;
@@ -42,27 +42,32 @@ export function suggestionsView({ toast, jobs }) {
     };
 
     function renderHeader() {
-        const open = counts.open ?? 0;
+        const tab = (id, label) =>
+            h(
+                "button",
+                {
+                    role: "tab",
+                    "aria-selected": String(status === id),
+                    class: status === id ? "on" : "",
+                    onclick: () => {
+                        if (status === id) return;
+                        status = id;
+                        reset();
+                    },
+                },
+                label,
+                h("span", { class: "tab-count" }, String(counts[id] ?? 0)),
+            );
         header.replaceChildren(
             ...[
-                h("strong", {}, "MusicBrainz suggestions"),
-                h("span", { class: "muted" }, `${open} open · ${counts.accepted ?? 0} accepted · ${counts.rejected ?? 0} rejected`),
+                h("div", { class: "segmented", role: "tablist" }, tab("open", "Open"), tab("accepted", "Accepted"), tab("rejected", "Rejected")),
                 h("span", { class: "spacer" }),
-                h(
-                    "select",
-                    {
-                        onchange: (e) => {
-                            status = e.target.value;
-                            reset();
-                        },
-                    },
-                    ...["open", "rejected", "accepted"].map((s) => h("option", { value: s, selected: s === status }, s)),
-                ),
                 session.canWrite
                     ? [
                           h(
                               "button",
                               {
+                                  title: "Look for confident MusicBrainz matches for albums without a release id",
                                   onclick: guard(async () => {
                                       jobs.track(await api("/enrich/suggest", { method: "POST" }));
                                       toast("Looking for matches in the background. This takes a while (about a second per request); you can keep working.");
@@ -100,20 +105,24 @@ export function suggestionsView({ toast, jobs }) {
         const show = session.canWrite && status === "open" && fieldNames.length;
         fieldBar.style.display = show ? "" : "none";
         fieldBar.replaceChildren(
-            h("span", { class: "muted" }, "When accepting, take:"),
-            ...fieldNames.map((f) =>
-                h(
-                    "label",
-                    { class: "check" },
-                    h("input", {
-                        type: "checkbox",
-                        checked: fields.has(f),
-                        onchange: (e) => {
-                            e.target.checked ? fields.add(f) : fields.delete(f);
-                            saveFields(fields);
-                        },
-                    }),
-                    ` ${FIELD_LABELS[f] ?? f}`,
+            h("h3", {}, "When accepting, take"),
+            h(
+                "div",
+                { class: "checks" },
+                ...fieldNames.map((f) =>
+                    h(
+                        "label",
+                        { class: "check" },
+                        h("input", {
+                            type: "checkbox",
+                            checked: fields.has(f),
+                            onchange: (e) => {
+                                e.target.checked ? fields.add(f) : fields.delete(f);
+                                saveFields(fields);
+                            },
+                        }),
+                        ` ${FIELD_LABELS[f] ?? f}`,
+                    ),
                 ),
             ),
         );
@@ -140,6 +149,11 @@ export function suggestionsView({ toast, jobs }) {
         window.dispatchEvent(new Event("overture:badges"));
         reset();
     }
+
+    const fitPill = (fit) => {
+        const pct = Math.round(Math.min(fit, 1) * 100);
+        return h("span", { class: `fit-pill ${pct >= 90 ? "high" : pct >= 70 ? "mid" : "low"}` }, `${pct}%`);
+    };
 
     function row(s) {
         const box = h("input", {
@@ -169,7 +183,7 @@ export function suggestionsView({ toast, jobs }) {
             ),
             h("td", {}, s.release_date ?? ""),
             h("td", { class: "num" }, s.track_count),
-            h("td", { class: "num" }, `${Math.round(Math.min(s.fit, 1) * 100)}%`),
+            h("td", { class: "num" }, fitPill(s.fit)),
             h("td", {}, h("a", { href: `#/tracks?album=${encodeURIComponent(s.album_key)}` }, "Tracks")),
         );
     }
@@ -200,7 +214,9 @@ export function suggestionsView({ toast, jobs }) {
     more.addEventListener("click", guard(load));
     const el = h(
         "div",
-        { class: "list" },
+        { class: "list page matches-page" },
+        h("h1", { class: "page-title" }, "Matches"),
+        h("p", { class: "muted lede" }, "Albums that MusicBrainz knows with high confidence. Accept the ones that look right and they are staged as one changeset to review."),
         header,
         fieldBar,
         h(
