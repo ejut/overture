@@ -140,7 +140,6 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
                     errorBox.textContent = err.message;
                 }
             };
-            const shrink = h("input", { type: "checkbox", checked: true });
             const file = h("input", {
                 type: "file",
                 accept: "image/jpeg,image/png",
@@ -149,8 +148,8 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
             file.addEventListener("change", async () => {
                 if (!file.files[0]) return;
                 try {
-                    // Big PNGs bloat every file they are embedded in: shrink and convert unless asked not to.
-                    const query = shrink.checked ? "?max_px=1000&jpeg=true" : "";
+                    // Big PNGs bloat every file they are embedded in: fit within 1000 px and store as JPEG.
+                    const query = "?max_px=1000&jpeg=true";
                     edits.cover = {
                         sha: (await upload(`/artwork${query}`, file.files[0])).sha,
                     };
@@ -168,22 +167,13 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
                     {},
                     h("div", { class: "muted" }, caption),
                     h(
-                        "label",
-                        {
-                            class: "check muted",
-                            title: "Fit within 1000 px and store as JPEG",
-                        },
-                        shrink,
-                        " shrink to 1000 px JPEG",
-                    ),
-                    h(
                         "div",
                         { class: "row" },
-                        h("button", { onclick: () => file.click() }, "Choose image…"),
+                        h("button", { onclick: () => file.click() }, "Upload"),
                         h(
                             "button",
-                            { title: release.id ? "Download the front cover of this release from the Cover Art Archive" : release.reason, disabled: !release.id || undefined, onclick: findOnline },
-                            "Find online",
+                            { title: release.id ? "Search for this release's front cover on the Cover Art Archive" : release.reason, disabled: !release.id || undefined, onclick: findOnline },
+                            "Search",
                         ),
                         h(
                             "button",
