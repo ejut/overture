@@ -267,3 +267,16 @@ aside.collapsed .aside-body { display: none; }
 
 /* Page titles in the list bar */
 .filterbar > strong { font-size: 20px; font-weight: 700; letter-spacing: -.02em; margin-right: 6px; }
+
+/* Sidebar folded to its icons; the name shows in a pop-up on hover */
+#sidetoggle { display: inline-flex; align-items: center; padding: 3px 6px; background: transparent; color: var(--muted); }
+#side { transition: width .15s ease; }
+#side.folded { width: 52px; padding: 8px 6px 12px; overflow-x: hidden; }
+#side.folded .label, #side.folded .group-head { display: none; }
+#side.folded a { position: relative; justify-content: center; padding: 6px 0; }
+#side.folded .ico { margin: 0; }
+#side.folded .group { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+#side.folded .count-badge { position: absolute; top: 1px; right: 2px; margin: 0; padding: 0 4px; font-size: 9px; line-height: 14px; }
+#side-tip { position: fixed; z-index: 30; transform: translateY(-50%); padding: 4px 10px; border-radius: 6px; background: var(--pop); box-shadow: var(--shadow); white-space: nowrap; pointer-events: none; font-weight: 500; }
+#side-tip[hidden] { display: none; }
+@media (max-width: 800px) { #side.folded { width: auto; max-height: 52px; flex-direction: row; overflow-x: auto; } #side.folded .group { margin: 0; padding: 0 0 0 4px; border: 0; display: flex; } #side.folded .group-items { display: flex; } }

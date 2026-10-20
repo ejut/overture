@@ -15,7 +15,7 @@ import { carryFilters, filterBar } from "./filterbar.js";
 import { icon } from "./icons.js";
 import { directoriesView } from "./directories.js";
 import { editorPanel } from "./editor.js";
-import { activeKey, renderSidebar } from "./nav.js";
+import { activeKey, renderSidebar, sidebarFold } from "./nav.js";
 import { overviewView } from "./overview.js";
 import { matchView } from "./match.js";
 import { jobsView } from "./jobs-view.js";
@@ -32,6 +32,9 @@ const search = document.getElementById("q");
 const side = document.getElementById("side");
 const searchButton = document.getElementById("searchbtn");
 searchButton.append(icon("search"));
+const sideToggle = document.getElementById("sidetoggle");
+sideToggle.append(icon("sidebar"));
+sidebarFold(side, sideToggle);
 const selection = new Selection();
 
 let toastTimer;
