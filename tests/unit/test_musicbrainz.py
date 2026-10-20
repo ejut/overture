@@ -122,7 +122,7 @@ def test_http_errors_become_provider_errors(status: int, text: str) -> None:
         client(transport(status=status)).get_release(RID)
 
 
-def test_a_throttled_request_is_retried_once_then_gives_up() -> None:
+def test_a_throttled_request_is_retried_with_growing_waits_then_gives_up() -> None:
     calls: list[int] = []
     sleeps: list[float] = []
 
@@ -148,7 +148,7 @@ def test_a_throttled_request_is_retried_once_then_gives_up() -> None:
     )
     with pytest.raises(ProviderError, match="rate"):
         c2.get_release(RID)
-    assert len(calls) == 2 and sleeps[-1] == 2.0
+    assert len(calls) == 4 and sleeps[-3:] == [2.0, 4.0, 8.0]
 
 
 def test_network_and_json_failures_do_not_leak_details() -> None:
@@ -355,3 +355,15 @@ def test_find_artist_requires_an_exact_name() -> None:
 
     assert client(httpx.MockTransport(handler)).find_artist("Radiohead") is None
     assert client(httpx.MockTransport(handler)).find_artist("  ") is None
+
+
+def test_throttling_slows_the_limiter_and_success_eases_it_back() -> None:
+    limiter = RateLimiter(1.0, ceiling=4.0)
+    limiter.throttled()
+    assert limiter.interval == 2.0
+    limiter.throttled()
+    limiter.throttled()
+    assert limiter.interval == 4.0  # the ceiling
+    for _ in range(60):
+        limiter.accepted()
+    assert limiter.interval == 1.0

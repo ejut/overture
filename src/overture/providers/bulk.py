@@ -7,6 +7,7 @@ that already have a suggestion are skipped, and responses are cached.
 """
 
 import logging
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -23,6 +24,8 @@ log = logging.getLogger(__name__)
 MIN_TRACKS = 3  # loose singles and two-track EPs are too ambiguous to match unattended
 MIN_FIT = 0.9
 MIN_LEAD = 0.05  # the best candidate must beat the runner-up by this much
+COOLDOWN_SECONDS = 60  # pause after the client has given up on a throttled album
+COOLDOWNS = 3  # cool-downs allowed in a row before the job stops
 BULK_DETAIL_LIMIT = 2  # candidates fetched in full per album (fewer requests than interactive use)
 
 
@@ -55,6 +58,7 @@ def suggest_albums(
     *,
     min_fit: float = MIN_FIT,
     on_progress: Callable[[int, int], None] | None = None,
+    sleep: Callable[[float], None] = time.sleep,
 ) -> SuggestResult:
     keys = albums_to_look_up(engine)
     result = SuggestResult()
@@ -62,13 +66,26 @@ def suggest_albums(
         if on_progress:
             on_progress(i - 1, len(keys))  # also the cancellation point
         result.albums += 1
-        try:
-            found = find_candidates(engine, client, key, detail=BULK_DETAIL_LIMIT)
-        except ProviderError as exc:
-            if "rate limiting" in str(exc) or "unreachable" in str(exc):
-                raise  # stop the whole job; what was found so far is kept
-            result.not_found += 1
-            log.info("no usable MusicBrainz result for %s: %s", key, exc)
+        found = None
+        for cooldown in range(COOLDOWNS + 1):
+            try:
+                found = find_candidates(engine, client, key, detail=BULK_DETAIL_LIMIT)
+                break
+            except ProviderError as exc:
+                if "unreachable" in str(exc):
+                    raise  # stop the whole job; what was found so far is kept
+                if "rate limiting" not in str(exc):
+                    result.not_found += 1
+                    log.info("no usable MusicBrainz result for %s: %s", key, exc)
+                    break
+                if cooldown == COOLDOWNS:
+                    raise  # still throttled after several pauses; the job can be resumed later
+                log.info("MusicBrainz is throttling us; pausing %s s", COOLDOWN_SECONDS)
+                for _ in range(COOLDOWN_SECONDS):
+                    sleep(1)
+                    if on_progress:
+                        on_progress(i - 1, len(keys))  # keeps the job cancellable while waiting
+        if found is None:
             continue
         checked = [s for s in found if s.checked]
         if not checked:

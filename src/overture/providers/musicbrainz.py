@@ -13,7 +13,8 @@ from overture.providers.cache import ResponseCache
 from overture.providers.ratelimit import MUSICBRAINZ, RateLimiter
 
 _UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
-_MAX_RETRY_WAIT = 5.0
+_MAX_RETRY_WAIT = 30.0
+_ATTEMPTS = 4  # waits of 2, 4 and 8 s (or what Retry-After says) in between
 _LUCENE_SPECIAL = re.compile(r'([+\-&|!(){}\[\]^"~*?:\\/])')
 
 
@@ -92,17 +93,24 @@ class MusicBrainzClient:
         return body
 
     def _request(self, path: str, params: Mapping[str, str]) -> httpx.Response:
-        """One request, retried once if MusicBrainz asks us to slow down."""
-        for attempt in (1, 2):
+        """One request; when MusicBrainz asks us to slow down, wait, space later requests further
+        apart, and try again a few times."""
+        for attempt in range(1, _ATTEMPTS + 1):
             self._limiter.wait()
             try:
                 response = self._http.get(path, params={**params, "fmt": "json"})
             except httpx.HTTPError as exc:
                 raise ProviderError(f"MusicBrainz is unreachable ({type(exc).__name__})") from None
-            if response.status_code not in (429, 503) or attempt == 2:
+            if response.status_code not in (429, 503):
+                self._limiter.accepted()
+                return response
+            self._limiter.throttled()
+            if attempt == _ATTEMPTS:
                 return response
             retry_after = response.headers.get("retry-after", "")
-            self._sleep(min(float(retry_after), _MAX_RETRY_WAIT) if retry_after.isdigit() else 2.0)
+            backoff = 2.0 * 2 ** (attempt - 1)
+            asked = float(retry_after) if retry_after.isdigit() else 0.0
+            self._sleep(min(max(asked, backoff), _MAX_RETRY_WAIT))
         raise AssertionError("unreachable")  # pragma: no cover
 
     def search_releases(

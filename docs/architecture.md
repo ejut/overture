@@ -253,8 +253,9 @@ Interactive and album-scoped: nothing contacts MusicBrainz unless someone opens 
    track/disc numbers and totals (opt-in: they overwrite what is there). Bulk accept of suggestions takes ids only. The
    result is an ordinary changeset to review, apply and undo.
 
-Being a good citizen: requests are spaced 1.1 s apart process-wide, a 429/503 is retried once (honouring
-`Retry-After`), and responses are cached in the database for 14 days (`OVERTURE_MUSICBRAINZ_CACHE_DAYS`).
+Being a good citizen: requests are spaced 1.1 s apart process-wide, a 429/503 is retried up to three times
+(waiting 2, 4, 8 s or `Retry-After`) and makes the spacing grow (doubling, up to 8 s; it eases back as requests
+succeed), and responses are cached in the database for 14 days (`OVERTURE_MUSICBRAINZ_CACHE_DAYS`).
 MusicBrainz requires clients to identify themselves, so lookups are refused until
 `OVERTURE_MUSICBRAINZ_USER_AGENT` contains contact details (`Overture/0.1 (you@yourdomain.example)`).
 Album and artist names are sent to MusicBrainz, which is why this is never done in the background.
@@ -361,8 +362,8 @@ other. Rejected suggestions are remembered.
 
 The job is slow on purpose (the 1.1 s request spacing applies, and each album costs a search plus up to two
 release lookups), cancellable from the Jobs tab, resumable (albums that already have a suggestion are
-skipped; responses are cached for 14 days) and stops with an error if MusicBrainz starts rate limiting,
-keeping what it found.
+skipped; responses are cached for 14 days) and, if MusicBrainz keeps rate limiting, pauses for a minute (still
+cancellable) and retries the album, up to three times before it stops with an error, keeping what it found.
 
 ## Settings page
 

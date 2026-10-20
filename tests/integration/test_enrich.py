@@ -392,6 +392,7 @@ def test_rate_limit_stops_the_job_but_keeps_earlier_results(
             return httpx.Response(503)
         return handler(request)
 
+    pauses: list[float] = []
     limited = MusicBrainzClient(
         "UA (me@example.org)",
         base_url="https://mb.test/ws/2",
@@ -400,7 +401,10 @@ def test_rate_limit_stops_the_job_but_keeps_earlier_results(
         sleep=lambda s: None,
     )
     with pytest.raises(ProviderError, match="rate"):
-        bulk.suggest_albums(get_engine(), limited)
+        bulk.suggest_albums(get_engine(), limited, sleep=pauses.append)
+    assert (
+        len(pauses) == bulk.COOLDOWNS * bulk.COOLDOWN_SECONDS
+    )  # paused and retried before giving up
     assert len(client.get("/api/enrich/suggestions").json()["items"]) == 1  # OK Computer was kept
 
 
