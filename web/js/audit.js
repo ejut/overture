@@ -54,7 +54,12 @@ export function auditView(selectedCheck, { toast, jobs }) {
                         onclick: () => (location.hash = `#/audit/${c.name}`),
                     },
                     h("span", { class: `dot sev-${worst(c.counts)}`, title: worst(c.counts) }),
-                    h("div", { class: "check-text" }, h("div", { class: "check-title" }, c.title), h("div", { class: "muted check-sub" }, c.total === 0 ? "All clear" : severityText(c.counts), c.fixable ? " · fixable" : "")),
+                    h(
+                        "div",
+                        { class: "check-text" },
+                        h("div", { class: "check-title" }, c.title),
+                        h("div", { class: "muted check-sub" }, c.total === 0 ? "All clear" : severityText(c.counts), c.fixable ? " · fixable" : ""),
+                    ),
                     c.total ? h("span", { class: "count-pill" }, c.total.toLocaleString()) : null,
                 ),
             ),
