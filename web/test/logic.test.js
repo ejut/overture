@@ -220,14 +220,15 @@ test("paths are shown without their library folder", async () => {
 
 test("list filters live in the hash and replace each other cleanly", async () => {
     const { readFilters, filterQuery, hashWith, withFilters } = await import("../js/filterbar.js");
+    globalThis.location = { hash: "#/tracks?find=bea" };
     const f = readFilters("#/tracks?sort=title&missing=genre,date&audit=whitespace");
     assert.deepEqual(f, { missing: ["genre", "date"], audit: ["whitespace"] });
     assert.deepEqual(readFilters("#/tracks"), { missing: [], audit: [] });
-    assert.deepEqual(filterQuery({ missing: [], audit: ["a", "b"] }), { missing: undefined, audit: "a,b" });
+    assert.deepEqual(filterQuery({ missing: [], audit: ["a", "b"] }), { missing: undefined, audit: "a,b", find: "bea" });
     assert.equal(hashWith("#/tracks?sort=title&select=5&missing=genre", { missing: [], audit: ["whitespace"] }), "#/tracks?sort=title&audit=whitespace");
     assert.equal(hashWith("#/artists", { missing: ["date"], audit: [] }), "#/artists?missing=date");
     assert.equal(hashWith("#/artists?missing=date", { missing: [], audit: [] }), "#/artists");
-    assert.equal(withFilters(new URLSearchParams({ path: "/m" }), { missing: ["genre"], audit: [] }).toString(), "path=%2Fm&missing=genre");
+    assert.equal(withFilters(new URLSearchParams({ path: "/m" }), { missing: ["genre"], audit: [] }).toString(), "path=%2Fm&missing=genre&find=bea");
 });
 
 test("remembered filters follow you to other browsing pages", async () => {
@@ -241,4 +242,13 @@ test("remembered filters follow you to other browsing pages", async () => {
     assert.equal(carryFilters("#/album/abc"), "#/album/abc"); // not a browsing list
     assert.equal(carryFilters("#/staged"), "#/staged");
     assert.deepEqual(readFilters("#/tracks"), { missing: [], audit: [] });
+});
+
+test("search suggestions link to the artist, album or song", async () => {
+    const { suggestionHref, searchHref } = await import("../js/suggest.js");
+    assert.equal(suggestionHref("artists", { artist_key: "the beatles" }), "#/albums?artist=the%20beatles");
+    assert.equal(suggestionHref("albums", { album_key: "a|b" }), "#/album/a%7Cb");
+    assert.equal(suggestionHref("songs", { album_key: "a|b", id: 7 }), "#/tracks?album=a%7Cb&sort=track&select=7");
+    assert.equal(searchHref("  ok computer "), "#/tracks?q=ok%20computer");
+    assert.equal(searchHref("  "), "#/tracks");
 });

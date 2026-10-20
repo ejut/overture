@@ -1,5 +1,5 @@
 import { api, qs } from "./api.js";
-import { filterBar, filterQuery } from "./filterbar.js";
+import { filterBar, filterQuery, isFiltered } from "./filterbar.js";
 import { h } from "./dom.js";
 import { grid } from "./grid.js";
 
@@ -7,7 +7,7 @@ import { grid } from "./grid.js";
 export function artistsView(toast) {
     const g = grid({
         rowHeight: 32,
-        empty: "No artists yet.",
+        empty: isFiltered() ? "No artists match the filter." : "No artists yet.",
         onError: (err) => toast(err.message, true),
         fetch: async (cursor) => {
             const page = await api(`/artists${qs({ cursor, limit: 200, ...filterQuery() })}`);
@@ -33,7 +33,7 @@ export function artistsView(toast) {
         ],
     });
     g.reload();
-    const bar = filterBar({ title: "Artists" });
+    const bar = filterBar({ title: "Artists", onFind: () => g.reload() });
     return {
         el: h("div", { class: "pane" }, bar.el, g.el),
         reload: () => g.reload(),

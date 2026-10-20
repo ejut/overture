@@ -35,12 +35,14 @@ rm -rf /tmp/overture-demo              # start over (then run the script again)
 Pages are in the sidebar on the left: Overview, then the categories Library (Artists, Albums, Songs, Directories), Tools (Audit, Matches), Changes (Staged, Applied, Undone; Staged and Matches show how many are waiting), System (Status, Jobs, Trash) and Settings (Library, Safety, Integrations, Accounts).
 
 1. **Browse:** the Library → Songs page lists everything. Press Scan on the System → Status page to index again.
-2. **Search:** click the magnifying glass at the top right (or press `/`) and type. Matching ignores accents and case, and
-   works on prefixes: "bjork" finds Björk.
+2. **Search:** click the magnifying glass at the top right (or press `/`) and type. Suggestions for artists, albums
+   and songs appear as you type and tolerate typos ("beatels" finds The Beatles); pick one, or press Enter for the full
+   search results. Matching ignores accents and case, and works on prefixes: "bjork" finds Björk.
    Qualifiers narrow it down: `artist:radiohead`, `year:1990..1999`, `genre:rock`, `has:cover`,
    `missing:genre`, `-format:mp3` (hover the search box for the full list). *Select all matching* under
    the list selects every result, across pages, for a batch edit.
-   Songs, Albums, Artists and Directories have a frozen bar on top with a **Filter** button on the right: tick
+   Songs, Albums, Artists and Directories have a frozen bar on top. Its search box on the left narrows the list as you type
+   (it understands the same qualifiers). The **Filter** button on the right: tick
    tags a track is missing (genre, date, cover…) and/or audit results (inconsistent covers, duplicate tracks…),
    press Apply, and the list shows only the matching tracks (albums and artists with at least one). On Directories the tree itself narrows to folders holding matching tracks, with their counts. The choice follows you from page to page (an artist's albums, the sidebar) until you change it. The choice is
    kept in the address, so it can be bookmarked; the ✕ on the chip next to the title removes it. Audit results

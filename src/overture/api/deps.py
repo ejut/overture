@@ -86,9 +86,12 @@ def musicbrainz_dep(
 def track_filters(
     missing: str | None = Query(None, description="comma-separated fields a track lacks"),
     audit: str | None = Query(None, description="comma-separated audit checks with open findings"),
+    find: str | None = Query(
+        None, description="text to find (the search syntax), narrows the list"
+    ),
 ) -> list[ColumnElement[bool]]:
-    """The `missing` / `audit` filter parameters of the browsing lists as SQL conditions."""
+    """The `missing`, `audit` and `find` parameters of the browsing lists as SQL conditions."""
     try:
-        return filters.conditions(missing, audit)
+        return filters.conditions(missing, audit, find)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc

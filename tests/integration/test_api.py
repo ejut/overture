@@ -530,3 +530,56 @@ def test_list_filters_missing_tags_and_audit_findings(
         for f in client.get("/api/folders", params={"missing": "title"}).json()["folders"]
     }
     assert counts == {"/b": 1}
+
+
+def test_suggest_finds_artists_albums_and_songs_despite_typos(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lib = Library(tmp_path / "music")
+    lib.add("a/1.flac", title="Karma Police", artists=["Radiohead"], album="OK Computer")
+    lib.add("a/2.flac", title="Airbag", artists=["Radiohead"], album="OK Computer")
+    lib.add("b/3.flac", title="Yesterday", artists=["The Beatles"], album="Help!")
+    monkeypatch.setenv("OVERTURE_LIBRARY_ROOTS", str(lib.root))
+    get_settings.cache_clear()
+    scan(get_engine(), [lib.root])
+
+    def suggest(q: str) -> dict[str, list[dict[str, object]]]:
+        return client.get("/api/suggest", params={"q": q}).json()
+
+    found = suggest("radiohed")  # a typo
+    assert [a["name"] for a in found["artists"]] == ["Radiohead"]
+    assert found["artists"][0]["tracks"] == 2
+    assert [a["album"] for a in found["albums"]] == ["OK Computer"]
+    assert sorted(s["title"] for s in found["songs"]) == ["Airbag", "Karma Police"]
+    assert [a["name"] for a in suggest("beatels")["artists"]] == ["The Beatles"]
+    assert [s["title"] for s in suggest("karm pol")["songs"]] == ["Karma Police"]
+    assert [a["album"] for a in suggest("ok compu")["albums"]] == ["OK Computer"]
+    assert suggest("zzzzzz") == {"artists": [], "albums": [], "songs": []}
+    assert suggest("") == {"artists": [], "albums": [], "songs": []}
+
+
+def test_find_text_narrows_the_browsing_lists(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lib = Library(tmp_path / "music")
+    lib.add("a/1.flac", title="Karma Police", artists=["Radiohead"], album="OK Computer")
+    lib.add("a/2.flac", title="Airbag", artists=["Radiohead"], album="OK Computer")
+    lib.add("b/3.flac", title="Yesterday", artists=["The Beatles"], album="Help!", genres=["Pop"])
+    monkeypatch.setenv("OVERTURE_LIBRARY_ROOTS", str(lib.root))
+    get_settings.cache_clear()
+    scan(get_engine(), [lib.root])
+
+    def get(path: str, **params: object) -> dict[str, list[dict[str, object]]]:
+        return client.get(path, params=params).json()
+
+    assert [t["title"] for t in get("/api/tracks", find="karm", sort="title")["items"]] == [
+        "Karma Police"
+    ]
+    assert len(get("/api/tracks", find="radiohead")["items"]) == 2
+    assert len(get("/api/tracks", find="genre:pop")["items"]) == 1  # the search language works
+    assert [a["artist"] for a in get("/api/artists", find="beat")["items"]] == ["The Beatles"]
+    assert [a["album"] for a in get("/api/albums", find="radio")["items"]] == ["OK Computer"]
+    folders = get("/api/folders", find="yester")["folders"]
+    assert [f["path"].removeprefix(str(lib.root)) for f in folders] == ["/b"]
+    assert get("/api/tracks", find="  ")["items"].__len__() == 3  # nothing to match: no filter
+    assert client.get("/api/tracks", params={"find": "year:abc"}).status_code == 422

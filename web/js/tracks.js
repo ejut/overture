@@ -1,6 +1,6 @@
 import { api, qs } from "./api.js";
 import { h } from "./dom.js";
-import { filterQuery, hasFilters } from "./filterbar.js";
+import { filterQuery, isFiltered } from "./filterbar.js";
 import { grid } from "./grid.js";
 import { loadRoots, relativePath } from "./roots.js";
 import { extension, filename, folder, formatAdded, formatLength, rangeBetween, trackLabel } from "./logic.js";
@@ -36,7 +36,7 @@ export function tracksView({ albumKey, q, ids, selectId, folder: inFolder, route
                   params.set("dir", d);
                   location.hash = `#/${route}?${params}`;
               },
-        empty: hasFilters() ? "No tracks match the filter." : q ? "No matches." : inFolder ? "No tracks in this folder." : "No tracks yet. Press Scan to index the library.",
+        empty: isFiltered() ? "No tracks match the filter." : q ? "No matches." : inFolder ? "No tracks in this folder." : "No tracks yet. Press Scan to index the library.",
         isSelected: (t) => selection.has(t),
         onError: (err) => toast(err.message, true),
         fetch: async (cursor) => {

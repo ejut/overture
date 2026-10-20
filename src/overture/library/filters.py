@@ -4,9 +4,10 @@ Both come from comma-separated query parameters (`missing=genre,date`, `audit=co
 Within one parameter any listed item matches; the two parameters narrow each other.
 """
 
-from sqlalchemy import ColumnElement, func, or_, select, true
+from sqlalchemy import ColumnElement, and_, column, func, or_, select, table, text, true
 
 from overture.db.tables import AuditDismissed, AuditFinding, Track
+from overture.library import search
 from overture.library.search import TAG_NAMES, missing_condition
 
 # Fields offered by "missing": search name -> label shown in the UI.
@@ -44,9 +45,27 @@ def audit_condition(checks: list[str]) -> ColumnElement[bool]:
     return Track.id.in_(hit)
 
 
-def conditions(missing: str | None = None, audit: str | None = None) -> list[ColumnElement[bool]]:
-    """SQL conditions on `tracks` for the two filter parameters; ValueError on an unknown field."""
+def find_condition(find: str) -> ColumnElement[bool] | None:
+    """Tracks matching typed text (the search language: words, `artist:x`, `year:1990..1999`, ...),
+    or None when it holds nothing to match. ValueError when a qualifier is misused."""
+    parsed = search.parse(find)
+    if parsed.errors:
+        raise ValueError("; ".join(parsed.errors))
+    parts: list[ColumnElement[bool]] = list(parsed.filters)
+    if parsed.fts is not None:
+        fts = table("tracks_fts", column("rowid"))
+        hit = select(fts.c.rowid).where(text("tracks_fts MATCH :m").bindparams(m=parsed.fts))
+        parts.append(Track.id.in_(hit))
+    return and_(*parts) if parts else None
+
+
+def conditions(
+    missing: str | None = None, audit: str | None = None, find: str | None = None
+) -> list[ColumnElement[bool]]:
+    """SQL conditions on `tracks` for the filter parameters; ValueError on an unknown field."""
     result: list[ColumnElement[bool]] = []
+    if find and (typed := find_condition(find)) is not None:
+        result.append(typed)
     fields = _names(missing)
     unknown = [f for f in fields if f not in MISSING_LABELS]
     if unknown:

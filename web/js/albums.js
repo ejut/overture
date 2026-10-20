@@ -1,14 +1,14 @@
 import { api, qs } from "./api.js";
 import { h } from "./dom.js";
 import { session } from "./session.js";
-import { filterBar, filterQuery } from "./filterbar.js";
+import { filterBar, filterQuery, isFiltered } from "./filterbar.js";
 import { grid } from "./grid.js";
 import { loadRoots, relativePath } from "./roots.js";
 
 export function albumsView(toast, artistKey = null) {
     const g = grid({
         rowHeight: 40,
-        empty: "No albums yet.",
+        empty: isFiltered() ? "No albums match the filter." : "No albums yet.",
         onError: (err) => toast(err.message, true),
         fetch: async (cursor) => {
             const page = await api(`/albums${qs({ cursor, limit: 200, artist_key: artistKey, ...filterQuery() })}`);
@@ -77,7 +77,7 @@ export function albumsView(toast, artistKey = null) {
               h("button", { onclick: () => (location.hash = "#/artists") }, "← Artists"),
           )
         : null;
-    const bar = filterBar({ title: "Albums" });
+    const bar = filterBar({ title: "Albums", onFind: () => g.reload() });
     return {
         el: h("div", { class: "pane" }, bar.el, chip, chip ? info : null, g.el),
         reload: () => g.reload(),

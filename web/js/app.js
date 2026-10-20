@@ -10,6 +10,7 @@ import { authScreen } from "./auth.js";
 import { changesView } from "./changes.js";
 import { bucketOf } from "./logic.js";
 import { h } from "./dom.js";
+import { attachSuggestions } from "./suggest.js";
 import { carryFilters, filterBar } from "./filterbar.js";
 import { icon } from "./icons.js";
 import { directoriesView } from "./directories.js";
@@ -253,7 +254,7 @@ function route() {
                           : null,
                   )
                 : null;
-        const bar = filterBar({ title: "Songs" });
+        const bar = filterBar({ title: "Songs", onFind: () => inner.reload() });
         const inner = view;
         view = { ...inner, destroy: () => (bar.destroy(), inner.destroy()) };
         main.replaceChildren(h("div", { class: "pane" }, bar.el, chip, inner.el), editor.el);
@@ -262,14 +263,7 @@ function route() {
 
 // ---- header controls ------------------------------------------------------
 
-let searchTimer;
-search.addEventListener("input", () => {
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(() => {
-        const q = search.value.trim();
-        location.hash = q ? `#/tracks?q=${encodeURIComponent(q)}` : "#/tracks";
-    }, 250);
-});
+attachSuggestions(search);
 
 // The search field is folded into its button until it is wanted or holds a query.
 function openSearch() {

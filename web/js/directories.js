@@ -1,6 +1,6 @@
 import { api, qs } from "./api.js";
 import { h } from "./dom.js";
-import { filterBar, filterQuery, hasFilters, withFilters } from "./filterbar.js";
+import { filterBar, filterQuery, isFiltered, withFilters } from "./filterbar.js";
 import { ancestors, buildTree } from "./logic.js";
 import { tracksView } from "./tracks.js";
 
@@ -8,7 +8,7 @@ import { tracksView } from "./tracks.js";
 export function directoriesView({ path, sort, dir }, selection, toast) {
     const tree = h("div", { class: "tree", role: "tree" });
     const right = h("div", { class: "tree-tracks" }, h("div", { class: "empty" }, "Choose a folder."));
-    const bar = filterBar({ title: "Directories" });
+    const bar = filterBar({ title: "Directories", onFind: () => reload() });
     const el = h("div", { class: "pane" }, bar.el, h("div", { class: "tree-split" }, tree, right));
     let tracks = null;
     let current = path || null;
@@ -77,7 +77,7 @@ export function directoriesView({ path, sort, dir }, selection, toast) {
             const body = await api(`/folders${qs(filterQuery())}`);
             nodes = buildTree(body.roots, body.folders);
             for (const n of nodes) if (current && (current === n.path || current.startsWith(n.path + "/"))) open.add(n.path);
-            if (!nodes.length) tree.replaceChildren(h("div", { class: "empty" }, hasFilters() ? "No folders hold tracks that match the filter." : "No folders yet. Press Scan to index the library."));
+            if (!nodes.length) tree.replaceChildren(h("div", { class: "empty" }, isFiltered() ? "No folders hold tracks that match the filter." : "No folders yet. Press Scan to index the library."));
             else draw();
             if (current && !tracks) show(current);
         } catch (err) {
@@ -85,13 +85,15 @@ export function directoriesView({ path, sort, dir }, selection, toast) {
         }
     }
 
+    function reload() {
+        tracks?.reload();
+        load();
+    }
+
     load();
     return {
         el,
-        reload: () => {
-            tracks?.reload();
-            load();
-        },
+        reload,
         selectAll: () => tracks?.selectAll(),
         destroy: () => {
             bar.destroy();

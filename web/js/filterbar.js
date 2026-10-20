@@ -9,12 +9,18 @@ export function readFilters(hash = location.hash) {
     return { missing: list("missing"), audit: list("audit") };
 }
 
-/** The filters as API query parameters (omitted when empty). */
+/** The text typed into the bar's search box (kept in the hash as `find=`). */
+export const readFind = (hash = location.hash) => new URLSearchParams(hash.split("?")[1] ?? "").get("find") ?? "";
+
+/** The filters and the search text as API query parameters (omitted when empty). */
 export function filterQuery(filters = readFilters()) {
-    return { missing: filters.missing.join(",") || undefined, audit: filters.audit.join(",") || undefined };
+    return { missing: filters.missing.join(",") || undefined, audit: filters.audit.join(",") || undefined, find: readFind().trim() || undefined };
 }
 
 export const hasFilters = (filters = readFilters()) => filters.missing.length + filters.audit.length > 0;
+
+/** Anything narrowing the list: ticked filters or search text. */
+export const isFiltered = () => hasFilters() || readFind().trim() !== "";
 
 /** `hash` with its filters replaced. A selected row or other position is dropped: it may no longer be listed. */
 export function hashWith(hash, filters) {
@@ -52,15 +58,16 @@ export function carryFilters(hash) {
 /** Add the active filters to URLSearchParams that are about to be written to the hash. */
 export function withFilters(params, filters = readFilters()) {
     for (const [name, values] of Object.entries(filters)) if (values.length) params.set(name, values.join(","));
+    if (readFind()) params.set("find", readFind());
     return params;
 }
 
 /**
- * The frozen bar above a browsing list: the page's title on the left, a Filter button with a
- * drop-down on the right. The drop-down offers tags a track can lack and the audit's checks;
+ * The frozen bar above a browsing list: the page's title and a search box on the left (it filters
+ * the list as you type: `onFind` reloads it), a Filter button with a drop-down on the right. The drop-down offers tags a track can lack and the audit's checks;
  * "Apply" writes the choice to the hash, which reloads the list.
  */
-export function filterBar({ title }) {
+export function filterBar({ title, onFind }) {
     const active = readFilters();
     let choices = null;
     let draft = null;
@@ -75,7 +82,31 @@ export function filterBar({ title }) {
         count ? h("span", { class: "count-badge" }, String(count)) : null,
     );
     let pillBox = pills();
-    const bar = h("div", { class: "filterbar" }, h("strong", {}, title), pillBox, h("span", { class: "spacer" }), h("div", { class: "filter-anchor" }, button, panel));
+    let findTimer;
+    const findBox = h("input", {
+        type: "search",
+        class: "find",
+        value: readFind(),
+        placeholder: "Filter this list…",
+        spellcheck: "false",
+        autocomplete: "off",
+        title: "Narrows the list as you type. Also: artist:x album:y year:1990..1999 genre:rock",
+        oninput: () => {
+            clearTimeout(findTimer);
+            findTimer = setTimeout(() => {
+                // the address records it without a navigation: the list is reloaded in place
+                const params = new URLSearchParams(location.hash.split("?")[1] ?? "");
+                const text = findBox.value.trim();
+                if (text) params.set("find", text);
+                else params.delete("find");
+                params.delete("select");
+                const rest = params.toString();
+                history.replaceState(null, "", `${location.hash.split("?")[0]}${rest ? `?${rest}` : ""}`);
+                onFind?.();
+            }, 200);
+        },
+    });
+    const bar = h("div", { class: "filterbar" }, h("strong", {}, title), findBox, pillBox, h("span", { class: "spacer" }), h("div", { class: "filter-anchor" }, button, panel));
 
     function pills() {
         const label = (ids, all) => ids.map((id) => all?.find((c) => c.id === id)?.label ?? id).join(", ");
@@ -178,5 +209,11 @@ export function filterBar({ title }) {
             })
             .catch(() => {});
 
-    return { el: bar, destroy: close };
+    return {
+        el: bar,
+        destroy: () => {
+            clearTimeout(findTimer);
+            close();
+        },
+    };
 }

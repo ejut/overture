@@ -10,6 +10,7 @@ from overture.config import Settings
 from overture.db.repositories import audit as audit_repo
 from overture.library import filters, queries
 from overture.library.album import album_detail
+from overture.library.suggest import suggest as suggest_library
 
 router = APIRouter(tags=["library"], dependencies=[Depends(current_user)])
 
@@ -39,6 +40,19 @@ def list_artists(
     """Main artists with album and track counts (keyset-paginated by `cursor`). Pass an
     `artist_key` to `/albums` to list one artist's albums."""
     return queries.list_artists(session, cursor=cursor, limit=limit, where=where)
+
+
+class SuggestOut(BaseModel):
+    artists: list[dict[str, object]]
+    albums: list[dict[str, object]]
+    songs: list[dict[str, object]]
+
+
+@router.get("/suggest", response_model=SuggestOut)
+def suggest(q: str = "", session: Session = Depends(session_dep)) -> SuggestOut:
+    """Typeahead: artists, albums and songs fuzzily matching `q` (tolerates typos and unfinished
+    words), best first. Each album/artist/song carries what a link to it needs."""
+    return SuggestOut(**suggest_library(session, q))
 
 
 class FilterChoice(BaseModel):
