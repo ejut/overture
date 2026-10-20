@@ -1,5 +1,6 @@
 """Match the tracks of a local album to the tracks of a candidate release."""
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from difflib import SequenceMatcher
@@ -19,8 +20,21 @@ class LocalTrack:
     disc_number: int | None
 
 
+# A guest credit tacked onto a title: "Song (feat. X)", "Song [ft. X]", "Song featuring X".
+_CREDIT = re.compile(
+    r"\s*[(\[]\s*(?:feat\.?|featuring|ft\.?|with)\s[^)\]]*[)\]]|\s+(?:feat\.?|featuring|ft\.)\s.*$",
+    re.IGNORECASE,
+)
+
+
+def without_credit(title: str) -> str:
+    """The title without a "(feat. …)" guest credit, which sources often disagree on."""
+    return _CREDIT.sub("", title).strip() or title
+
+
 def similarity(a: str, b: str) -> float:
-    ka, kb = normalize_key(a), normalize_key(b)
+    """How alike two titles are (0-1); case, accents, punctuation and guest credits are ignored."""
+    ka, kb = normalize_key(without_credit(a)), normalize_key(without_credit(b))
     if not ka or not kb:
         return 0.0
     return 1.0 if ka == kb else SequenceMatcher(None, ka, kb).ratio()

@@ -215,6 +215,19 @@ def test_similarity() -> None:
     )
 
 
+def test_guest_credits_do_not_stop_titles_from_matching() -> None:
+    plain = "Instant Crush"
+    for credited in (
+        "Instant Crush (feat. Julian Casablancas)",
+        "Instant Crush [ft. Julian Casablancas]",
+        "Instant Crush feat. Julian Casablancas",
+        "Instant Crush (featuring Julian Casablancas)",
+    ):
+        assert similarity(credited, plain) == 1.0 == similarity(plain, credited)
+    assert similarity("Song (Live)", "Song") < 1  # other brackets still count
+    assert similarity("(feat. X)", "(feat. X)") == 1.0  # nothing left after stripping: keep it
+
+
 def test_matcher_by_position_title_and_fuzzy() -> None:
     rel = release("Airbag", "Paranoid Android", "Lucky")
     by_position = [LocalTrack(1, "Airbag", 1, None), LocalTrack(2, "Paranoid Android", 2, None)]
