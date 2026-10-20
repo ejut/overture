@@ -2,6 +2,7 @@ import { api, qs } from "./api.js";
 import { h } from "./dom.js";
 import { session } from "./session.js";
 import { grid } from "./grid.js";
+import { loadRoots, relativePath } from "./roots.js";
 
 export function albumsView(toast, artistKey = null) {
     const g = grid({
@@ -37,7 +38,7 @@ export function albumsView(toast, artistKey = null) {
                 cls: "num",
                 cell: (a) => a.track_count,
             },
-            { label: "Folder", cls: "muted", cell: (a) => a.folder },
+            { label: "Folder", cls: "muted", cell: (a) => relativePath(a.folder) },
             {
                 label: "",
                 width: "70px",
@@ -57,7 +58,7 @@ export function albumsView(toast, artistKey = null) {
             },
         ],
     });
-    g.reload();
+    loadRoots().then(() => g.reload());
     const info = h("div", { class: "chips muted" });
     if (artistKey) loadArtistInfo(artistKey, info);
     const chip = artistKey

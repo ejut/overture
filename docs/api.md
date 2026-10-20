@@ -62,6 +62,7 @@ cookie from `POST /api/auth/login`.
 | GET | `/api/jobs/{job_id}/events` | user | Server-sent events: one `job` event per change in status or progress. |
 | GET | `/api/ops` | user | Available operations and their titles. |
 | POST | `/api/ops/{name}` | admin | Stage a batch operation on the given tracks as a changeset (nothing is written yet). |
+| GET | `/api/roots` | user | The configured library folders (the UI hides them at the start of displayed paths). |
 | GET | `/api/search` | user | Search with qualifiers (artist:, year:1990..1999, genre:, has:cover, ...), keyset-paginated. |
 | GET | `/api/settings` | admin | The settings that can be changed here, with their current value and where it comes from (administrators only). Passwords are never returned. |
 | PUT | `/api/settings` | admin | Save changed settings; they win over the environment. A `null` value returns that setting to its environment or default value, and a blank password keeps the stored one. All or nothing: any invalid value refuses the whole request (422, one message per setting). |

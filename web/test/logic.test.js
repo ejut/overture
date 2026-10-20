@@ -206,3 +206,14 @@ test("changesets are grouped by status; partial counts as applied", async () => 
     const { bucketOf } = await import("../js/logic.js");
     assert.deepEqual(["staged", "applied", "partial", "undone"].map(bucketOf), ["staged", "applied", "applied", "undone"]);
 });
+
+test("paths are shown without their library folder", async () => {
+    const { loadRoots, relativePath } = await import("../js/roots.js");
+    globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ["/music", "/music/jazz"], text: async () => "" });
+    await loadRoots();
+    assert.equal(relativePath("/music/Band/LP"), "Band/LP");
+    assert.equal(relativePath("/music/jazz/Evans/Waltz"), "Evans/Waltz"); // the longest root wins
+    assert.equal(relativePath("/music"), "");
+    assert.equal(relativePath("/musical/x"), "/musical/x"); // a sibling that merely starts the same
+    assert.equal(relativePath("/elsewhere/x"), "/elsewhere/x");
+});

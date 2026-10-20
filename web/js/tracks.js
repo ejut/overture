@@ -1,6 +1,7 @@
 import { api, qs } from "./api.js";
 import { h } from "./dom.js";
 import { grid } from "./grid.js";
+import { loadRoots, relativePath } from "./roots.js";
 import { extension, filename, folder, formatAdded, formatLength, rangeBetween, trackLabel } from "./logic.js";
 
 /** A cell value that links to another page without selecting the row it is in. */
@@ -114,7 +115,7 @@ export function tracksView({ albumKey, q, ids, folder: inFolder, route = "tracks
                 hidden: true,
                 cls: "muted",
                 sort: "path",
-                cell: folder,
+                cell: (t) => relativePath(folder(t)),
             },
             {
                 id: "filename",
@@ -179,7 +180,7 @@ export function tracksView({ albumKey, q, ids, folder: inFolder, route = "tracks
     document.addEventListener("keydown", onKey);
 
     const off = selection.on(() => g.refreshSelection());
-    g.reload();
+    loadRoots().then(() => g.reload());
     return {
         el: g.el,
         reload: () => g.reload(),

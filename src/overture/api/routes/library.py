@@ -46,6 +46,12 @@ class FoldersOut(BaseModel):
     folders: list[FolderOut]
 
 
+@router.get("/roots", response_model=list[str])
+def list_roots(settings: Settings = Depends(settings_dep)) -> list[str]:
+    """The configured library folders (the UI hides them at the start of displayed paths)."""
+    return [str(r) for r in settings.library_roots]
+
+
 @router.get("/folders", response_model=FoldersOut)
 def list_folders(
     session: Session = Depends(session_dep), settings: Settings = Depends(settings_dep)
