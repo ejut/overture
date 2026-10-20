@@ -116,3 +116,18 @@ def for_tracks(conn: Connection, track_ids: Sequence[int]) -> list[Row[Any]]:
         .order_by(AuditFinding.id)
     )
     return list(conn.execute(stmt))
+
+
+def delete_findings(conn: Connection, finding_ids: Sequence[int]) -> None:
+    for i in range(0, len(finding_ids), _CHUNK):
+        conn.execute(delete(AuditFinding).where(AuditFinding.id.in_(finding_ids[i : i + _CHUNK])))
+
+
+def open_for_check(conn: Connection, check: str, limit: int) -> list[Row[Any]]:
+    stmt = (
+        select(AuditFinding)
+        .where(AuditFinding.check_name == check, _visible(False))
+        .order_by(AuditFinding.id)
+        .limit(limit)
+    )
+    return list(conn.execute(stmt))

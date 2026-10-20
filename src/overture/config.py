@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     backup_dir: Path | None = None
     backup_keep_days: int = 30  # 0 keeps backups forever
 
+    # Where removed duplicates go until the trash is emptied. Default: <data_dir>/trash.
+    trash_dir: Path | None = None
+
     navidrome_url: str | None = None
     navidrome_user: str | None = None
     navidrome_password: str | None = None
@@ -56,10 +59,14 @@ class Settings(BaseSettings):
             return [Path(p.strip()) for p in v.split(",") if p.strip()]
         return v
 
-    @field_validator("backup_dir", mode="before")
+    @field_validator("backup_dir", "trash_dir", mode="before")
     @classmethod
     def _empty_backup(cls, v: object) -> object:
         return None if v == "" else v
+
+    @property
+    def trash_path(self) -> Path:
+        return self.trash_dir or self.data_dir / "trash"
 
     @property
     def db_path(self) -> Path:

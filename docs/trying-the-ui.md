@@ -81,7 +81,11 @@ rm -rf /tmp/overture-demo              # start over (then run the script again)
 17. **Settings:** (administrators) change library folders, watching, safety (read-only, backups, sign-in
     length), MusicBrainz and Navidrome without editing `.env`. Saved values win over the environment;
     *Reset* goes back to it. Settings marked "applies after a restart" are read at startup only.
-18. **MusicBrainz:** Albums tab, *Match*. Needs `OVERTURE_MUSICBRAINZ_USER_AGENT` with a real contact
+18. **Duplicates:** Audit → *Duplicate tracks* → *Compare…* shows the copies side by side (format, size,
+    bitrate, tags, cover) with a suggested keeper. *Keep selected* moves the other copies to the **Trash**
+    tab, where *Restore* puts them back and *Delete permanently* removes them for good. *Keep suggested,
+    trash the rest* does this for every group at once.
+19. **MusicBrainz:** Albums tab, *Match*. Needs `OVERTURE_MUSICBRAINZ_USER_AGENT` with a real contact
     address (see `.env.example`) and internet access; pick a release, choose what to take, stage.
 
 ## Using your own music

@@ -194,3 +194,20 @@ class AppSetting(Base):
 
     key: Mapped[str] = mapped_column(String, primary_key=True)
     value: Mapped[Any] = mapped_column(JSON)
+
+
+class TrashedFile(Base):
+    """A file moved out of the library (a removed duplicate). Rows stay after a restore or an
+    emptied trash as a record; `batch` groups the files removed by one action."""
+
+    __tablename__ = "trashed_files"
+    __table_args__ = (Index("ix_trashed_batch", "batch"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    batch: Mapped[str] = mapped_column(String)
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+    label: Mapped[str] = mapped_column(Text, default="")
+    path: Mapped[str] = mapped_column(Text)  # where it was in the library
+    trash_path: Mapped[str] = mapped_column(Text)
+    size: Mapped[int] = mapped_column(default=0)
+    status: Mapped[str] = mapped_column(String, default="trashed")  # trashed|restored|purged

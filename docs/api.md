@@ -37,6 +37,9 @@ cookie from `POST /api/auth/login`.
 | POST | `/api/changesets/{cs_id}/apply` | admin | Queue the apply; follow it at /api/jobs/{id}. |
 | GET | `/api/changesets/{cs_id}/items` | user | The changeset's items (old and new values per file), keyset-paginated by `after`; filter with `status`. |
 | POST | `/api/changesets/{cs_id}/undo` | admin | Queue the undo of every applied item; follow it at /api/jobs/{id}. |
+| POST | `/api/duplicates/resolve-all` | admin | Keep the suggested copy of every open duplicate group and move the others to the trash (one batch, restorable). |
+| GET | `/api/duplicates/{finding_id}` | user | The copies of one duplicated track side by side, with a suggestion for the one to keep (lossless first, then bitrate, tag completeness and cover, then the oldest file). |
+| POST | `/api/duplicates/{finding_id}/resolve` | admin | Keep one copy and move the other copies to the trash (restorable). |
 | GET | `/api/enrich/artist` | user | What MusicBrainz knows about one of the library's artists (type, country, active years, genres, links to Wikipedia and others). Matched by exact name; `found` is false when MusicBrainz has no artist with that name. Contacts MusicBrainz (cached). |
 | GET | `/api/enrich/candidates` | user | Releases that might be this album, best fit first. Contacts MusicBrainz (cached). |
 | GET | `/api/enrich/guess` | user | The artist and album Overture would search for, from tags and folder names. |
@@ -64,6 +67,9 @@ cookie from `POST /api/auth/login`.
 | GET | `/api/system` | admin | Configuration and health of this installation (administrators only). Never includes passwords. |
 | GET | `/api/tracks` | user | Tracks, keyset-paginated; filter by album, artist, folder or ids, sort by path, title, artist, album, album artist or track. |
 | GET | `/api/tracks/{track_id}/art` | user | The embedded cover of one track (optionally as a thumbnail). |
+| GET | `/api/trash` | user | Removals whose files are still in the trash, newest first. |
+| DELETE | `/api/trash/{batch}` | admin | Delete a removal's files for good. This cannot be undone. |
+| POST | `/api/trash/{batch}/restore` | admin | Move a removal's files back where they were; the library re-indexes them. |
 | GET | `/api/users` | admin | All users. |
 | POST | `/api/users` | admin | Create a user (password 8+ characters, role admin or viewer). |
 | DELETE | `/api/users/{user_id}` | admin | Delete a user and their sessions. You cannot delete yourself or the last administrator. |

@@ -108,6 +108,25 @@ export function auditView(selectedCheck, { toast, jobs }) {
                 h("span", { class: "spacer" }),
                 toggle,
                 session.canWrite && check.fixable && check.total ? h("button", { class: "primary", onclick: stageAll }, "Stage all fixes") : null,
+                session.canWrite && name === "duplicates" && check.total
+                    ? h(
+                          "button",
+                          {
+                              class: "primary",
+                              title: "For every group, keep the suggested copy and move the others to the trash",
+                              onclick: guard(async () => {
+                                  if (!confirm(`Keep the suggested copy of all ${check.total} duplicate groups and move the other copies to the trash? You can restore them from the Trash tab.`))
+                                      return;
+                                  const out = await api("/duplicates/resolve-all", { method: "POST" });
+                                  toast(`Moved ${out.moved} file${out.moved === 1 ? "" : "s"} to the trash${out.errors.length ? `; ${out.errors.length} failed` : ""}`, out.errors.length > 0);
+                                  summary = null;
+                                  await loadSummary();
+                                  await open(current);
+                              }),
+                          },
+                          "Keep suggested, trash the rest",
+                      )
+                    : null,
             ),
             h(
                 "table",
@@ -148,7 +167,7 @@ export function auditView(selectedCheck, { toast, jobs }) {
                 await fn();
                 reload();
             });
-        return h(
+        const tr = h(
             "tr",
             {},
             h("td", {}, h("span", { class: `sev-${f.severity}` }, f.severity)),
@@ -162,6 +181,8 @@ export function auditView(selectedCheck, { toast, jobs }) {
                 "td",
                 {},
                 h("a", { href: `#/tracks?ids=${f.track_ids.slice(0, 500).join(",")}` }, "Tracks"),
+                " ",
+                session.canWrite && f.check === "duplicates" ? h("button", { onclick: () => toggleCompare(tr, f) }, "Compare…") : null,
                 " ",
                 session.canWrite && f.fixable
                     ? h(
@@ -189,6 +210,74 @@ export function auditView(selectedCheck, { toast, jobs }) {
                     : null,
             ),
         );
+        return tr;
+    }
+
+    const fmtSize = (n) => `${(n / 1048576).toFixed(1)} MB`;
+
+    /** Show the copies of a duplicated track side by side under its row, to pick the one to keep. */
+    async function toggleCompare(tr, f) {
+        if (tr.nextElementSibling?.classList.contains("compare")) return tr.nextElementSibling.remove();
+        const box = h("td", { colspan: 3 }, "Loading…");
+        const panel = h("tr", { class: "compare" }, box);
+        tr.after(panel);
+        try {
+            const cmp = await api(`/duplicates/${f.id}`);
+            let keep = cmp.suggested_keep;
+            const radios = [];
+            const rows = cmp.copies.map((c) => {
+                const radio = h("input", { type: "radio", name: `keep-${f.id}`, checked: c.id === keep, onchange: () => (keep = c.id) });
+                radios.push(radio);
+                return h(
+                    "tr",
+                    {},
+                    h("td", {}, radio),
+                    h("td", {}, c.format),
+                    h("td", { class: "num" }, fmtSize(c.size)),
+                    h("td", { class: "num" }, c.bitrate ? `${Math.round(c.bitrate / 1000)} kbps` : ""),
+                    h("td", { class: "num" }, c.length_s ? `${Math.floor(c.length_s / 60)}:${String(Math.round(c.length_s % 60)).padStart(2, "0")}` : ""),
+                    h("td", { class: "num" }, `${c.tag_count} tags`),
+                    h("td", {}, c.has_cover ? "cover" : "no cover"),
+                    h("td", { class: "muted", title: c.path }, c.path),
+                );
+            });
+            box.replaceChildren(
+                h(
+                    "div",
+                    { class: "muted" },
+                    "Keep one copy; the others are moved to the trash (Trash tab) and can be restored. The suggestion prefers lossless, then bitrate, tags and cover, then the oldest file.",
+                ),
+                h(
+                    "table",
+                    { class: "plain cmp" },
+                    h("thead", {}, h("tr", {}, ...["Keep", "Format", "Size", "Bitrate", "Length", "Tags", "Cover", "File"].map((t) => h("th", {}, t)))),
+                    h("tbody", {}, ...rows),
+                ),
+                h(
+                    "div",
+                    { class: "row" },
+                    h(
+                        "button",
+                        {
+                            class: "primary",
+                            onclick: guard(async () => {
+                                const out = await api(`/duplicates/${f.id}/resolve`, { method: "POST", body: { keep_id: keep } });
+                                toast(
+                                    `Moved ${out.moved} file${out.moved === 1 ? "" : "s"} to the trash${out.errors.length ? `; ${out.errors.length} failed: ${out.errors[0].error}` : ""}`,
+                                    out.errors.length > 0,
+                                );
+                                summary = null;
+                                await loadSummary();
+                                await open(current);
+                            }),
+                        },
+                        "Keep selected, trash the others",
+                    ),
+                ),
+            );
+        } catch (err) {
+            box.textContent = err.message;
+        }
     }
 
     guard(async () => {

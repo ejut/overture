@@ -176,3 +176,10 @@ body.viewer .needs-admin { display: none !important; }
 .setting input[type=text], .setting input[type=password], .setting input[type=number], .setting textarea { width: 100%; max-width: 520px; }
 .setting .help { font-size: .92em; }
 button.link { border: 0; background: none; color: var(--accent); cursor: pointer; padding: 0; text-decoration: underline; }
+
+tr.compare > td { padding: 4px 8px 8px; background: var(--head); }
+table.cmp { table-layout: auto; width: 100%; margin: 4px 0; }
+table.cmp td { max-width: 420px; }
+.trash { padding: 6px 10px; }
+.trash h3 { margin: 12px 0 2px; font-size: 1em; }
+ul.paths { margin: 4px 0; padding-left: 18px; max-height: 9em; overflow: auto; }

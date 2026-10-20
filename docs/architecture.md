@@ -375,3 +375,17 @@ flagged `restart` and reported as `pending_restart` until the server has restart
 Not editable on purpose: the data folder, `auth_enabled` (would allow locking yourself out) and the bootstrap
 admin credentials. The Navidrome password is stored in the database in clear text (the same trust level as
 `.env`) and is never returned by the API.
+
+## Duplicate resolution and the trash
+
+The `duplicates` audit check groups files with the same artist, title and album. `library/duplicates.py`
+describes the copies of a group (format, size, bitrate from size and length, tag count, cover, age) and
+suggests one to keep: lossless first, then bitrate in 32 kbps steps, then tag completeness and a cover, then
+the oldest file. Removing a copy never deletes it: `library/trash.py` moves it to
+`<trash_dir>/<batch>/<original path>` (rename, or copy, verify the size and delete across filesystems),
+records it in `trashed_files`, and drops it from the index. Restore moves it back (refusing to overwrite) and
+queues a `reconcile` job; deleting for good removes the files and marks the rows `purged`. The trash folder
+may not be inside a library root (it would be indexed as music again), and nothing is moved in read-only
+mode. API: `GET /duplicates/{finding}`, `POST /duplicates/{finding}/resolve`, `POST /duplicates/resolve-all`,
+`GET /trash`, `POST /trash/{batch}/restore`, `DELETE /trash/{batch}`. Changesets that staged edits for a
+removed track show that track as missing when applied.

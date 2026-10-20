@@ -181,6 +181,10 @@ def test_viewer_can_read_but_not_write(make_client) -> None:  # type: ignore[no-
         ("get", "/api/users", None),
         ("get", "/api/system", None),
         ("get", "/api/settings", None),
+        ("post", "/api/duplicates/resolve-all", None),
+        ("post", "/api/duplicates/1/resolve", {"keep_id": 1}),
+        ("post", "/api/trash/abc/restore", None),
+        ("delete", "/api/trash/abc", None),
         ("put", "/api/settings", {"values": {}}),
         ("post", "/api/users", {"username": "x", "password": PW}),
     ):

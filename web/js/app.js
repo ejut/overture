@@ -17,6 +17,7 @@ import { jobTracker } from "./jobs.js";
 import { Selection } from "./selection.js";
 import { session } from "./session.js";
 import { suggestionsView } from "./suggestions.js";
+import { trashView } from "./trash.js";
 import { tracksView } from "./tracks.js";
 
 const main = document.getElementById("main");
@@ -136,6 +137,7 @@ function route() {
             ...(session.canWrite
                 ? [
                       ["status", "Status"],
+                      ["trash", "Trash"],
                       ["settings", "Settings"],
                   ]
                 : []),
@@ -172,6 +174,9 @@ function route() {
         main.replaceChildren(view.el);
     } else if (name === "status" && session.canWrite) {
         view = statusView({ toast, jobs });
+        main.replaceChildren(view.el);
+    } else if (name === "trash" && session.canWrite) {
+        view = trashView({ toast });
         main.replaceChildren(view.el);
     } else if (name === "settings" && session.canWrite) {
         view = settingsView({ toast });
