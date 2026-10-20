@@ -90,6 +90,9 @@ Pages are in the sidebar on the left: Overview, then the expandable categories L
 19. **MusicBrainz:** Albums tab, *Match*. Needs `OVERTURE_MUSICBRAINZ_USER_AGENT` with a real contact
     address (see `.env.example`) and internet access; pick a release, choose what to take, stage.
 
+20. **Directories:** Library → Directories shows your folders as a tree. Choosing one lists the tracks in it and in its
+    subfolders, with the same columns (minus path and filename) and editor as Songs.
+
 ## Using your own music
 
 ```sh
@@ -123,6 +126,3 @@ pytest                  # Python tests (about 6 s)
 node --test web/test    # UI logic tests, no npm install needed
 pytest -m perf -s       # large-library benchmark (optional)
 ```
-
-20. **Directories:** Library → Directories shows your folders as a tree. Choosing one lists the tracks in it and in its
-    subfolders, with the same columns (minus path and filename) and editor as Songs.
