@@ -6,8 +6,8 @@ const PAGE = 100;
 
 /** Library health: run the audit, browse findings by check, stage suggested fixes. */
 export function auditView(selectedCheck, { toast, jobs }) {
-    const list = h("div", { class: "cs-list" });
-    const detail = h("div", { class: "detail" }, h("div", { class: "empty" }, "Select a check."));
+    const list = h("div", { class: "cs-list audit-list" });
+    const detail = h("div", { class: "detail audit-detail" }, h("div", { class: "empty" }, "Select a check."));
     const el = h("div", { class: "split" }, list, detail);
     let current = selectedCheck ?? null;
     let showDismissed = false;
@@ -36,20 +36,28 @@ export function auditView(selectedCheck, { toast, jobs }) {
                   "Run audit",
               )
             : null;
+        const worst = (counts) => (counts.error ? "error" : counts.warning ? "warning" : counts.info ? "info" : "ok");
         list.replaceChildren(
-            h("div", { class: "cs" }, run, " ", h("span", { class: "muted" }, summary.last_run ? `last run ${new Date(summary.last_run + "Z").toLocaleString()}` : "never run")),
+            h(
+                "div",
+                { class: "audit-top" },
+                h("h1", { class: "page-title" }, "Audit"),
+                h("div", { class: "muted" }, summary.last_run ? `Last run ${new Date(summary.last_run + "Z").toLocaleString()}` : "Never run"),
+                h("div", { class: "audit-total" }, h("strong", {}, total.toLocaleString()), " open", h("span", { class: "muted" }, ` · ${summary.dismissed} dismissed`)),
+                run,
+            ),
             ...summary.checks.map((c) =>
                 h(
                     "div",
                     {
-                        class: `cs ${c.name === current ? "sel" : ""}`,
+                        class: `check-item ${c.name === current ? "sel" : ""}`,
                         onclick: () => (location.hash = `#/audit/${c.name}`),
                     },
-                    h("div", {}, c.title),
-                    h("div", { class: "muted" }, c.total === 0 ? "none" : severityText(c.counts), c.fixable ? " · fixable" : ""),
+                    h("span", { class: `dot sev-${worst(c.counts)}`, title: worst(c.counts) }),
+                    h("div", { class: "check-text" }, h("div", { class: "check-title" }, c.title), h("div", { class: "muted check-sub" }, c.total === 0 ? "All clear" : severityText(c.counts), c.fixable ? " · fixable" : "")),
+                    c.total ? h("span", { class: "count-pill" }, c.total.toLocaleString()) : null,
                 ),
             ),
-            h("div", { class: "cs muted" }, `${total} open, ${summary.dismissed} dismissed`),
         );
     }
 
@@ -62,7 +70,7 @@ export function auditView(selectedCheck, { toast, jobs }) {
     async function open(name) {
         current = name;
         if (!summary) await loadSummary();
-        list.querySelectorAll(".cs").forEach((n) => n.classList.remove("sel"));
+        list.querySelectorAll(".check-item").forEach((n) => n.classList.remove("sel"));
         const check = summary.checks.find((c) => c.name === name);
         if (!check) return;
         const body = h("tbody");
@@ -102,10 +110,8 @@ export function auditView(selectedCheck, { toast, jobs }) {
         detail.replaceChildren(
             h(
                 "div",
-                { class: "bar" },
-                h("strong", {}, check.title),
-                h("span", { class: "muted" }, check.description),
-                h("span", { class: "spacer" }),
+                { class: "audit-head" },
+                h("div", { class: "audit-head-text" }, h("h2", {}, check.title), h("div", { class: "muted" }, check.description)),
                 toggle,
                 session.canWrite && check.fixable && check.total ? h("button", { class: "primary", onclick: stageAll }, "Stage all fixes") : null,
                 session.canWrite && name === "duplicates" && check.total
@@ -170,7 +176,7 @@ export function auditView(selectedCheck, { toast, jobs }) {
         const tr = h(
             "tr",
             {},
-            h("td", {}, h("span", { class: `sev-${f.severity}` }, f.severity)),
+            h("td", {}, h("span", { class: `sev-pill sev-${f.severity}` }, f.severity)),
             h(
                 "td",
                 { class: "wrap", title: f.message },
