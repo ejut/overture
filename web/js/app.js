@@ -17,7 +17,7 @@ import { directoriesView } from "./directories.js";
 import { editorPanel } from "./editor.js";
 import { activeKey, renderSidebar, sidebarFold } from "./nav.js";
 import { overviewView } from "./overview.js";
-import { matchView } from "./match.js";
+import { openMatch } from "./match.js";
 import { jobsView } from "./jobs-view.js";
 import { jobTracker } from "./jobs.js";
 import { Selection } from "./selection.js";
@@ -94,6 +94,8 @@ async function refreshBadges() {
 }
 
 window.addEventListener("overture:badges", refreshBadges);
+// files were rewritten from a dialog: redraw the page behind it
+window.addEventListener("overture:changed", () => view?.reload?.());
 
 setInterval(() => {
     if (document.body.dataset.mode === "app" && !document.hidden) refreshBadges();
@@ -198,8 +200,12 @@ function route() {
         view = overviewView({ toast });
         main.replaceChildren(view.el);
     } else if (name === "match") {
-        view = matchView(decodeURIComponent(id ?? ""), { toast });
-        main.replaceChildren(view.el);
+        // an old link to the match page: show the album, with the match dialog over it
+        const key = decodeURIComponent(id ?? "");
+        history.replaceState(null, "", `#/album/${encodeURIComponent(key)}`);
+        route();
+        if (session.canWrite) openMatch(key, { toast });
+        return;
     } else if (name === "audit") {
         view = auditView(id ?? null, { toast, jobs });
         main.replaceChildren(view.el);
@@ -259,7 +265,7 @@ function route() {
                           ? h(
                                 "button",
                                 {
-                                    onclick: () => (location.hash = `#/match/${encodeURIComponent(albumKey)}`),
+                                    onclick: () => openMatch(albumKey, { toast }),
                                 },
                                 "Match on MusicBrainz…",
                             )

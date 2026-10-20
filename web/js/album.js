@@ -1,5 +1,6 @@
 import { api, qs } from "./api.js";
 import { h } from "./dom.js";
+import { openMatch } from "./match.js";
 import { formatLength, rangeBetween, trackLabel } from "./logic.js";
 import { session } from "./session.js";
 
@@ -171,7 +172,7 @@ export function albumView(albumKey, { toast, selection }) {
                             "div",
                             { class: "row" },
                             session.canWrite ? h("button", { title: "Select every track to edit them together", onclick: () => selection.replace(tracks) }, "Select all tracks") : null,
-                            session.canWrite ? h("button", { onclick: () => (location.hash = `#/match/${encodeURIComponent(a.album_key)}`) }, "Match on MusicBrainz…") : null,
+                            session.canWrite ? h("button", { onclick: () => openMatch(a.album_key, { toast }) }, "Match on MusicBrainz…") : null,
                             h("button", { onclick: () => (location.hash = "#/albums") }, "← Albums"),
                         ),
                     ),

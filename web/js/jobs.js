@@ -94,3 +94,12 @@ export function describe(job) {
     if (r.status) return `${name}: ${r.done} done, ${r.conflicts} conflicts, ${r.failed} failed`;
     return `${name} finished`;
 }
+
+/** Wait for a background job to end; resolves with the finished job. */
+export async function finished(job) {
+    for (let delay = 250; ; delay = Math.min(delay * 1.5, 1500)) {
+        const now = await api(`/jobs/${job.id}`);
+        if (now.status !== "queued" && now.status !== "running") return now;
+        await new Promise((r) => setTimeout(r, delay));
+    }
+}

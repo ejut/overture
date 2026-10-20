@@ -1,5 +1,7 @@
 import { api, qs } from "./api.js";
 import { h } from "./dom.js";
+import { describe, finished } from "./jobs.js";
+import { openModal } from "./modal.js";
 import { session } from "./session.js";
 
 export const FIELD_LABELS = {
@@ -12,9 +14,14 @@ export const FIELD_LABELS = {
     numbers: "Track / disc numbers and totals",
 };
 
-/** Match an album to a MusicBrainz release and stage the chosen differences. */
-export function matchView(albumKey, { toast }) {
-    const el = h("div", { class: "list pad" });
+/**
+ * Match an album to a MusicBrainz release in a dialog over the current page, then Apply the chosen
+ * differences to the files at once or Stage them for review. Nothing navigates away; when the
+ * files changed, `overture:changed` tells the page behind to reload.
+ */
+export function openMatch(albumKey, { toast }) {
+    const modal = openModal({ title: "Match on MusicBrainz", wide: true });
+    const el = modal.body;
     let selected = null;
     const chosen = new Set();
 
@@ -35,6 +42,10 @@ export function matchView(albumKey, { toast }) {
     const searchBox = h("form", { class: "inline" }, h("strong", {}, "Search MusicBrainz for"), artistInput, albumInput, yearInput, h("button", { type: "submit" }, "Search"));
     const results = h("div");
     let status = null;
+    const apply = h("button", { class: "primary", disabled: true }, "Apply");
+    const stage = h("button", { disabled: true }, "Stage");
+    const hint = h("span", { class: "muted modal-hint" });
+    modal.footer.append(hint, h("span", { class: "spacer" }), apply, stage, h("button", { onclick: () => modal.close() }, "Close"));
 
     async function search() {
         results.replaceChildren(h("div", { class: "muted" }, "Searching MusicBrainz…"));
@@ -72,10 +83,11 @@ export function matchView(albumKey, { toast }) {
             return results.replaceChildren(
                 h("div", { class: "muted" }, "MusicBrainz has no release for that artist and album. Change the search above (try just the album title, or leave the artist empty)."),
             );
-        const stageButton = h("button", { class: "primary", disabled: true }, "Stage changes");
         const refresh = () => {
-            stageButton.disabled = !selected || chosen.size === 0 || !session.canWrite;
+            apply.disabled = stage.disabled = !selected || chosen.size === 0 || !session.canWrite;
+            hint.textContent = !selected ? "Pick a release above." : chosen.size === 0 ? "Choose at least one thing to take." : "";
         };
+        refresh();
 
         const rows = found.map((c) => {
             const tr = h(
@@ -140,24 +152,37 @@ export function matchView(albumKey, { toast }) {
             ),
         );
 
-        stageButton.addEventListener("click", async () => {
-            stageButton.disabled = true;
+        const submit = async (immediately) => {
+            apply.disabled = stage.disabled = true;
             try {
                 const out = await api("/enrich/stage", {
                     method: "POST",
-                    body: {
-                        album_key: albumKey,
-                        release_id: selected.id,
-                        fields: [...chosen],
-                    },
+                    body: { album_key: albumKey, release_id: selected.id, fields: [...chosen] },
                 });
-                toast(`Staged ${out.matched} matched tracks${out.unmatched ? ` and ${out.unmatched} unmatched ones (album-level tags only)` : ""}`);
-                location.hash = `#/staged?id=${out.changeset.id}`;
+                const note = `${out.matched} matched tracks${out.unmatched ? ` and ${out.unmatched} unmatched ones (album-level tags only)` : ""}`;
+                if (!immediately) {
+                    toast(`Staged ${note} as changeset #${out.changeset.id}. Review it under Changes → Staged.`);
+                } else {
+                    apply.textContent = "Applying…";
+                    const job = await finished(await api(`/changesets/${out.changeset.id}/apply`, { method: "POST" }));
+                    const r = job.result ?? {};
+                    if (job.status !== "succeeded" || r.conflicts || r.failed) {
+                        toast(`Changeset #${out.changeset.id} was not fully applied: ${describe(job)}. See Changes → Applied.`, true);
+                    } else {
+                        toast(`Applied ${r.done} file${r.done === 1 ? "" : "s"} from the release. Undo is under Changes → Applied (#${out.changeset.id}).`);
+                    }
+                    window.dispatchEvent(new Event("overture:changed"));
+                }
+                window.dispatchEvent(new Event("overture:badges"));
+                modal.close();
             } catch (err) {
                 toast(err.message, true);
+                apply.textContent = "Apply";
                 refresh();
             }
-        });
+        };
+        apply.onclick = () => submit(true);
+        stage.onclick = () => submit(false);
 
         results.replaceChildren(
             h("h3", {}, "Releases on MusicBrainz"),
@@ -179,11 +204,9 @@ export function matchView(albumKey, { toast }) {
             ),
             h("h3", {}, "Take from the release"),
             h("div", { class: "checks" }, ...boxes),
-            h("div", { class: "row" }, stageButton, h("span", { class: "muted" }, "Nothing is written until you apply the changeset.")),
         );
         refresh();
     }
 
     load();
-    return { el, reload: load, destroy() {} };
 }

@@ -1,6 +1,6 @@
 import { api, qs, upload } from "./api.js";
 import { h } from "./dom.js";
-import { describe } from "./jobs.js";
+import { describe, finished } from "./jobs.js";
 import { session } from "./session.js";
 import { toolsSection } from "./tools.js";
 import { attachValues, suggestsValues } from "./values.js";
@@ -21,15 +21,6 @@ const saveFolded = (on) => {
         /* storage unavailable: the panel just opens expanded next time */
     }
 };
-
-/** Wait for a background job to end; resolves with the finished job. */
-async function finished(job) {
-    for (let delay = 250; ; delay = Math.min(delay * 1.5, 1500)) {
-        const now = await api(`/jobs/${job.id}`);
-        if (now.status !== "queued" && now.status !== "running") return now;
-        await new Promise((r) => setTimeout(r, delay));
-    }
-}
 
 /**
  * Side panel: edit the selected tracks and stage the result as a changeset, or (with "Apply

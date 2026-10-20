@@ -94,8 +94,8 @@ Pages are in the sidebar on the left: Overview, then the categories Library (Art
     bitrate, tags, cover) with a suggested keeper. *Keep selected* moves the other copies to the **Trash**
     tab, where *Restore* puts them back and *Delete permanently* removes them for good. *Keep suggested,
     trash the rest* does this for every group at once.
-19. **MusicBrainz:** Albums tab, *Match*. Needs `OVERTURE_MUSICBRAINZ_USER_AGENT` with a real contact
-    address (see `.env.example`) and internet access; pick a release, choose what to take, stage.
+19. **MusicBrainz:** Albums tab, *Match* (also on the album page): a dialog opens over your view. Needs `OVERTURE_MUSICBRAINZ_USER_AGENT` with a real contact
+    address (see `.env.example`) and internet access; pick a release, choose what to take, then **Apply** (writes at once, undo stays available) or **Stage**; **Close** or Esc leaves.
 
 20. **Directories:** Library → Directories shows your folders as a tree. Choosing one lists the tracks in it and in its
     subfolders, with the same columns (minus path and filename) and editor as Songs.

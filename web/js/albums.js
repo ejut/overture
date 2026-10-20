@@ -1,5 +1,6 @@
 import { api, qs } from "./api.js";
 import { h } from "./dom.js";
+import { openMatch } from "./match.js";
 import { session } from "./session.js";
 import { filterBar, filterQuery, isFiltered } from "./filterbar.js";
 import { grid } from "./grid.js";
@@ -50,7 +51,7 @@ export function albumsView(toast, artistKey = null) {
                               {
                                   onclick: (e) => {
                                       e.stopPropagation();
-                                      location.hash = `#/match/${encodeURIComponent(a.album_key)}`;
+                                      openMatch(a.album_key, { toast });
                                   },
                               },
                               "Match",
