@@ -12,13 +12,15 @@
   <strong class="brand">Overture</strong>
   <input id="q" type="search" placeholder="Search…  artist:  year:  has:cover" autocomplete="off" spellcheck="false"
     title="Words match title, artist, album and path. Also: artist:x album:&quot;ok computer&quot; title: albumartist: path: · year:1997 year:1990..1999 · genre:rock format:flac · has:cover missing:genre · -genre:rock to exclude">
-  <nav id="tabs"></nav>
   <span class="spacer"></span>
   <span id="job"></span>
   <span id="user" class="userbox"></span>
   <button id="scan" title="Scan the library for changes">Scan</button>
 </header>
-<main id="main"></main>
+<div id="shell">
+  <nav id="side"></nav>
+  <main id="main"></main>
+</div>
 <footer id="status"></footer>
 <script type="module" src="js/app.js"></script>
 </body>

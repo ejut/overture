@@ -32,7 +32,9 @@ rm -rf /tmp/overture-demo              # start over (then run the script again)
 
 ## 3. What to try
 
-1. **Browse:** the Tracks tab lists everything. Press Scan to index again.
+Pages are in the sidebar on the left: Overview, then the expandable categories Library (Artists, Albums, Songs), Tools (Audit, Matches), History (Changes, Jobs, Trash), System (Status) and Settings (Library, Safety, Integrations, Accounts).
+
+1. **Browse:** the Library → Songs page lists everything. Press Scan to index again.
 2. **Search:** type in the search box (`/` focuses it). Matching ignores accents and case, and
    works on prefixes: "bjork" finds Björk.
    Qualifiers narrow it down: `artist:radiohead`, `year:1990..1999`, `genre:rock`, `has:cover`,
@@ -53,7 +55,7 @@ rm -rf /tmp/overture-demo              # start over (then run the script again)
 
    Applying now marks that file as a conflict and leaves it untouched. Within a few seconds the
    filesystem watcher also updates the index with the outside edit.
-7. **Accounts:** open the Account tab, add a *viewer*, sign out and sign in as them: they can
+7. **Accounts:** open Settings → Accounts, add a *viewer*, sign out and sign in as them: they can
    browse and search but the edit panel, Scan, Apply and Undo are gone (and the API refuses
    them with 403). Changing a password signs that user out everywhere else.
 8. **Moves:** rename an album folder in Finder, then look at Tracks. The tracks keep their

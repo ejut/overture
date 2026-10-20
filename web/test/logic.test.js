@@ -134,3 +134,24 @@ test("formatLength and formatAdded", () => {
     assert.equal(formatAdded(null), "");
     assert.match(formatAdded(Date.UTC(2026, 9, 19, 12) * 1e6), /^2026-10-(19|18|20)$/);
 });
+
+test("sidebar: admin-only entries and empty categories are hidden from viewers", async () => {
+    const { visibleNav, activeKey } = await import("../js/nav.js");
+    const admin = visibleNav(true).map((e) => e.key);
+    assert.deepEqual(admin, ["overview", "library", "tools", "history", "system", "settings"]);
+    const viewer = visibleNav(false);
+    assert.ok(!viewer.some((e) => e.key === "system"));
+    assert.deepEqual(
+        viewer.find((e) => e.key === "settings").items.map((i) => i.key),
+        ["settings/accounts"],
+    );
+    assert.deepEqual(
+        viewer.find((e) => e.key === "history").items.map((i) => i.key),
+        ["changes", "jobs"],
+    );
+    assert.equal(activeKey("album"), "albums");
+    assert.equal(activeKey("match"), "suggestions");
+    assert.equal(activeKey("account"), "settings/accounts");
+    assert.equal(activeKey("settings", "safety"), "settings/safety");
+    assert.equal(activeKey("settings"), "settings/library");
+});

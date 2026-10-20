@@ -10,7 +10,7 @@ const SOURCE = {
 const display = (s) => (Array.isArray(s.value) ? s.value.join("\n") : (s.value ?? ""));
 
 /** Settings an administrator can change; saved ones win over the environment (.env). */
-export function settingsView({ toast }) {
+export function settingsView({ toast, groups: shown }) {
     const el = h("div", { class: "list settings" });
     let items = [];
     let edited = {};
@@ -92,7 +92,7 @@ export function settingsView({ toast }) {
     }
 
     function draw() {
-        const groups = [...new Set(items.map((s) => s.group))];
+        const groups = shown.filter((g) => items.some((s) => s.group === g));
         el.replaceChildren(
             h(
                 "p",

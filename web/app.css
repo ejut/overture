@@ -22,7 +22,8 @@ footer { border-top: 1px solid var(--line); min-height: 20px; color: var(--muted
 footer.error { color: var(--bad); }
 .brand { letter-spacing: .02em; }
 .spacer { flex: 1; }
-main { flex: 1; display: flex; min-height: 0; }
+#shell { flex: 1; display: flex; min-height: 0; }
+main { flex: 1; display: flex; min-height: 0; min-width: 0; }
 
 input, select, button {
   font: inherit; color: inherit; background: var(--input); border: 1px solid var(--line);
@@ -35,12 +36,19 @@ button:hover:not(:disabled) { background: var(--hover); }
 button:disabled { opacity: .5; cursor: default; }
 button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
 button.danger { color: var(--bad); }
-nav { display: flex; gap: 2px; }
-nav a {
-  color: inherit; text-decoration: none; padding: 1px 8px; border-radius: 3px;
+#side { width: 150px; flex: none; overflow-y: auto; padding: 4px; background: var(--head); border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 1px; }
+#side a, #side .group-head {
+  display: block; width: 100%; text-align: left; color: inherit; text-decoration: none; padding: 2px 8px;
+  border: 0; border-radius: 3px; background: none; height: auto;
 }
-nav a:hover { background: var(--hover); }
-nav a.active { background: var(--accent); color: var(--accent-fg); }
+#side a:hover, #side .group-head:hover { background: var(--hover); }
+#side a.active { background: var(--accent); color: var(--accent-fg); }
+#side .group-head { font-weight: 600; display: flex; gap: 4px; align-items: center; }
+#side .chev { display: inline-block; width: 10px; font-size: 10px; color: var(--muted); transition: transform .1s; }
+#side .group.open .chev { transform: rotate(90deg); }
+#side .group-items { display: none; margin-left: 12px; }
+#side .group.open .group-items { display: block; }
+#side .top { font-weight: 600; }
 
 #job { display: none; align-items: center; gap: 6px; color: var(--muted); }
 #job.on { display: inline-flex; }
@@ -131,6 +139,8 @@ aside .path { word-break: break-all; color: var(--muted); font-size: 12px; margi
 .empty { padding: 8px 6px; color: var(--muted); }
 
 @media (max-width: 800px) {
+  #shell { flex-direction: column; }
+  #side { width: auto; max-height: 30%; border-right: 0; border-bottom: 1px solid var(--line); }
   main { flex-direction: column; }
   aside { width: auto; max-height: 45%; border-left: 0; border-top: 1px solid var(--line); }
   #q { width: 110px; }
@@ -139,7 +149,7 @@ aside .path { word-break: break-all; color: var(--muted); font-size: 12px; margi
 }
 
 /* sign-in / setup */
-body[data-mode="auth"] header, body[data-mode="auth"] footer { display: none; }
+body[data-mode="auth"] header, body[data-mode="auth"] footer, body[data-mode="auth"] #side { display: none; }
 .auth-wrap { flex: 1; display: flex; align-items: center; justify-content: center; }
 .auth-box { width: 300px; display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--head); }
 .auth-box h3 { margin: 0; }

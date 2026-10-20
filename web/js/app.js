@@ -10,6 +10,7 @@ import { authScreen } from "./auth.js";
 import { changesView } from "./changes.js";
 import { h } from "./dom.js";
 import { editorPanel } from "./editor.js";
+import { activeKey, renderSidebar } from "./nav.js";
 import { overviewView } from "./overview.js";
 import { matchView } from "./match.js";
 import { jobsView } from "./jobs-view.js";
@@ -23,7 +24,7 @@ import { tracksView } from "./tracks.js";
 const main = document.getElementById("main");
 const statusBar = document.getElementById("status");
 const search = document.getElementById("q");
-const tabs = document.getElementById("tabs");
+const side = document.getElementById("side");
 const scanButton = document.getElementById("scan");
 const userBox = document.getElementById("user");
 const selection = new Selection();
@@ -50,6 +51,12 @@ const editor = editorPanel(selection, {
         location.hash = `#/changes/${cs.id}`;
     },
 });
+
+const SETTINGS_PAGES = {
+    library: { groups: ["Library", "Watching"] },
+    safety: { groups: ["Safety"] },
+    integrations: { groups: ["MusicBrainz", "Navidrome"] },
+};
 
 let view = null;
 let started = false;
@@ -80,7 +87,7 @@ function signedIn(user) {
     session.user = user;
     document.body.dataset.mode = "app";
     scanButton.style.display = session.canWrite ? "" : "none";
-    userBox.replaceChildren(h("a", { href: "#/account", title: "Account", style: "color:inherit" }, `${user.username}${session.canWrite ? "" : " (viewer)"}`));
+    userBox.replaceChildren(h("a", { href: "#/settings/accounts", title: "Account", style: "color:inherit" }, `${user.username}${session.canWrite ? "" : " (viewer)"}`));
     selection.clear();
     editor.rerender?.();
     jobs.start();
@@ -124,26 +131,7 @@ function route() {
     view?.destroy?.();
     const q = name === "tracks" ? params.get("q") : null;
     search.value = q ?? "";
-    tabs.replaceChildren(
-        ...[
-            ["overview", "Overview"],
-            ["tracks", "Tracks"],
-            ["artists", "Artists"],
-            ["albums", "Albums"],
-            ["changes", "Changes"],
-            ["audit", "Audit"],
-            ["suggestions", "Matches"],
-            ["jobs", "Jobs"],
-            ...(session.canWrite
-                ? [
-                      ["status", "Status"],
-                      ["trash", "Trash"],
-                      ["settings", "Settings"],
-                  ]
-                : []),
-            ["account", "Account"],
-        ].map(([key, label]) => h("a", { href: `#/${key}`, class: key === name ? "active" : "" }, label)),
-    );
+    renderSidebar(side, session.canWrite, activeKey(name, id));
 
     if (name === "changes") {
         view = changesView(id ? Number(id) : null, { toast, jobs });
@@ -178,10 +166,10 @@ function route() {
     } else if (name === "trash" && session.canWrite) {
         view = trashView({ toast });
         main.replaceChildren(view.el);
-    } else if (name === "settings" && session.canWrite) {
-        view = settingsView({ toast });
+    } else if (name === "settings" && id !== "accounts" && session.canWrite) {
+        view = settingsView({ toast, ...(SETTINGS_PAGES[id] ?? SETTINGS_PAGES.library) });
         main.replaceChildren(view.el);
-    } else if (name === "account") {
+    } else if (name === "account" || name === "settings") {
         view = accountView({ toast, onSignOut: signOut });
         main.replaceChildren(view.el);
     } else {
