@@ -4,6 +4,9 @@
     {albumartist|artist|Unknown}/{album} ({year})/{disc:02}-{track:02} {title}
                                                        moves into folders under the library root
 
+When moving, the folders can be given separately (`folder`, e.g. `{albumartist|artist}/{album}`);
+they are put in front of the file name template.
+
 A placeholder is `{name}`, `{a|b|literal}` (first non-empty wins, a name that is not a field is a
 literal) or `{name:02}` (zero-pad numbers to a width). The extension is kept automatically.
 Folders are only built from the template's own slashes; a "/" inside a tag value is replaced, so
@@ -145,10 +148,13 @@ def rename_from_tags(
     *,
     template: str,
     move: bool = False,
+    folder: str = "",
     companions: bool = True,
     exists: Callable[[str], bool] = os.path.lexists,
     context: OpContext | None = None,
 ) -> OpResult:
+    if move and folder.strip("/ "):
+        template = f"{folder.strip('/ ')}/{template}"
     parts = validate_template(template, move=move)
     result = OpResult()
     claimed: dict[str, str] = {}  # destination -> source that claimed it

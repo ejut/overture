@@ -91,7 +91,29 @@ const OPERATIONS = {
                 value: "{track:02} - {title}",
                 spellcheck: "false",
             });
-            const move = checkbox("Also move into folders (path relative to the library root)");
+            const move = checkbox("Also move into folders (under the library root)");
+            const layout = select(
+                [
+                    ["{albumartist|artist|Unknown Artist}/{album|Unknown Album}", "Artist / Album"],
+                    ["{albumartist|artist|Unknown Artist}/{album|Unknown Album} ({year})", "Artist / Album (Year)"],
+                    ["{albumartist|artist|Unknown Artist}/{year} - {album|Unknown Album}", "Artist / Year - Album"],
+                    ["{albumartist|artist|Unknown Artist}", "Artist only"],
+                    ["{album|Unknown Album}", "Album only"],
+                    ["", "Custom…"],
+                ],
+                "{albumartist|artist|Unknown Artist}/{album|Unknown Album}",
+            );
+            const folder = h("input", { value: layout.value, spellcheck: "false", title: "Folders under the library root, separated by /" });
+            layout.addEventListener("change", () => {
+                if (layout.value) folder.value = layout.value;
+                else folder.focus();
+            });
+            folder.addEventListener("input", () => {
+                layout.value = [...layout.options].some((o) => o.value === folder.value) ? folder.value : "";
+            });
+            const folders = h("div", { class: "move-options" }, h("div", { class: "muted" }, "Folders (same placeholders; “/” starts a subfolder):"), layout, folder);
+            folders.hidden = true;
+            move.input.addEventListener("change", () => (folders.hidden = !move.input.checked));
             const companions = checkbox("Take cover.jpg, .cue… along when a whole folder moves", true);
             return {
                 els: [
@@ -102,12 +124,14 @@ const OPERATIONS = {
                         "Fields: {title} {artist} {artists} {album} {albumartist} {year} {date} {genre} {track} {disc} {tracktotal} {disctotal}. {track:02} pads to 2 digits; {a|b|text} takes the first one that is set. The extension is kept.",
                     ),
                     move.el,
+                    folders,
                     companions.el,
                     h("div", { class: "muted" }, "Existing files are never overwritten. Navidrome may treat renamed files as new tracks (play counts, ratings and playlists can be lost)."),
                 ],
                 params: () => ({
                     template: template.value,
                     move: move.input.checked,
+                    folder: move.input.checked ? folder.value : "",
                     companions: companions.input.checked,
                 }),
             };

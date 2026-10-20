@@ -281,7 +281,7 @@ so every operation gets the same preview, conflict check, apply and undo (`GET /
 | `from_filename` | `pattern` such as `{track} - {artist} - {title}` (`{disc}` `{album}` `{album_artist}` `{year}` `{genre}` `{skip}`), `use_folder`; files that do not match are skipped and reported |
 | `change_case` | `fields`, `style` (`title`, `sentence`, `lower`, `upper`) |
 
-| `rename_from_tags` | `template` such as `{albumartist\|artist}/{album} ({year})/{disc:02}-{track:02} {title}`, `move` (folders allowed; paths are relative to the library root, otherwise the file keeps its folder), `companions` (default true) |
+| `rename_from_tags` | `template` such as `{albumartist\|artist}/{album} ({year})/{disc:02}-{track:02} {title}`, `move` (folders allowed; paths are relative to the library root, otherwise the file keeps its folder), `folder` (with `move`: folders placed before the template, e.g. `{albumartist\|artist}/{album}`), `companions` (default true) |
 
 An operation that would change nothing answers HTTP 409; bad parameters (an invalid regex, an unknown
 placeholder) answer 422. At most 20 000 tracks per call. The UI exposes them under "Batch tools" in

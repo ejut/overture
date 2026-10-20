@@ -241,6 +241,25 @@ def test_rename_with_move_builds_folders_under_the_library_root() -> None:
     assert result.renames == {"/m/messy/x.mp3": "/m/Band/The LP (1999)/02-03 Song_ A_B_.mp3"}
 
 
+def test_move_puts_the_folder_template_before_the_file_name() -> None:
+    t = OpTrack(1, "/m/messy/x.mp3", "k", TAGS, "/m")
+    bare = OpTrack(2, "/m/messy/y.mp3", "k", {"title": "Loose"}, "/m")
+    result = rename_from_tags(
+        [t, bare],
+        template="{track:02} {title}",
+        move=True,
+        folder="{albumartist|artist|Unknown Artist}/{album|Unknown Album}/",
+        exists=lambda p: False,
+    )
+    assert result.renames == {
+        "/m/messy/x.mp3": "/m/Band/The LP/03 Song_ A_B_.mp3",
+        "/m/messy/y.mp3": "/m/Unknown Artist/Unknown Album/Loose.mp3",
+    }
+    # a folder template without moving is ignored: the file stays where it is
+    stay = rename_from_tags([t], template="{title}", folder="{artist}", exists=lambda p: False)
+    assert stay.renames == {"/m/messy/x.mp3": "/m/messy/Song_ A_B_.mp3"}
+
+
 def test_rename_skips_collisions_and_unchanged_names() -> None:
     a = OpTrack(1, "/m/a/1.flac", "k", {"title": "Same"}, "/m")
     b = OpTrack(2, "/m/a/2.flac", "k", {"title": "Same"}, "/m")
