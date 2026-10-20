@@ -103,7 +103,8 @@ a { color: var(--accent); }
 
 aside { width: 312px; flex: none; border-left: 1px solid var(--line); overflow: auto; padding: 8px 12px; background: var(--side); }
 aside h3 { margin: 0 0 4px; font-size: 15px; font-weight: 700; }
-aside .path { word-break: break-all; color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+aside .path { color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+aside .path.mid { overflow: hidden; }
 .field { position: relative; display: grid; grid-template-columns: 78px 1fr 22px; gap: 4px; align-items: center; margin-bottom: 3px; }
 .field label { color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
 .field input { width: 100%; }

@@ -1,10 +1,11 @@
 import { api, qs, upload } from "./api.js";
 import { h } from "./dom.js";
 import { describe, finished } from "./jobs.js";
+import { loadRoots, relativePath } from "./roots.js";
 import { session } from "./session.js";
 import { toolsSection } from "./tools.js";
 import { attachValues, suggestsValues } from "./values.js";
-import { FIELDS, commonValue, buildPatches, matchTarget } from "./logic.js";
+import { FIELDS, commonValue, buildPatches, matchTarget, splitMiddle } from "./logic.js";
 import { openMatch } from "./match.js";
 
 const FOLD_KEY = "overture.editorCollapsed";
@@ -86,6 +87,12 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
                 stage.title = `Stage ${what} for review`;
                 apply.title = `Write ${what} to the files now`;
             }
+        };
+
+        // One line, shortened in the middle like Finder ("Adele/21/05 Set Fi…ain.mp3"); the full path is the tooltip.
+        const pathLine = (path) => {
+            const [head, tail] = splitMiddle(relativePath(path), 24);
+            return h("div", { class: "path mid", title: path }, h("span", { class: "mid-head" }, head), tail ? h("span", { class: "mid-tail" }, tail) : null);
         };
 
         const matchButton = (tracks) => {
@@ -231,7 +238,7 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
         show(
             ...[
                 h("h3", {}, tracks.length === 1 ? "1 track" : `${tracks.length} tracks`),
-                tracks.length === 1 ? h("div", { class: "path" }, tracks[0].path) : null,
+                tracks.length === 1 ? pathLine(tracks[0].path) : null,
                 coverBlock(),
                 ...rows,
                 matchButton(tracks),
@@ -286,5 +293,6 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
 
     selection.on(render);
     render();
+    loadRoots().then(render); // paths are shown without their library folder once the folders are known
     return { el, rerender: render };
 }
