@@ -126,6 +126,10 @@ aside .path { word-break: break-all; color: var(--muted); font-size: 12px; margi
 .sev-info { color: var(--muted); }
 .old { color: var(--bad); }
 .new { color: var(--ok); }
+.grid.fixed { table-layout: fixed; width: 100%; }
+.mid { display: flex; min-width: 0; white-space: pre; }
+.mid-head { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.mid-tail { flex: none; }
 .diff-field { color: var(--muted); }
 .grid td.wrap { white-space: normal; }
 .checks { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 2px 0 6px; }

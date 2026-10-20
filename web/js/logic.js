@@ -121,3 +121,15 @@ export function describeValue(v) {
     if (v == null) return "∅";
     return Array.isArray(v) ? v.join("; ") : String(v);
 }
+
+/** Split text so a CSS ellipsis can fall in the middle: [head that may shrink, tail that always shows]. */
+export function splitMiddle(text, tail = 12) {
+    if (text.length <= tail * 2) return [text, ""];
+    return [text.slice(0, -tail), text.slice(-tail)];
+}
+
+/** Where a path's directory is shortened: keep its last folder visible. */
+export function splitPathMiddle(dir) {
+    const last = dir.lastIndexOf("/");
+    return splitMiddle(dir, Math.min(Math.max(dir.length - last, 12), 28));
+}

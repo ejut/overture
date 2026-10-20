@@ -155,3 +155,15 @@ test("sidebar: admin-only entries and empty categories are hidden from viewers",
     assert.equal(activeKey("settings", "safety"), "settings/safety");
     assert.equal(activeKey("settings"), "settings/library");
 });
+
+test("middle truncation keeps the ending visible", async () => {
+    const { splitMiddle, splitPathMiddle } = await import("../js/logic.js");
+    assert.deepEqual(splitMiddle("short.mp3"), ["short.mp3", ""]);
+    const [head, tail] = splitMiddle("10 My People Need A Second Line (feat. James Andrews).mp3");
+    assert.equal(head + tail, "10 My People Need A Second Line (feat. James Andrews).mp3");
+    assert.ok(tail.endsWith(".mp3"));
+    const dir = "/music/Dr John And The Lower 911/City That Care Forgot";
+    const [h2, t2] = splitPathMiddle(dir);
+    assert.equal(h2 + t2, dir);
+    assert.ok(t2.endsWith("Care Forgot"));
+});

@@ -1,7 +1,7 @@
 import { api, qs } from "./api.js";
 import { h } from "./dom.js";
 import { session } from "./session.js";
-import { baseName, dirName, describeValue } from "./logic.js";
+import { baseName, dirName, describeValue, splitMiddle, splitPathMiddle } from "./logic.js";
 
 const PAGE = 100;
 
@@ -60,7 +60,7 @@ export function changesView(selectedId, { toast, jobs }) {
                 header(cs),
                 h(
                     "table",
-                    { class: "grid" },
+                    { class: "grid fixed" },
                     h("colgroup", {}, h("col", { style: "width:34%" }), h("col"), h("col", { style: "width:110px" })),
                     h("thead", {}, h("tr", {}, h("th", {}, "File"), h("th", {}, "Changes"), h("th", {}, "Status"))),
                     body,
@@ -125,12 +125,17 @@ export function changesView(selectedId, { toast, jobs }) {
         });
     }
 
+    // Long names are cut in the middle ("Some long na…ame.mp3") so the ending stays readable.
+    function middle([head, tail], cls = "") {
+        return h("div", { class: `mid ${cls}` }, h("span", { class: "mid-head" }, head), tail ? h("span", { class: "mid-tail" }, tail) : null);
+    }
+
     function itemRow(item) {
         const fields = Object.keys(item.patch);
         return h(
             "tr",
             {},
-            h("td", { title: item.path }, h("span", {}, baseName(item.path)), " ", h("span", { class: "muted" }, dirName(item.path))),
+            h("td", { title: item.path }, middle(splitMiddle(baseName(item.path))), middle(splitPathMiddle(dirName(item.path)), "muted")),
             h(
                 "td",
                 { class: "wrap" },
