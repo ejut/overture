@@ -170,8 +170,8 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
                 src ? h("img", { src, class: "cover-img", alt: "cover" }) : h("div", { class: "cover-img none" }, "♪"),
                 h(
                     "div",
-                    {},
-                    h("div", { class: "muted" }, caption),
+                    { class: "cover-side" },
+                    h("div", { class: "muted cover-caption" }, caption),
                     h(
                         "div",
                         { class: "row" },

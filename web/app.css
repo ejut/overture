@@ -96,7 +96,7 @@ table.grid { min-width: 100%; border-collapse: collapse; table-layout: fixed; }
 a { color: var(--accent); }
 .muted { color: var(--muted); }
 .thumb { width: 36px; height: 36px; object-fit: cover; vertical-align: middle; border-radius: 5px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .08); }
-.cover { display: flex; gap: 6px; align-items: flex-start; margin-bottom: 6px; }
+.cover { display: flex; gap: 8px; align-items: stretch; margin-bottom: 6px; }
 .cover-img { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; box-shadow: 0 2px 10px rgba(0, 0, 0, .18); background: var(--input); flex: none; }
 .cover-img.none { display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 28px; }
 .foot { padding: 6px 12px; color: var(--muted); }
@@ -337,3 +337,11 @@ input.switch:checked::after { transform: translateX(16px); }
 .list .grid th:first-child, .list .grid td:first-child { padding-left: 16px; }
 .panel .grid th:first-child, .panel .grid td:first-child, .modal-body .grid th:first-child, .modal-body .grid td:first-child { padding-left: 8px; }
 .modal-body .stale { opacity: .45; transition: opacity .15s; pointer-events: none; }
+
+/* Cover block: the caption sits at the top, the buttons on the bottom edge of the image, whatever the caption says */
+.cover-side { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; }
+.cover-caption { flex: 1; min-height: 0; overflow: hidden; }
+.cover-side .row { margin-top: 4px; flex-wrap: wrap; }
+.cover { height: 96px; }
+.cover-side .row { gap: 4px; }
+.cover-side .row button { padding: 0 9px; }
