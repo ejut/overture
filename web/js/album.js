@@ -109,7 +109,7 @@ export function albumView(albumKey, { toast }) {
                     ...tracks.map((t) =>
                         h(
                             "tr",
-                            { class: "clickable", title: "Open in the track editor", onclick: () => (location.hash = `#/tracks?ids=${t.id}`) },
+                            { class: "clickable", title: "Edit this song", onclick: () => (location.hash = `#/tracks?album=${encodeURIComponent(albumKey)}&sort=track&select=${t.id}`) },
                             h("td", { class: "num" }, trackLabel(t)),
                             h("td", {}, t.title || "(no title)"),
                             showArtist ? h("td", {}, t.artist) : null,

@@ -219,6 +219,7 @@ function route() {
                 albumKey,
                 q,
                 ids,
+                selectId: params.get("select") ? Number(params.get("select")) : null,
                 sort: params.get("sort") ?? "path",
                 dir: params.get("dir") ?? "asc",
             },

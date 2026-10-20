@@ -11,7 +11,7 @@ function link(text, href, title) {
 }
 
 /** Track table for the whole library, one album, or search results. */
-export function tracksView({ albumKey, q, ids, folder: inFolder, route = "tracks", layoutKey = "tracks", exclude = [], sort = "path", dir = "asc" }, selection, toast) {
+export function tracksView({ albumKey, q, ids, selectId, folder: inFolder, route = "tracks", layoutKey = "tracks", exclude = [], sort = "path", dir = "asc" }, selection, toast) {
     let anchor = null;
 
     const MAX_SELECT_ALL = 20000;
@@ -180,7 +180,17 @@ export function tracksView({ albumKey, q, ids, folder: inFolder, route = "tracks
     document.addEventListener("keydown", onKey);
 
     const off = selection.on(() => g.refreshSelection());
-    loadRoots().then(() => g.reload());
+    loadRoots().then(async () => {
+        g.reload();
+        if (selectId == null) return;
+        // Arriving from a link to one song: select it so the editor opens on it.
+        await g.loadAll(5000);
+        const index = g.rows().findIndex((t) => t.id === selectId);
+        if (index < 0) return;
+        selection.replace([g.rows()[index]]);
+        anchor = active = index;
+        g.scrollToIndex(index);
+    });
     return {
         el: g.el,
         reload: () => g.reload(),
