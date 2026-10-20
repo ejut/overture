@@ -1,5 +1,6 @@
 /** Line icons for the sidebar: 24×24 paths drawn with the current text colour. */
 const PATHS = {
+    upload: '<path d="M12 19V5M5 12l7-7 7 7"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/>',
     filter: '<path d="M3 6h18M6 12h12M9 18h6"/>',
     sidebar: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/>',

@@ -345,3 +345,6 @@ input.switch:checked::after { transform: translateX(16px); }
 .cover { height: 96px; }
 .cover-side .row { gap: 4px; }
 .cover-side .row button { padding: 0 9px; }
+.icon-button { display: inline-flex; align-items: center; justify-content: center; width: 30px; padding: 0; }
+.icon-button .ico { display: inline-flex; }
+.icon-button .ico svg { width: 15px; height: 15px; }

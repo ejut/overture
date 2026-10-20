@@ -3,6 +3,7 @@ import { h } from "./dom.js";
 import { describe, finished } from "./jobs.js";
 import { loadRoots, relativePath } from "./roots.js";
 import { session } from "./session.js";
+import { icon } from "./icons.js";
 import { toolsSection } from "./tools.js";
 import { attachValues, suggestsValues } from "./values.js";
 import { FIELDS, commonValue, buildPatches, matchTarget, splitMiddle } from "./logic.js";
@@ -175,22 +176,30 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
                     h(
                         "div",
                         { class: "row" },
-                        h("button", { onclick: () => file.click() }, "Upload"),
+                        h("button", { class: "icon-button", title: "Upload an image", "aria-label": "Upload an image", onclick: () => file.click() }, icon("upload")),
                         h(
                             "button",
-                            { title: release.id ? "Search for this release's front cover on the Cover Art Archive" : release.reason, disabled: !release.id || undefined, onclick: findOnline },
-                            "Search",
+                            {
+                                class: "icon-button",
+                                title: release.id ? "Search for this release's front cover on the Cover Art Archive" : release.reason,
+                                "aria-label": "Search for a cover online",
+                                disabled: !release.id || undefined,
+                                onclick: findOnline,
+                            },
+                            icon("search"),
                         ),
                         h(
                             "button",
                             {
-                                class: "danger",
+                                class: "icon-button danger",
+                                title: "Remove the cover",
+                                "aria-label": "Remove the cover",
                                 onclick: () => {
                                     edits.cover = { clear: true };
                                     render();
                                 },
                             },
-                            "Remove",
+                            icon("trash"),
                         ),
                         edit
                             ? h(
@@ -254,7 +263,7 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
                 coverBlock(),
                 ...rows,
                 matchButton(tracks),
-                h("div", { class: "row sticky" }, apply, stage, h("button", { onclick: () => selection.clear() }, "Deselect")),
+                h("div", { class: "row sticky" }, apply, stage),
                 errorBox,
                 toolsSection(tracks, { toast }),
             ].filter(Boolean),
