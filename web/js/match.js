@@ -15,6 +15,19 @@ export const FIELD_LABELS = {
     numbers: "Track / disc numbers and totals",
 };
 
+const CHOICES_KEY = "overture.matchFields";
+
+/** What was ticked last time ("cover" among the field groups for the cover art box), or null. */
+function savedChoices() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(CHOICES_KEY));
+        if (Array.isArray(saved)) return saved;
+    } catch {
+        /* no storage or unreadable: use the defaults */
+    }
+    return null;
+}
+
 const TAG_LABELS = Object.fromEntries(FIELDS.map((f) => [f.key, f.label]));
 
 /**
@@ -30,6 +43,14 @@ export function openMatch(albumKey, { toast }) {
     let selected = null;
     const chosen = new Set();
     let coverSha = null; // the release's cover, once fetched and ticked
+    let wantCover = false; // remembered: the cover art box is ticked whenever a release is chosen
+    const remember = () => {
+        try {
+            localStorage.setItem(CHOICES_KEY, JSON.stringify([...chosen, ...(wantCover ? ["cover"] : [])]));
+        } catch {
+            /* the choices just do not stick */
+        }
+    };
     const covers = new Map(); // release id → fetched cover, so ticking twice does not download twice
 
     const say = (text, cls = "muted") => el.replaceChildren(h("div", { class: cls }, text));
@@ -139,7 +160,9 @@ export function openMatch(albumKey, { toast }) {
         try {
             status = await api("/enrich/status");
             if (!status.configured) return say(status.message, "err");
-            status.default_fields.forEach((f) => chosen.add(f));
+            const saved = savedChoices();
+            (saved ? saved.filter((f) => status.fields.includes(f)) : status.default_fields).forEach((f) => chosen.add(f));
+            wantCover = !!saved?.includes("cover");
             const guess = await api(`/enrich/guess${qs({ album_key: albumKey })}`);
             artistInput.value = guess.artist;
             albumInput.value = guess.album;
@@ -307,15 +330,16 @@ export function openMatch(albumKey, { toast }) {
                     checked: chosen.has(f),
                     onchange: (e) => {
                         e.target.checked ? chosen.add(f) : chosen.delete(f);
+                        remember();
                         refreshPreview();
                     },
                 }),
                 ` ${FIELD_LABELS[f] ?? f}`,
             ),
         );
-        const coverBox = h("input", { type: "checkbox", checked: !!coverSha });
+        const coverBox = h("input", { type: "checkbox", checked: wantCover });
         const coverNote = h("span", { class: "muted" });
-        coverBox.addEventListener("change", async () => {
+        const setCover = async () => {
             coverNote.textContent = "";
             coverNote.className = "muted";
             if (!coverBox.checked) {
@@ -333,6 +357,11 @@ export function openMatch(albumKey, { toast }) {
                 }
             }
             refreshPreview();
+        };
+        coverBox.addEventListener("change", () => {
+            wantCover = coverBox.checked;
+            remember();
+            setCover();
         });
         boxes.push(h("label", { class: "check" }, coverBox, " Cover art (Cover Art Archive) ", coverNote));
         footer(hint, h("span", { class: "spacer" }), apply, stage, h("button", { onclick: releaseStep }, "Back"), closeButton());
@@ -350,7 +379,8 @@ export function openMatch(albumKey, { toast }) {
             h("h3", {}, "Tracks"),
             table,
         );
-        refreshPreview();
+        if (wantCover) setCover();
+        else refreshPreview();
     }
 
     load();
