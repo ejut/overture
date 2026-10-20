@@ -139,9 +139,11 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
             const ids = new Set(tracks.map((t) => t.tags.musicbrainz_albumid || ""));
             const release = ids.size === 1 && [...ids][0] ? { id: [...ids][0] } : { reason: "Match this album on MusicBrainz first: the cover is found through its release id." };
             const findOnline = async () => {
+                errorBox.textContent = "";
                 try {
-                    edits.cover = { sha: (await api(`/enrich/cover${qs({ release_id: release.id })}`, { method: "POST" })).sha };
-                    render();
+                    const found = await api(`/enrich/cover${qs({ release_id: release.id })}`, { method: "POST" });
+                    // a found cover is written at once; other edits still pending in the panel are left alone
+                    await submit(tracks, errorBox, true, null, null, { cover: { sha: found.sha } });
                 } catch (err) {
                     errorBox.textContent = err.message;
                 }
@@ -268,27 +270,31 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
         refreshStage();
     }
 
-    async function submit(tracks, errorBox, immediately, button, other) {
+    async function submit(tracks, errorBox, immediately, button, other, only = null) {
+        const used = only ?? edits;
         errorBox.textContent = "";
         const label = tracks.length === 1 ? `Edit ${tracks[0].title || tracks[0].path.split("/").pop()}` : `Edit ${tracks.length} tracks`;
         let cs;
         try {
             cs = await api("/changesets", {
                 method: "POST",
-                body: { label, patches: buildPatches(tracks, edits) },
+                body: { label: only?.cover ? `Cover for ${tracks.length === 1 ? "1 track" : `${tracks.length} tracks`}` : label, patches: buildPatches(tracks, used) },
             });
         } catch (err) {
             errorBox.textContent = err.message;
             toast("Could not stage changes", true);
             return;
         }
+        const spent = () => (only ? Object.keys(only).forEach((k) => delete edits[k]) : (edits = {}));
         if (!immediately) {
-            edits = {};
+            spent();
             onStaged(cs);
             return;
         }
-        button.disabled = other.disabled = true;
-        button.textContent = "Applying…";
+        if (button) {
+            button.disabled = other.disabled = true;
+            button.textContent = "Applying…";
+        }
         try {
             const job = await finished(await api(`/changesets/${cs.id}/apply`, { method: "POST" }));
             const r = job.result ?? {};
@@ -298,7 +304,7 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
                 toast(`Changeset #${cs.id} was not fully applied`, true);
             } else {
                 toast(`Applied ${r.done} file${r.done === 1 ? "" : "s"}. Undo is under Changes → Applied (#${cs.id}).`);
-                edits = {};
+                spent();
             }
             await onApplied?.(tracks.map((t) => t.id));
         } catch (err) {

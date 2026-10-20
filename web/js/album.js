@@ -52,7 +52,7 @@ export function albumView(albumKey, { toast, selection }) {
         anchor = index;
     }
 
-    const section = (title, ...body) => h("section", {}, h("h3", {}, title), ...body);
+    const section = (title, ...body) => h("section", { class: "panel" }, h("h3", {}, title), ...body);
     const kv = (rows) => h("table", { class: "kv" }, ...rows.filter(Boolean).map(([k, v]) => h("tr", {}, h("th", {}, k), h("td", {}, v))));
 
     async function allTracks() {
@@ -116,8 +116,9 @@ export function albumView(albumKey, { toast, selection }) {
 
     function trackTable(a) {
         const showArtist = tracks.some((t) => t.artist !== a.album_artist);
-        return section(
-            `Tracks (${a.track_count})`,
+        return h(
+            "section",
+            { class: "album-tracks" },
             h(
                 "table",
                 { class: "grid plain" },
@@ -158,43 +159,50 @@ export function albumView(albumKey, { toast, selection }) {
                 .filter(Boolean)
                 .join(" · ");
             el.replaceChildren(
+                h("a", { class: "crumb", href: "#/albums" }, "‹ Albums"),
                 h(
                     "div",
-                    { class: "album-head" },
+                    { class: "album-hero" },
                     cover,
                     h(
                         "div",
-                        {},
-                        h("h2", {}, a.album || "(no album)"),
-                        h("div", {}, h("a", { href: `#/albums?artist=${encodeURIComponent(a.artist_key)}` }, a.album_artist || "(no artist)")),
+                        { class: "album-meta" },
+                        h("div", { class: "eyebrow" }, "Album"),
+                        h("h1", { class: "album-title" }, a.album || "(no album)"),
+                        h("a", { class: "album-artist", href: `#/albums?artist=${encodeURIComponent(a.artist_key)}` }, a.album_artist || "(no artist)"),
                         h("div", { class: "muted" }, facts),
                         h(
                             "div",
-                            { class: "row" },
-                            session.canWrite ? h("button", { title: "Select every track to edit them together", onclick: () => selection.replace(tracks) }, "Select all tracks") : null,
+                            { class: "row album-actions" },
+                            session.canWrite
+                                ? h("button", { class: "primary", title: "Select every track to edit them together", onclick: () => selection.replace(tracks) }, "Select all tracks")
+                                : null,
                             session.canWrite ? h("button", { onclick: () => openMatch(a.album_key, { toast }) }, "Match on MusicBrainz…") : null,
-                            h("button", { onclick: () => (location.hash = "#/albums") }, "← Albums"),
                         ),
                     ),
                 ),
-                section(
-                    "Details",
-                    kv([
-                        a.genres.length ? ["Genre", a.genres.join("; ")] : null,
-                        [
-                            "Format",
-                            Object.entries(a.formats)
-                                .map(([ext, n]) => `${ext} × ${n}`)
-                                .join(", "),
-                        ],
-                        a.disc_count > 1 ? ["Discs", a.disc_count] : null,
-                        ["Folder", h("span", {}, ...a.folders.flatMap((f, i) => (i ? [h("br"), f] : [f])))],
-                        a.tracks_without_length && a.tracks_without_length < a.track_count ? ["Length", `${a.tracks_without_length} tracks have no length yet (run a full rescan)`] : null,
-                    ]),
-                ),
-                matchSection(a),
-                findingsSection(a),
                 trackTable(a),
+                h(
+                    "div",
+                    { class: "panels album-info" },
+                    section(
+                        "Details",
+                        kv([
+                            a.genres.length ? ["Genre", a.genres.join("; ")] : null,
+                            [
+                                "Format",
+                                Object.entries(a.formats)
+                                    .map(([ext, n]) => `${ext} × ${n}`)
+                                    .join(", "),
+                            ],
+                            a.disc_count > 1 ? ["Discs", a.disc_count] : null,
+                            ["Folder", h("span", {}, ...a.folders.flatMap((f, i) => (i ? [h("br"), f] : [f])))],
+                            a.tracks_without_length && a.tracks_without_length < a.track_count ? ["Length", `${a.tracks_without_length} tracks have no length yet (run a full rescan)`] : null,
+                        ]),
+                    ),
+                    matchSection(a),
+                    findingsSection(a),
+                ),
             );
             el.scrollTop = scroll;
             if (first && session.canWrite) selection.replace(tracks); // the editor opens on the whole album

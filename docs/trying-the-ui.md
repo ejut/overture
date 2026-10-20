@@ -75,7 +75,7 @@ Pages are in the sidebar on the left: Overview, then the categories Library (Art
 11. **Batch tools:** select tracks, open *Batch tools* at the bottom of the edit panel: find and replace,
     renumber, tags from file names, change case, rename files from tags (try
     `{track:02} - {title}`, then undo it from Changes → Applied).
-12. **Cover art:** select an album's tracks, the upload (↑) button (or the search (magnifier) button, which finds it on the Cover Art Archive) in the edit panel, stage, apply. The Albums
+12. **Cover art:** select an album's tracks, the upload (↑) button (or the search (magnifier) button, which finds it on the Cover Art Archive and writes it to the files at once, leaving other pending edits alone) in the edit panel, stage, apply. The Albums
     tab then shows the cover.
 13. **Columns:** in the track list, drag a header to move a column, drag its right edge to resize, and
     right-click a header (or press ⋯) to show or hide columns, including *Path (folders)*, *Filename*

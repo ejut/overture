@@ -186,15 +186,25 @@ body.viewer .needs-admin { display: none !important; }
 
 
 
-.album { padding: 6px 10px; }
-.album h2 { margin: 0 0 2px; }
-.album h3 { margin: 12px 0 3px; font-size: 1em; }
-.album-head { display: flex; gap: 12px; align-items: flex-start; }
-.cover-img.big { width: 192px; height: 192px; font-size: 64px; }
+.album { padding: 10px 24px 32px; }
+.album > * { max-width: 1100px; }
+.crumb { display: inline-block; margin-bottom: 10px; color: var(--accent); text-decoration: none; font-size: 13px; }
+.crumb:hover { text-decoration: underline; }
+.album-hero { display: flex; gap: 24px; align-items: flex-end; margin-bottom: 18px; }
+.album .cover-img.big { width: 220px; height: 220px; font-size: 72px; border-radius: 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, .28); }
+.album-meta { min-width: 0; display: flex; flex-direction: column; gap: 3px; padding-bottom: 4px; }
+.eyebrow { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.album-title { margin: 0; font-size: 32px; line-height: 1.1; font-weight: 800; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.album-artist { font-size: 18px; color: var(--accent); text-decoration: none; }
+.album-artist:hover { text-decoration: underline; }
+.album-actions { margin-top: 10px; gap: 8px; }
+.album-actions button { height: 28px; padding: 0 14px; border-radius: 14px; }
+.album-tracks { margin-bottom: 18px; }
 .album .kv { border-collapse: collapse; }
-.album .kv th { text-align: left; font-weight: normal; color: var(--muted); padding: 1px 16px 1px 0; white-space: nowrap; vertical-align: top; }
-.album .kv td { padding: 1px 0; overflow-wrap: anywhere; }
 .album table.plain { table-layout: auto; width: 100%; }
+.album table.plain th:first-child, .album table.plain td:first-child { width: 56px; padding-left: 12px; color: var(--muted); }
+.album table.plain td:first-child { font-variant-numeric: tabular-nums; }
+.panels.album-info { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
 .ctx { padding-left: 10px; }
 
 
