@@ -124,17 +124,16 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
             const mixed = new Set(tracks.map((t) => t.tags.cover ?? null)).size > 1;
             const edit = edits.cover;
             let src = null;
-            let caption = "No cover";
+            let caption = "";
             if (edit?.sha) {
                 src = `/api/artwork/${edit.sha}?size=128`;
                 caption = "New cover (applied when you stage)";
             } else if (edit?.clear) {
                 caption = "Cover will be removed";
+            } else if (mixed) {
+                caption = "Covers differ across the selection"; // no single image to show: the empty cover stands in
             } else if (covered) {
                 src = `/api/tracks/${covered.id}/art?size=128`;
-                caption = mixed ? "Covers differ across the selection" : "";
-            } else if (mixed) {
-                caption = "Covers differ across the selection";
             }
             // A cover can be looked up once the album is tied to a MusicBrainz release.
             const ids = new Set(tracks.map((t) => t.tags.musicbrainz_albumid || ""));
@@ -165,57 +164,55 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
                     errorBox.textContent = err.message;
                 }
             });
+            const buttons = h(
+                "div",
+                { class: "row cover-buttons" },
+                h("button", { class: "icon-button", title: "Upload an image", "aria-label": "Upload an image", onclick: () => file.click() }, icon("upload")),
+                h(
+                    "button",
+                    {
+                        class: "icon-button",
+                        title: release.id ? "Search for this release's front cover on the Cover Art Archive" : release.reason,
+                        "aria-label": "Search for a cover online",
+                        disabled: !release.id || undefined,
+                        onclick: findOnline,
+                    },
+                    icon("search"),
+                ),
+                h(
+                    "button",
+                    {
+                        class: "icon-button danger",
+                        title: "Remove the cover",
+                        "aria-label": "Remove the cover",
+                        onclick: () => {
+                            edits.cover = { clear: true };
+                            render();
+                        },
+                    },
+                    icon("trash"),
+                ),
+                edit
+                    ? h(
+                          "button",
+                          {
+                              class: "icon-button",
+                              title: "Undo the cover change",
+                              "aria-label": "Undo the cover change",
+                              onclick: () => {
+                                  delete edits.cover;
+                                  render();
+                              },
+                          },
+                          icon("reset"),
+                      )
+                    : null,
+            );
             return h(
                 "div",
                 { class: "cover" },
-                src ? h("img", { src, class: "cover-img", alt: "cover" }) : h("div", { class: "cover-img none" }, "♪"),
-                h(
-                    "div",
-                    { class: "cover-side" },
-                    h("div", { class: "muted cover-caption" }, caption),
-                    h(
-                        "div",
-                        { class: "row" },
-                        h("button", { class: "icon-button", title: "Upload an image", "aria-label": "Upload an image", onclick: () => file.click() }, icon("upload")),
-                        h(
-                            "button",
-                            {
-                                class: "icon-button",
-                                title: release.id ? "Search for this release's front cover on the Cover Art Archive" : release.reason,
-                                "aria-label": "Search for a cover online",
-                                disabled: !release.id || undefined,
-                                onclick: findOnline,
-                            },
-                            icon("search"),
-                        ),
-                        h(
-                            "button",
-                            {
-                                class: "icon-button danger",
-                                title: "Remove the cover",
-                                "aria-label": "Remove the cover",
-                                onclick: () => {
-                                    edits.cover = { clear: true };
-                                    render();
-                                },
-                            },
-                            icon("trash"),
-                        ),
-                        edit
-                            ? h(
-                                  "button",
-                                  {
-                                      onclick: () => {
-                                          delete edits.cover;
-                                          render();
-                                      },
-                                  },
-                                  icon("reset"),
-                              )
-                            : null,
-                    ),
-                    file,
-                ),
+                h("div", { class: "cover-art" }, src ? h("img", { src, class: "cover-img", alt: "cover" }) : h("div", { class: "cover-img none" }, "♪"), buttons, file),
+                h("div", { class: "muted cover-caption" }, caption),
             );
         };
 

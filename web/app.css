@@ -338,13 +338,13 @@ input.switch:checked::after { transform: translateX(16px); }
 .panel .grid th:first-child, .panel .grid td:first-child, .modal-body .grid th:first-child, .modal-body .grid td:first-child { padding-left: 8px; }
 .modal-body .stale { opacity: .45; transition: opacity .15s; pointer-events: none; }
 
-/* Cover block: the caption sits at the top, the buttons on the bottom edge of the image, whatever the caption says */
-.cover-side { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; }
-.cover-caption { flex: 1; min-height: 0; overflow: hidden; }
-.cover-side .row { margin-top: 4px; flex-wrap: wrap; }
-.cover { height: 96px; }
-.cover-side .row { gap: 4px; }
-.cover-side .row button { padding: 0 9px; }
+/* Cover block: the image with its buttons spread across its width beneath it, the caption to its right */
+.cover { height: auto; align-items: flex-start; }
+.cover-art { width: 120px; flex: none; display: flex; flex-direction: column; gap: 6px; }
+.cover .cover-img { width: 120px; height: 120px; }
+.cover-buttons { margin: 0; justify-content: space-between; flex-wrap: nowrap; gap: 4px; }
+.cover-buttons .icon-button { flex: 1; min-width: 0; padding: 0; }
+.cover-caption { flex: 1; min-width: 0; }
 .icon-button { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; padding: 0 7px; }
 .icon-button .ico { display: inline-flex; }
 .icon-button .ico svg { width: 15px; height: 15px; }
