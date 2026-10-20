@@ -90,7 +90,13 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
         };
 
         // One line, shortened in the middle like Finder ("Adele/21/05 Set Fi…ain.mp3"); the full path is the tooltip.
+        // Several tracks: their common folder, or a note; the line is always there so the panel does not shift.
+        const sharedFolder = (tracks) => {
+            const folders = new Set(tracks.map((t) => t.folder));
+            return folders.size === 1 ? [...folders][0] : null;
+        };
         const pathLine = (path) => {
+            if (!path) return h("div", { class: "path mid muted" }, "In several folders");
             const [head, tail] = splitMiddle(relativePath(path), 24);
             return h("div", { class: "path mid", title: path }, h("span", { class: "mid-head" }, head), tail ? h("span", { class: "mid-tail" }, tail) : null);
         };
@@ -244,7 +250,7 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
         show(
             ...[
                 h("h3", {}, tracks.length === 1 ? "1 track" : `${tracks.length} tracks`),
-                tracks.length === 1 ? pathLine(tracks[0].path) : null,
+                pathLine(tracks.length === 1 ? tracks[0].path : sharedFolder(tracks)),
                 coverBlock(),
                 ...rows,
                 matchButton(tracks),
