@@ -4,6 +4,21 @@ import { FIELD_LABELS } from "./match.js";
 import { session } from "./session.js";
 
 const PAGE = 100;
+const FIELDS_KEY = "overture.suggestFields";
+
+function savedFields() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(FIELDS_KEY));
+        if (Array.isArray(saved)) return saved;
+    } catch {}
+    return ["ids"];
+}
+
+function saveFields(fields) {
+    try {
+        localStorage.setItem(FIELDS_KEY, JSON.stringify([...fields]));
+    } catch {}
+}
 
 /** Confident MusicBrainz matches found in the background; accept them in bulk as one changeset. */
 export function suggestionsView({ toast, jobs }) {
@@ -11,7 +26,7 @@ export function suggestionsView({ toast, jobs }) {
     const body = h("tbody");
     const more = h("button", { style: "display:none" }, "Load more");
     const chosen = new Set();
-    const fields = new Set(["ids"]);
+    const fields = new Set(savedFields());
     const fieldBar = h("div", { class: "bar" });
     let fieldNames = [];
     let status = "open";
@@ -93,7 +108,10 @@ export function suggestionsView({ toast, jobs }) {
                     h("input", {
                         type: "checkbox",
                         checked: fields.has(f),
-                        onchange: (e) => (e.target.checked ? fields.add(f) : fields.delete(f)),
+                        onchange: (e) => {
+                            e.target.checked ? fields.add(f) : fields.delete(f);
+                            saveFields(fields);
+                        },
                     }),
                     ` ${FIELD_LABELS[f] ?? f}`,
                 ),
@@ -106,7 +124,7 @@ export function suggestionsView({ toast, jobs }) {
         if (!fields.size) return toast("Choose at least one thing to take from the releases", true);
         const out = await api("/enrich/suggestions/accept", {
             method: "POST",
-            body: { ids: [...chosen], fields: [...fields] },
+            body: { ids: [...chosen], fields: [...fields].filter((f) => fieldNames.includes(f)) },
         });
         toast(`Staged ${out.matched} tracks from ${chosen.size} albums`);
         location.hash = `#/staged?id=${out.changeset.id}`;
