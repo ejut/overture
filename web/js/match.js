@@ -156,6 +156,7 @@ export function openMatch(albumKey, { toast }) {
     const stage = h("button", { disabled: true }, "Stage");
     const hint = h("span", { class: "muted modal-hint" });
     let preview = null;
+    let pending = false; // a new preview is being fetched: the old one stays on screen, dimmed
     let latest = 0;
 
     const value = (v) => h("span", {}, describeValue(v));
@@ -190,15 +191,18 @@ export function openMatch(albumKey, { toast }) {
     function renderPreview() {
         const changed = preview ? preview.tracks.filter((t) => t.changes.length).length : 0;
         const something = chosen.size > 0 || !!coverSha;
-        const ready = !!preview && changed > 0 && something && session.canWrite;
+        const ready = !!preview && !pending && changed > 0 && something && session.canWrite;
+        table.classList.toggle("stale", pending || !something);
         apply.disabled = stage.disabled = !ready;
         hint.textContent = !something
             ? "Choose at least one thing to take."
-            : preview
-              ? changed
-                  ? `${changed} of ${preview.tracks.length} tracks change`
-                  : "Nothing would change with these settings."
-              : "";
+            : pending
+              ? "Updating…"
+              : preview
+                ? changed
+                    ? `${changed} of ${preview.tracks.length} tracks change`
+                    : "Nothing would change with these settings."
+                : "";
         if (!preview) return table.replaceChildren(h("div", { class: "muted" }, "Working out the changes…"));
         const note = [];
         const unmatched = preview.tracks.filter((t) => !t.remote).length;
@@ -242,18 +246,23 @@ export function openMatch(albumKey, { toast }) {
     const table = h("div");
 
     async function refreshPreview() {
-        preview = null;
         const mine = ++latest;
+        pending = chosen.size > 0 || !!coverSha;
         renderPreview();
-        if (!chosen.size && !coverSha) return;
+        if (!pending) return;
         try {
             // "," stands for no field groups (an absent parameter would mean the defaults)
             const out = await api(`/enrich/preview${qs({ album_key: albumKey, release_id: selected.id, fields: [...chosen].join(",") || ",", cover_sha: coverSha })}`);
             if (mine !== latest) return;
             preview = out;
+            pending = false;
             renderPreview();
         } catch (err) {
-            if (mine === latest) table.replaceChildren(h("div", { class: "err" }, err.message));
+            if (mine === latest) {
+                pending = false;
+                preview = null;
+                table.replaceChildren(h("div", { class: "err" }, err.message));
+            }
         }
     }
 

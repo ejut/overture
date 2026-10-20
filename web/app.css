@@ -336,3 +336,4 @@ input.switch:checked::after { transform: translateX(16px); }
 /* A little air to the left of the first column in the browsing tables */
 .list .grid th:first-child, .list .grid td:first-child { padding-left: 16px; }
 .panel .grid th:first-child, .panel .grid td:first-child, .modal-body .grid th:first-child, .modal-body .grid td:first-child { padding-left: 8px; }
+.modal-body .stale { opacity: .45; transition: opacity .15s; pointer-events: none; }
