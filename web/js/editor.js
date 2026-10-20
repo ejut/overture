@@ -4,7 +4,8 @@ import { describe, finished } from "./jobs.js";
 import { session } from "./session.js";
 import { toolsSection } from "./tools.js";
 import { attachValues, suggestsValues } from "./values.js";
-import { FIELDS, commonValue, buildPatches } from "./logic.js";
+import { FIELDS, commonValue, buildPatches, matchTarget } from "./logic.js";
+import { openMatch } from "./match.js";
 
 const FOLD_KEY = "overture.editorCollapsed";
 const readFolded = () => {
@@ -85,6 +86,23 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
                 stage.title = `Stage ${what} for review`;
                 apply.title = `Write ${what} to the files now`;
             }
+        };
+
+        const matchButton = (tracks) => {
+            const target = matchTarget(tracks);
+            return h(
+                "div",
+                { class: "row" },
+                h(
+                    "button",
+                    {
+                        disabled: !target.key,
+                        title: target.key ? "Find this album on MusicBrainz and take its tags" : target.reason,
+                        onclick: () => openMatch(target.key, { toast }),
+                    },
+                    "Match on MusicBrainz…",
+                ),
+            );
         };
 
         const coverBlock = () => {
@@ -214,6 +232,7 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
             ...[
                 h("h3", {}, tracks.length === 1 ? "1 track" : `${tracks.length} tracks`),
                 tracks.length === 1 ? h("div", { class: "path" }, tracks[0].path) : null,
+                matchButton(tracks),
                 coverBlock(),
                 ...rows,
                 h("div", { class: "row sticky" }, apply, stage, h("button", { onclick: () => selection.clear() }, "Deselect")),

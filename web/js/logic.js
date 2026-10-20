@@ -182,3 +182,15 @@ export const CHANGE_BUCKETS = { staged: ["staged"], applied: ["applied", "partia
 export function bucketOf(status) {
     return Object.keys(CHANGE_BUCKETS).find((b) => CHANGE_BUCKETS[b].includes(status)) ?? "staged";
 }
+
+/**
+ * Whether the selected tracks can be matched on MusicBrainz as one album: they must all belong
+ * to the same, named album. Returns `{ key }` to match, or `{ reason }` saying why not.
+ */
+export function matchTarget(tracks) {
+    if (!tracks.length) return { reason: "Select tracks first" };
+    const keys = new Set(tracks.map((t) => t.album_key));
+    if (keys.size > 1) return { reason: "The selected tracks belong to different albums. Select tracks from one album to match it." };
+    if (!tracks[0].album) return { reason: "These tracks have no album title to match on." };
+    return { key: tracks[0].album_key };
+}

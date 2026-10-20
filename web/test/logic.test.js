@@ -263,3 +263,12 @@ test("value suggestions complete the part of a list being typed", async () => {
     assert.equal(withValue("Alb", 3, false, "Album; With Semicolon"), "Album; With Semicolon");
     assert.ok(suggestsValues(f("genres")) && suggestsValues(f("compilation")) && !suggestsValues(f("title")));
 });
+
+test("the selection can be matched on MusicBrainz only when it is one named album", async () => {
+    const { matchTarget } = await import("../js/logic.js");
+    const t = (album_key, album = "LP") => ({ album_key, album });
+    assert.deepEqual(matchTarget([t("a|lp"), t("a|lp")]), { key: "a|lp" });
+    assert.match(matchTarget([t("a|lp"), t("b|x")]).reason, /different albums/);
+    assert.match(matchTarget([t("a|", "")]).reason, /no album/);
+    assert.ok(matchTarget([]).reason);
+});
