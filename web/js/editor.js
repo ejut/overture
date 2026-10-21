@@ -34,6 +34,7 @@ const saveFolded = (on) => {
 export function editorPanel(selection, { onStaged, onApplied, toast }) {
     const el = h("aside");
     let activeTab = "metadata";
+    let lastCover = null; // the last cover change made here: {id: changeset, ids: its tracks}
     let folded = readFolded();
     let edits = {};
     let lastKey = "";
@@ -124,24 +125,37 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
         const coverBlock = () => {
             const covered = tracks.find((t) => t.tags.cover);
             const mixed = new Set(tracks.map((t) => t.tags.cover ?? null)).size > 1;
-            const edit = edits.cover;
             let src = null;
-            if (edit?.sha) {
-                src = `/api/artwork/${edit.sha}?size=128`;
-            } else if (edit?.clear || mixed) {
-                // removed, or no single image to show: the empty cover stands in
-            } else if (covered) {
-                src = `/api/tracks/${covered.id}/art?size=128`;
-            }
+            if (!mixed && covered) src = `/api/tracks/${covered.id}/art?size=256`; // mixed covers: the empty cover stands in
             // A cover can be looked up once the album is tied to a MusicBrainz release.
             const ids = new Set(tracks.map((t) => t.tags.musicbrainz_albumid || ""));
             const release = ids.size === 1 && [...ids][0] ? { id: [...ids][0] } : { reason: "Match this album on MusicBrainz first: the cover is found through its release id." };
+            // Every cover change is written at once; other edits still pending in the panel are left alone.
+            const applyCover = async (cover) => {
+                const id = await submit(tracks, errorBox, true, null, null, { cover });
+                if (id) {
+                    lastCover = { id, ids: tracks.map((t) => t.id).join() };
+                    render();
+                }
+            };
+            const undoable = lastCover?.ids === tracks.map((t) => t.id).join();
+            const undoCover = async () => {
+                errorBox.textContent = "";
+                try {
+                    await finished(await api(`/changesets/${lastCover.id}/undo`, { method: "POST" }));
+                    lastCover = null;
+                    toast("Cover change undone");
+                    await onApplied?.(tracks.map((t) => t.id));
+                } catch (err) {
+                    errorBox.textContent = err.message;
+                }
+                render();
+            };
             const findOnline = async () => {
                 errorBox.textContent = "";
                 try {
                     const found = await api(`/enrich/cover${qs({ release_id: release.id })}`, { method: "POST" });
-                    // a found cover is written at once; other edits still pending in the panel are left alone
-                    await submit(tracks, errorBox, true, null, null, { cover: { sha: found.sha } });
+                    await applyCover({ sha: found.sha });
                 } catch (err) {
                     errorBox.textContent = err.message;
                 }
@@ -154,8 +168,7 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
             const take = async (image) => {
                 try {
                     // Big PNGs bloat every file they are embedded in: fit within 1000 px and store as JPEG.
-                    edits.cover = { sha: (await upload("/artwork?max_px=1000&jpeg=true", image)).sha };
-                    render();
+                    await applyCover({ sha: (await upload("/artwork?max_px=1000&jpeg=true", image)).sha });
                 } catch (err) {
                     errorBox.textContent = err.message;
                 }
@@ -188,33 +201,8 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
                     "Search",
                 ),
                 h("button", { title: "Paste an image from the clipboard", onclick: paste }, icon("clipboard"), "Paste"),
-                h(
-                    "button",
-                    {
-                        class: "danger",
-                        title: "Remove the cover",
-                        onclick: () => {
-                            edits.cover = { clear: true };
-                            render();
-                        },
-                    },
-                    icon("trash"),
-                    "Delete",
-                ),
-                edit
-                    ? h(
-                          "button",
-                          {
-                              title: "Undo the cover change",
-                              onclick: () => {
-                                  delete edits.cover;
-                                  render();
-                              },
-                          },
-                          icon("reset"),
-                          "Undo",
-                      )
-                    : null,
+                h("button", { title: "Undo the last cover change", disabled: !undoable || undefined, onclick: undoCover }, icon("reset"), "Undo"),
+                h("button", { class: "danger", title: "Remove the cover", onclick: () => applyCover({ clear: true }) }, icon("trash"), "Delete"),
             );
             return h(
                 "div",
@@ -317,6 +305,7 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
                 spent();
             }
             await onApplied?.(tracks.map((t) => t.id));
+            return r.done ? cs.id : null;
         } catch (err) {
             errorBox.textContent = `${err.message}. The changes are staged as #${cs.id}.`;
         } finally {
