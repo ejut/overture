@@ -1,5 +1,6 @@
 import { api } from "./api.js";
 import { h } from "./dom.js";
+import { clearable } from "./clear.js";
 import { DENSITIES, getDensity, setDensity } from "./density.js";
 import { icon } from "./icons.js";
 
@@ -147,7 +148,7 @@ export function filterBar({ title, onFind }) {
         "div",
         { class: "filterbar" },
         h("strong", {}, title),
-        findBox,
+        clearable(findBox),
         pillBox,
         h("span", { class: "spacer" }),
         h("div", { class: "filter-anchor" }, button, panel),

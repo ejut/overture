@@ -129,12 +129,11 @@ aside { width: 312px; flex: none; border-left: 1px solid var(--line); overflow: 
 aside h3 { margin: 0 0 4px; font-size: 15px; font-weight: 700; }
 aside .path { color: var(--muted); font-size: 12px; margin-bottom: 4px; min-height: 17px; line-height: 1.35; }
 aside .path.mid { overflow: hidden; }
-.field { position: relative; display: grid; grid-template-columns: 78px 1fr 22px; gap: 4px; align-items: center; margin-bottom: 3px; }
+.field { position: relative; display: grid; grid-template-columns: 78px 1fr; gap: 4px; align-items: center; margin-bottom: 3px; }
 .field label { color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
 .field input { width: 100%; }
 .field input.dirty { border-color: var(--accent); background: var(--bg); }
 .field input.cleared { text-decoration: line-through; opacity: .6; }
-.field button { padding: 0; width: 20px; }
 .row.sticky { position: sticky; bottom: 0; background: var(--side); padding: 8px 0 4px; border-top: 1px solid var(--line); }
 .row { display: flex; gap: 4px; margin-top: 4px; align-items: center; }
 .err { color: var(--bad); white-space: pre-wrap; margin-top: 4px; }
@@ -271,7 +270,7 @@ aside.collapsed .aside-body { display: none; }
 
 
 /* Drop-down of values already used, under an edit-panel input */
-.values { position: absolute; left: 81px; right: 23px; top: 100%; max-height: 220px; overflow: auto; background: var(--pop); border-radius: 8px; box-shadow: var(--shadow); z-index: 20; padding: 3px; }
+.values { position: absolute; left: 81px; right: 0; top: 100%; max-height: 220px; overflow: auto; background: var(--pop); border-radius: 8px; box-shadow: var(--shadow); z-index: 20; padding: 3px; }
 .values[hidden] { display: none; }
 .values-item { display: flex; justify-content: space-between; gap: 8px; padding: 3px 8px; border-radius: 5px; cursor: pointer; }
 .values-item span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -523,3 +522,20 @@ input.switch:checked::after { transform: translateX(16px); }
 .cover-buttons button { display: flex; align-items: center; justify-content: flex-start; gap: 8px; height: 28px; padding: 0 10px; }
 .cover-buttons .ico { display: inline-flex; }
 .cover-buttons .ico svg { width: 15px; height: 15px; }
+
+/* Round ✕ inside inputs */
+.clear-x { display: none; align-items: center; justify-content: center; width: 18px; height: 18px; padding: 0; border: 0; background: none; color: var(--fg); cursor: pointer; border-radius: 50%; }
+.clear-x:hover { color: var(--accent); }
+.field .clear-x { grid-column: 2; grid-row: 1; justify-self: end; margin-right: 6px; }
+.field input { padding-right: 28px; }
+.field input:focus ~ .clear-x { display: flex; }
+.clearable { position: relative; display: inline-flex; align-items: center; min-width: 0; }
+.clearable input { padding-right: 28px; }
+.clearable .clear-x { position: absolute; right: 7px; }
+.clearable.filled input:focus + .clear-x { display: flex; }
+.clearable:has(#q:not(.open)) { display: none; }
+.filterbar .clearable { flex: 0 1 220px; min-width: 80px; }
+.filterbar .clearable .find { width: 100%; flex: 1; }
+input[type=search]::-webkit-search-cancel-button { display: none; -webkit-appearance: none; }
+.field label { grid-column: 1; grid-row: 1; }
+.field > input { grid-column: 2; grid-row: 1; }

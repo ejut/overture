@@ -1,3 +1,4 @@
+import { clearable } from "./clear.js";
 import { api, qs } from "./api.js";
 import { accountView } from "./account.js";
 import { albumView } from "./album.js";
@@ -292,6 +293,7 @@ function route() {
 // ---- header controls ------------------------------------------------------
 
 attachSuggestions(search);
+clearable(search); // after the suggestion box has been placed in the header
 
 // The search field is folded into its button until it is wanted or holds a query.
 function openSearch() {

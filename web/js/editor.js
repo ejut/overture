@@ -4,6 +4,7 @@ import { describe, finished } from "./jobs.js";
 import { loadRoots, relativePath } from "./roots.js";
 import { session } from "./session.js";
 import { icon } from "./icons.js";
+import { clearButton } from "./clear.js";
 import { toolsSection } from "./tools.js";
 import { attachValues, suggestsValues } from "./values.js";
 import { FIELDS, commonValue, buildPatches, matchTarget, splitMiddle } from "./logic.js";
@@ -241,19 +242,12 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
                 mark();
                 refreshStage();
             });
-            const clearBtn = h(
-                "button",
-                {
-                    title: "Remove this tag",
-                    onclick: () => {
-                        edits[field.key] = { clear: true };
-                        input.value = "";
-                        mark();
-                        refreshStage();
-                    },
-                },
-                "×",
-            );
+            const clearBtn = clearButton(() => {
+                edits[field.key] = { clear: true };
+                input.value = "";
+                mark();
+                refreshStage();
+            }, "Remove this tag");
             mark();
             const row = h("div", { class: "field" }, h("label", { title: field.label }, field.label), input, clearBtn);
             if (suggestsValues(field)) attachValues(input, field);
