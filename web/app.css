@@ -496,8 +496,8 @@ input.switch:checked::after { transform: translateX(16px); }
 .bars tbody tr:nth-child(even) { background: transparent; }
 
 /* Editor tabs and batch tools */
-.aside-top { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-.aside-top .aside-toggle { width: 34px; height: 34px; margin: 0; padding: 0; justify-content: center; flex: none; background: var(--input); border-radius: 10px; }
+.aside-top { display: flex; align-items: stretch; gap: 8px; margin-bottom: 8px; }
+.aside-top .aside-toggle { width: 34px; height: auto; margin: 0; padding: 0; justify-content: center; flex: none; background: var(--input); border-radius: 10px; }
 .editor-tabs { flex: 1; display: flex; }
 .editor-tabs button { flex: 1; justify-content: center; }
 .tools { padding-top: 2px; }
@@ -542,3 +542,24 @@ input.switch:checked::after { transform: translateX(16px); }
 input[type=search]::-webkit-search-cancel-button { display: none; -webkit-appearance: none; }
 .field label { grid-column: 1; grid-row: 1; }
 .field > input { grid-column: 2; grid-row: 1; }
+
+/* Inputs sit flat on their surface with a fine border; buttons are raised so the two read differently */
+:root, :root[data-scheme="light"] { --field-line: #c8c8d0; --btn: #fff; --btn-line: #d0d0d6; --btn-hover: #f0f0f4; --btn-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
+:root[data-scheme="dark"] { --field-line: #4a4a4f; --btn: #3b3b3f; --btn-line: #57575c; --btn-hover: #48484d; --btn-shadow: 0 1px 2px rgba(0, 0, 0, .45); }
+@media (prefers-color-scheme: dark) { :root:not([data-scheme]) { --field-line: #4a4a4f; --btn: #3b3b3f; --btn-line: #57575c; --btn-hover: #48484d; --btn-shadow: 0 1px 2px rgba(0, 0, 0, .45); } }
+:root[data-theme="spotify"][data-scheme="dark"] { --field-line: #4a4a4a; --btn: #333; --btn-line: #505050; --btn-hover: #404040; }
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), select, textarea,
+.panel input:not([type=checkbox]):not([type=radio]), .panel select, .setting-control input:not([type=checkbox]), .setting-control textarea {
+  background: transparent; border: 1px solid var(--field-line); border-radius: 2px;
+}
+input:not([type=checkbox]):not([type=radio]):focus, select:focus, textarea:focus { border-color: var(--accent); }
+.field input.dirty { background: transparent; }
+button { background: var(--btn); border-color: var(--btn-line); box-shadow: var(--btn-shadow); }
+button:hover:not(:disabled), .panel button:not(.primary):not(.link):hover:not(:disabled) { background: var(--btn-hover); }
+.panel button:not(.primary):not(.link) { background: var(--btn); }
+button.primary { box-shadow: var(--btn-shadow); }
+.segmented button, button.link, #searchbtn, .clear-x, .pill-x, #sidetoggle, .icon-button.filter-button:not(.on) { box-shadow: none; }
+.segmented button:not(.on), button.link, #searchbtn, .clear-x, .pill-x, #sidetoggle { background: transparent; border-color: transparent; }
+.segmented button.on { background: var(--bg); }
+.aside-top .aside-toggle { background: var(--btn); border-color: var(--btn-line); box-shadow: var(--btn-shadow); border-radius: 8px; }
+.clearable input, .field input { border-radius: 2px; }
