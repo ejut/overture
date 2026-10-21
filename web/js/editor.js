@@ -32,6 +32,7 @@ const saveFolded = (on) => {
  */
 export function editorPanel(selection, { onStaged, onApplied, toast }) {
     const el = h("aside");
+    let activeTab = "metadata";
     let folded = readFolded();
     let edits = {};
     let lastKey = "";
@@ -255,16 +256,27 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
             return row;
         });
 
+        const tab = (id, label) =>
+            h(
+                "button",
+                {
+                    role: "tab",
+                    "aria-selected": String(activeTab === id),
+                    class: activeTab === id ? "on" : "",
+                    onclick: () => {
+                        activeTab = id;
+                        render();
+                    },
+                },
+                label,
+            );
         show(
             ...[
                 h("h3", {}, tracks.length === 1 ? "1 track" : `${tracks.length} tracks`),
-                pathLine(tracks.length === 1 ? tracks[0].path : sharedFolder(tracks)),
-                coverBlock(),
-                ...rows,
-                matchButton(tracks),
-                h("div", { class: "row sticky" }, apply, stage),
-                errorBox,
-                toolsSection(tracks, { toast }),
+                h("div", { class: "segmented editor-tabs", role: "tablist" }, tab("metadata", "Metadata"), tab("tools", "Batch tools")),
+                ...(activeTab === "tools"
+                    ? [toolsSection(tracks, { toast })]
+                    : [pathLine(tracks.length === 1 ? tracks[0].path : sharedFolder(tracks)), coverBlock(), ...rows, matchButton(tracks), h("div", { class: "row sticky" }, apply, stage), errorBox]),
             ].filter(Boolean),
         );
         refreshStage();

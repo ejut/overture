@@ -204,10 +204,5 @@ export function toolsSection(tracks, { toast }) {
         body.replaceChildren(...form.els, h("div", { class: "row" }, run));
     });
 
-    return h(
-        "details",
-        { class: "tools" },
-        h("summary", {}, h("span", {}, "Batch tools"), h("span", { class: "tool-sub" }, "Stage edits for the selection")),
-        h("div", { class: "tool-card" }, picker, body, error),
-    );
+    return h("div", { class: "tools" }, picker, body, error);
 }

@@ -499,15 +499,10 @@ input.switch:checked::after { transform: translateX(16px); }
 .bars { table-layout: fixed; width: 100%; }
 .bars tbody tr:nth-child(even) { background: transparent; }
 
-/* Batch tools */
-.tools { margin-top: 12px; }
-.tools summary { cursor: pointer; list-style: none; display: flex; flex-direction: column; padding: 10px 14px; border-radius: 12px; background: var(--bg); font-weight: 600; position: relative; }
-.tools summary::-webkit-details-marker { display: none; }
-.tools summary::after { content: "›"; position: absolute; right: 14px; top: 8px; font-size: 20px; color: var(--muted); transition: transform .15s; }
-.tools[open] summary { border-radius: 12px 12px 0 0; }
-.tools[open] summary::after { transform: rotate(90deg); }
-.tool-sub { font-weight: 400; font-size: 12px; color: var(--muted); }
-.tool-card { background: var(--bg); border-radius: 0 0 12px 12px; padding: 4px 14px 14px; border-top: 1px solid var(--line); }
+/* Editor tabs and batch tools */
+.editor-tabs { display: flex; width: 100%; margin: 6px 0 10px; }
+.editor-tabs button { flex: 1; justify-content: center; }
+.tools { padding-top: 2px; }
 .tools select, .tools input:not([type=checkbox]) { width: 100%; }
 .tool-body { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
 .tool-field { display: flex; flex-direction: column; gap: 4px; }
@@ -522,5 +517,8 @@ input.switch:checked::after { transform: translateX(16px); }
 .tool-chip input:checked + span { background: var(--accent); color: #fff; }
 .tool-body .row { margin-top: 4px; }
 .tool-body .row button { width: 100%; height: 34px; border-radius: 17px; }
-.tool-card > select { margin-top: 10px; }
-.tool-card .move-options { display: flex; flex-direction: column; gap: 6px; }
+.tools .move-options { display: flex; flex-direction: column; gap: 6px; }
+
+/* Show the whole cover; never crop non-square art */
+.cover-img { object-fit: contain; }
+.album .cover-img.big:not(.none) { width: auto; height: auto; max-width: 320px; max-height: 220px; min-width: 120px; background: none; }
