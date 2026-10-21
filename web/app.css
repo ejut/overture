@@ -567,3 +567,28 @@ button.primary { box-shadow: var(--btn-shadow); }
 /* Buttons: semibold, no border (the raised fill and shadow set them apart) */
 button { font-weight: 600; border: 0; }
 button.primary, .aside-toggle { border: 0; }
+
+/* Checkboxes: drawn by hand (same look as the supplied snippet) with the theme's accent */
+input[type=checkbox]:not(.switch) {
+  -webkit-appearance: none; appearance: none; flex: none; display: inline-block; vertical-align: -0.2em;
+  width: 1.15em; height: 1.15em; margin: 0 .35em 0 0; padding: 0;
+  color: var(--muted); border: solid .06em var(--field-line); border-radius: .2em;
+  background: var(--bg) no-repeat center / 0;
+  box-shadow: 0 0.06em 0.16em -0.03em rgba(0, 0, 0, .18) inset, 0 0 0 .07em transparent inset;
+  transition: border-color .1s, background .15s, box-shadow .1s;
+  cursor: pointer;
+}
+input[type=checkbox]:not(.switch):enabled:active { background-color: var(--btn-hover); box-shadow: 0 0 0 .07em rgba(0, 0, 0, .12) inset; }
+input[type=checkbox]:not(.switch):checked {
+  background-color: var(--accent); border-color: var(--accent); background-size: .75em;
+  background-image: url('data:image/svg+xml;charset=UTF-8,<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" fill="white" viewBox="0 0 9 9"><rect x="0" y="4.3" transform="matrix(-0.707 -0.7072 0.7072 -0.707 0.5891 10.4702)" width="4.3" height="1.6"/><rect x="2.2" y="2.9" transform="matrix(-0.7071 0.7071 -0.7071 -0.7071 12.1877 2.9833)" width="6.1" height="1.7"/></svg>');
+}
+input[type=checkbox]:not(.switch):checked:enabled:active { filter: brightness(.9); }
+input[type=checkbox]:not(.switch):focus-visible { outline: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent); }
+input[type=checkbox]:not(.switch):disabled { opacity: .5; cursor: default; }
+/* accents that take dark text (dark scheme of Spotify, Ocean, Sunset) get a dark tick */
+:root[data-scheme="dark"][data-theme="spotify"] input[type=checkbox]:not(.switch):checked,
+:root[data-scheme="dark"][data-theme="ocean"] input[type=checkbox]:not(.switch):checked,
+:root[data-scheme="dark"][data-theme="sunset"] input[type=checkbox]:not(.switch):checked {
+  background-image: url('data:image/svg+xml;charset=UTF-8,<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" fill="black" viewBox="0 0 9 9"><rect x="0" y="4.3" transform="matrix(-0.707 -0.7072 0.7072 -0.707 0.5891 10.4702)" width="4.3" height="1.6"/><rect x="2.2" y="2.9" transform="matrix(-0.7071 0.7071 -0.7071 -0.7071 12.1877 2.9833)" width="6.1" height="1.7"/></svg>');
+}
