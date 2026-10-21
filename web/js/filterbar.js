@@ -1,7 +1,7 @@
 import { api } from "./api.js";
 import { h } from "./dom.js";
 import { clearable } from "./clear.js";
-import { DENSITIES, getDensity, setDensity } from "./density.js";
+import { DENSITIES, getDensity, getStripes, setDensity, setStripes } from "./density.js";
 import { icon } from "./icons.js";
 
 /** Filters of the browsing lists, kept in the page's hash (`missing=genre,date&audit=whitespace`). */
@@ -107,7 +107,7 @@ export function filterBar({ title, onFind }) {
             }, 200);
         },
     });
-    // the gear: how much air the rows get
+    // the gear: how much air the rows get, and whether they alternate in colour
     const viewPanel = h("div", { class: "filter-panel view-panel", hidden: true });
     const gear = h("button", { class: "icon-button", title: "List options", "aria-label": "List options", onclick: () => toggleView() }, icon("gear"));
     function toggleView() {
@@ -130,6 +130,12 @@ export function filterBar({ title, onFind }) {
                     }),
                     ` ${d.label}`,
                 ),
+            ),
+            h(
+                "label",
+                { class: "check filter-item stripes-option" },
+                h("input", { type: "checkbox", checked: getStripes(), onchange: (e) => setStripes(e.target.checked) }),
+                " Alternating row colors",
             ),
         );
         viewPanel.hidden = false;

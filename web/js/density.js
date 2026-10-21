@@ -29,3 +29,26 @@ export function setDensity(id) {
     }
     window.dispatchEvent(new Event("overture:density"));
 }
+
+/** Alternating row colours (instead of hairline dividers): off by default. Remembered per browser. */
+const STRIPES_KEY = "overture.stripes";
+let stripes = false;
+try {
+    stripes = localStorage.getItem(STRIPES_KEY) === "1";
+} catch {
+    /* storage unavailable: off */
+}
+const paintStripes = () => document.documentElement.classList.toggle("striped", stripes);
+paintStripes();
+
+export const getStripes = () => stripes;
+
+export function setStripes(on) {
+    stripes = on;
+    paintStripes();
+    try {
+        localStorage.setItem(STRIPES_KEY, on ? "1" : "0");
+    } catch {
+        /* the choice just does not stick */
+    }
+}
