@@ -28,7 +28,7 @@ export function albumsView(toast) {
                               class: "thumb art",
                               loading: "lazy",
                               alt: "",
-                              src: `/api/albums/art${qs({ album_key: a.album_key, size: 96 })}`,
+                              src: `/api/albums/art${qs({ album_key: a.album_key, size: 128 })}`,
                           })
                         : h("div", { class: "thumb art none" }, "♪"),
             },
