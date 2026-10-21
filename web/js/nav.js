@@ -87,6 +87,7 @@ export function renderSidebar(el, canWrite, active, badges = {}) {
             badges[i.badge] > 0 ? h("span", { class: "count-badge" }, String(badges[i.badge])) : null,
         );
     el.replaceChildren(
+        ...el.querySelectorAll("#sidetoggle"), // the fold button stays at the top
         ...visibleNav(canWrite).map((entry) => {
             if (!entry.items)
                 return h(

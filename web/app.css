@@ -666,3 +666,8 @@ html.striped .pane .list .grid tbody tr.spacer td { background: none; }
 html.striped .pane .list .grid tbody tr:hover td { background: var(--hover); }
 html.striped .pane .list .grid tbody tr.sel td, html.striped .pane .list .grid tbody tr.sel:hover td { background: var(--sel); }
 .stripes-option { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+
+/* The fold button sits at the top of the sidebar */
+#side #sidetoggle { align-self: flex-start; margin: 0 0 4px 0; padding: 5px 8px; }
+#side.folded #sidetoggle { align-self: center; }
+#side #sidetoggle .ico { color: var(--muted); margin: 0; }
