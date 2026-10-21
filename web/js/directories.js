@@ -1,6 +1,7 @@
 import { api, qs } from "./api.js";
 import { h } from "./dom.js";
 import { filterBar, filterQuery, isFiltered, withFilters } from "./filterbar.js";
+import { icon } from "./icons.js";
 import { ancestors, buildTree } from "./logic.js";
 import { tracksView } from "./tracks.js";
 
@@ -35,7 +36,7 @@ export function directoriesView({ path, sort, dir }, selection, toast) {
             ? h(
                   "button",
                   {
-                      class: "twist",
+                      class: `twist${isOpen ? " open" : ""}`,
                       "aria-label": isOpen ? "Collapse" : "Expand",
                       onclick: (e) => {
                           e.stopPropagation();
@@ -43,7 +44,7 @@ export function directoriesView({ path, sort, dir }, selection, toast) {
                           draw();
                       },
                   },
-                  isOpen ? "▾" : "▸",
+                  icon("chevron"),
               )
             : h("span", { class: "twist" });
         const item = h(
@@ -62,8 +63,9 @@ export function directoriesView({ path, sort, dir }, selection, toast) {
                 },
             },
             toggle,
+            h("span", { class: "folder-ico" }, icon("directories")),
             h("span", { class: "name" }, n.name),
-            h("span", { class: "muted count" }, n.count.toLocaleString()),
+            h("span", { class: "count" }, n.count.toLocaleString()),
         );
         return [item, ...(isOpen ? n.children.flatMap((c) => row(c, depth + 1)) : [])];
     }

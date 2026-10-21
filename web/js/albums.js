@@ -8,7 +8,7 @@ import { loadRoots, relativePath } from "./roots.js";
 
 export function albumsView(toast) {
     const g = grid({
-        rowHeight: 40,
+        rowHeight: 56,
         empty: isFiltered() ? "No albums match the filter." : "No albums yet.",
         onError: (err) => toast(err.message, true),
         fetch: async (cursor) => {
@@ -21,34 +21,33 @@ export function albumsView(toast) {
         columns: [
             {
                 label: "",
-                width: "44px",
+                width: "64px",
                 cell: (a) =>
                     a.cover
                         ? h("img", {
-                              class: "thumb",
+                              class: "thumb art",
                               loading: "lazy",
                               alt: "",
-                              src: `/api/albums/art${qs({ album_key: a.album_key, size: 64 })}`,
+                              src: `/api/albums/art${qs({ album_key: a.album_key, size: 96 })}`,
                           })
-                        : "",
+                        : h("div", { class: "thumb art none" }, "♪"),
             },
-            { label: "Album", width: "34%", cell: (a) => a.album || "(no album)" },
-            { label: "Album artist", width: "26%", cell: (a) => a.album_artist },
             {
-                label: "Tracks",
-                width: "56px",
-                cls: "num",
-                cell: (a) => a.track_count,
+                label: "Album",
+                width: "46%",
+                cell: (a) => h("div", { class: "two-line" }, h("div", { class: "main" }, a.album || "(no album)"), h("div", { class: "sub muted" }, a.album_artist || "")),
             },
+            { label: "Tracks", width: "72px", cls: "num", cell: (a) => a.track_count },
             { label: "Folder", cls: "muted", cell: (a) => relativePath(a.folder) },
             {
                 label: "",
-                width: "70px",
+                width: "104px",
                 cell: (a) =>
                     session.canWrite
                         ? h(
                               "button",
                               {
+                                  class: "row-action",
                                   onclick: (e) => {
                                       e.stopPropagation();
                                       openMatch(a.album_key, { toast });
