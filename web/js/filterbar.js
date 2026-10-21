@@ -125,7 +125,7 @@ export function filterBar({ title, onFind }) {
                         checked: d.id === getDensity(),
                         onchange: () => {
                             setDensity(d.id);
-                            closeView();
+                            // closeView();
                         },
                     }),
                     ` ${d.label}`,
@@ -254,7 +254,7 @@ export function filterBar({ title, onFind }) {
                 pillBox.replaceWith(next);
                 pillBox = next;
             })
-            .catch(() => {});
+            .catch(() => { });
 
     return {
         el: bar,

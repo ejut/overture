@@ -55,7 +55,6 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
                 },
             },
             folded ? "«" : "»",
-            folded && selection.size ? h("span", { class: "aside-count" }, String(selection.size)) : null,
         );
         el.classList.toggle("collapsed", folded);
         // with tabs, the fold arrow joins them on the left of one row

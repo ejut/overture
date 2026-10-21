@@ -262,7 +262,7 @@ a.cell-link:hover { color: var(--accent); text-decoration: underline; }
 .filterbar .find { width: 220px; min-width: 80px; flex: 0 1 220px; border-radius: 12px; padding-left: 12px; }
 
 /* The edit panel can be folded away to a thin strip */
-.aside-toggle { background: transparent; display: flex; align-items: center; justify-content: space-between; width: 100%; margin-bottom: 4px; font-size: 14px; line-height: 1; }
+.aside-toggle { background: transparent; display: flex; align-items: center; justify-content: space-between; width: 100%; height: 24px; margin-bottom: 4px; font-size: 14px; line-height: 1; }
 .aside-count { font-size: 11px; color: var(--muted); }
 aside.collapsed { width: 36px; padding: 4px 3px; overflow: hidden; }
 aside.collapsed .aside-body { display: none; }
@@ -455,7 +455,7 @@ input.switch:checked::after { transform: translateX(16px); }
 @media (max-width: 800px) { .audit-list { width: auto; max-height: 40%; border-right: 0; } }
 .page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .page.matches-page .page-head { max-width: none; }
-.big { height: 36px; padding: 0 22px; font-size: 14px; border-radius: 18px; margin-top: 18px; flex: none; }
+.big { height: 36px; padding: 0 0px; font-size: 14px; border-radius: 18px; margin-top: 18px; flex: none; }
 .table-tools { display: flex; gap: 6px; margin: 0 0 8px; }
 
 /* Changes, Overview, Jobs, Trash, sign-in */
@@ -496,8 +496,8 @@ input.switch:checked::after { transform: translateX(16px); }
 .bars tbody tr:nth-child(even) { background: transparent; }
 
 /* Editor tabs and batch tools */
-.aside-top { display: flex; align-items: stretch; gap: 8px; margin-bottom: 8px; }
-.aside-top .aside-toggle { width: 34px; height: auto; margin: 0; padding: 0; justify-content: center; flex: none; background: var(--input); border-radius: 10px; }
+.aside-top { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.aside-top .aside-toggle { width: 34px; height: 28px; margin: 0; padding: 0; justify-content: center; flex: none; background: var(--input); border-radius: 10px; box-shadow: none; }
 .editor-tabs { flex: 1; display: flex; }
 .editor-tabs button { flex: 1; justify-content: center; }
 .tools { padding-top: 2px; }
@@ -561,7 +561,7 @@ button.primary { box-shadow: var(--btn-shadow); }
 .segmented button, button.link, #searchbtn, .clear-x, .pill-x, #sidetoggle, .icon-button.filter-button:not(.on) { box-shadow: none; }
 .segmented button:not(.on), button.link, #searchbtn, .clear-x, .pill-x, #sidetoggle { background: transparent; border-color: transparent; }
 .segmented button.on { background: var(--bg); }
-.aside-top .aside-toggle { background: var(--btn); border-color: var(--btn-line); box-shadow: var(--btn-shadow); border-radius: 8px; }
+.aside-top .aside-toggle { background: var(--btn); border-color: var(--btn-line); box-shadow: none; border-radius: 8px; }
 .clearable input, .field input { border-radius: 2px; }
 
 /* Buttons: semibold, no border (the raised fill and shadow set them apart) */
