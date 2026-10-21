@@ -38,7 +38,7 @@ try {
 } catch {
     /* storage unavailable: off */
 }
-const paintStripes = () => document.documentElement.classList.toggle("striped", stripes);
+const paintStripes = () => globalThis.document?.documentElement.classList.toggle("striped", stripes);
 paintStripes();
 
 export const getStripes = () => stripes;
