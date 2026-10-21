@@ -2,6 +2,7 @@ import { api, qs } from "./api.js";
 import { filterBar, filterQuery, isFiltered } from "./filterbar.js";
 import { h } from "./dom.js";
 import { grid } from "./grid.js";
+import { icon } from "./icons.js";
 
 /** Main artists with album and track counts; a row opens that artist's albums. */
 export function artistsView(toast) {

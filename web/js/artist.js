@@ -34,14 +34,12 @@ async function loadArtistInfo(artistKey, facts, links, setName) {
 /** One artist: a hero with what MusicBrainz knows, then their albums as covers. */
 export function artistView(toast, artistKey) {
     const name = h("h1", { class: "album-title" }, "…");
-    const avatar = h("div", { class: "avatar" });
     const stats = h("div", { class: "muted" });
     const facts = h("div", { class: "artist-facts muted" }, "Loading artist information…");
     const links = h("div", { class: "artist-links" });
     const tiles = h("div", { class: "tiles" });
     const setName = (text) => {
         name.textContent = text;
-        avatar.textContent = [...text.replace(/^the\s+/i, "")][0]?.toUpperCase() ?? "?";
     };
 
     async function load() {
@@ -87,7 +85,7 @@ export function artistView(toast, artistKey) {
         "div",
         { class: "list album artist-page" },
         h("a", { class: "crumb", href: "#/artists" }, "‹ Artists"),
-        h("div", { class: "album-hero" }, avatar, h("div", { class: "album-meta" }, h("div", { class: "eyebrow" }, "Artist"), name, stats, facts, links)),
+        h("div", { class: "album-hero" }, h("div", { class: "album-meta" }, h("div", { class: "eyebrow" }, "Artist"), name, stats, facts, links)),
         tiles,
     );
     return {
