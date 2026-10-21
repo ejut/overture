@@ -46,7 +46,7 @@ header, footer { display: flex; align-items: center; gap: 8px; padding: 6px 12px
 header { position: relative; border-bottom: 1px solid var(--line); }
 footer { border-top: 1px solid var(--line); min-height: 24px; padding-top: 3px; padding-bottom: 3px; font-size: 12px; color: var(--muted); }
 footer.error { color: var(--bad); }
-.brand { font-size: 15px; font-weight: 700; letter-spacing: -.01em; color: var(--accent); }
+.brand { font-size: 28px; font-weight: 700; letter-spacing: -.01em; color: var(--accent); }
 .spacer { flex: 1; }
 #shell { flex: 1; display: flex; min-height: 0; }
 main { flex: 1; display: flex; min-height: 0; min-width: 0; }
@@ -58,9 +58,6 @@ input, select, button {
 input, select { border-color: transparent; }
 input:focus, select:focus, button:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 0; border-color: var(--accent); }
 input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
-#q { width: 260px; display: none; border-radius: 12px; padding-left: 12px; }
-#q.open { display: inline-block; }
-#searchbtn { display: inline-flex; align-items: center; padding: 3px 7px; border-color: transparent; background: transparent; color: var(--muted); }
 button { cursor: pointer; border-color: transparent; background: var(--input); }
 button:hover:not(:disabled) { background: var(--hover); }
 button:disabled { opacity: .5; cursor: default; }
@@ -179,7 +176,7 @@ aside .path.mid { overflow: hidden; }
   #side { width: auto; max-height: 30%; border-right: 0; border-bottom: 1px solid var(--line); }
   main { flex-direction: column; }
   aside { width: auto; max-height: 45%; border-left: 0; border-top: 1px solid var(--line); }
-  #q { width: 110px; }
+  #searchbox { max-width: none; }
   .brand { display: none; }
   .cs-list { width: 140px; }
 }
@@ -542,7 +539,6 @@ button.big { height: 36px; padding: 0 18px; font-size: 14px; border-radius: 18px
 .clearable input { padding-right: 28px; }
 .clearable .clear-x { position: absolute; right: 7px; }
 .clearable.filled input:focus + .clear-x { display: flex; }
-.clearable:has(#q:not(.open)) { display: none; }
 .filterbar .clearable { flex: 0 1 220px; min-width: 80px; }
 .filterbar .clearable .find { width: 100%; flex: 1; }
 input[type=search]::-webkit-search-cancel-button { display: none; -webkit-appearance: none; }
@@ -564,8 +560,8 @@ button { background: var(--btn); border-color: var(--btn-line); box-shadow: var(
 button:hover:not(:disabled), .panel button:not(.primary):not(.link):hover:not(:disabled) { background: var(--btn-hover); }
 .panel button:not(.primary):not(.link) { background: var(--btn); }
 button.primary { box-shadow: var(--btn-shadow); }
-.segmented button, button.link, #searchbtn, .clear-x, .pill-x, #sidetoggle, .icon-button.filter-button:not(.on) { box-shadow: none; }
-.segmented button:not(.on), button.link, #searchbtn, .clear-x, .pill-x, #sidetoggle { background: transparent; border-color: transparent; }
+.segmented button, button.link, .clear-x, .pill-x, #sidetoggle, .icon-button.filter-button:not(.on) { box-shadow: none; }
+.segmented button:not(.on), button.link, .clear-x, .pill-x, #sidetoggle { background: transparent; border-color: transparent; }
 .segmented button.on { background: var(--bg); }
 .aside-top .aside-toggle { background: var(--btn); border-color: var(--btn-line); box-shadow: none; border-radius: 8px; }
 .clearable input, .field input { border-radius: 2px; }
@@ -676,3 +672,16 @@ html.striped .pane .list .grid tbody tr.sel td, html.striped .pane .list .grid t
 /* The fold button sits at the top of the sidebar */
 #side #sidetoggle { align-self: flex-start; margin: 0 0 4px 0; padding: 5px 8px; }
 #side #sidetoggle .ico { color: var(--muted); margin: 0; }
+
+/* The search bar: centred in the header, always visible, with its icon inside */
+header { position: relative; }
+#searchbox { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, calc(100% - 520px)); display: flex; align-items: center; }
+#searchbox > .clearable { flex: 1; }
+#searchbox > .ico { position: absolute; left: 12px; z-index: 1; display: inline-flex; color: var(--muted); pointer-events: none; }
+#searchbox > .ico svg { width: 15px; height: 15px; }
+#q { width: 100%; height: 34px; border-radius: 17px; padding: 0 36px 0 38px; font-size: 14px; }
+#searchbox .clearable { width: 100%; }
+#searchbox .clearable .clear-x { right: 12px; }
+#suggest { left: 0; right: 0; width: auto; max-width: none; top: calc(100% + 6px); }
+header #job { margin-left: auto; }
+@media (max-width: 800px) { #searchbox { position: static; transform: none; width: auto; flex: 1; } }

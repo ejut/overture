@@ -33,8 +33,7 @@ const main = document.getElementById("main");
 const statusBar = document.getElementById("status");
 const search = document.getElementById("q");
 const side = document.getElementById("side");
-const searchButton = document.getElementById("searchbtn");
-searchButton.append(icon("search"));
+document.getElementById("searchbox").prepend(icon("search"));
 const sideToggle = document.getElementById("sidetoggle");
 sideToggle.append(icon("sidebar"));
 sidebarFold(side, sideToggle);
@@ -295,15 +294,6 @@ function route() {
 attachSuggestions(search);
 clearable(search); // after the suggestion box has been placed in the header
 
-// The search field is folded into its button until it is wanted or holds a query.
-function openSearch() {
-    search.classList.add("open");
-    search.focus();
-}
-searchButton.addEventListener("mousedown", (e) => e.preventDefault()); // keep focus so the blur handler does not undo the click
-searchButton.addEventListener("click", () => (search.classList.contains("open") && !search.value ? search.classList.remove("open") : openSearch()));
-search.addEventListener("blur", () => !search.value && search.classList.remove("open"));
-
 document.addEventListener("keydown", (e) => {
     if (document.body.dataset.mode !== "app") return;
     const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement;
@@ -313,7 +303,7 @@ document.addEventListener("keydown", (e) => {
         view.selectAll();
     } else if (!typing && e.key === "/") {
         e.preventDefault();
-        openSearch();
+        search.focus();
     }
 });
 

@@ -18,16 +18,16 @@ try {
 <body>
 <header>
   <strong class="brand">Overture</strong>
-  <span class="spacer"></span>
+  <div id="searchbox">
+    <input id="q" type="search" placeholder="Search…  artist:  year:  has:cover" autocomplete="off" spellcheck="false"
+      title="Words match title, artist, album and path. Also: artist:x album:&quot;ok computer&quot; title: albumartist: path: · year:1997 year:1990..1999 · genre:rock format:flac · has:cover missing:genre · -genre:rock to exclude">
+  </div>
   <span id="job"></span>
-  <input id="q" type="search" placeholder="Search…  artist:  year:  has:cover" autocomplete="off" spellcheck="false"
-    title="Words match title, artist, album and path. Also: artist:x album:&quot;ok computer&quot; title: albumartist: path: · year:1997 year:1990..1999 · genre:rock format:flac · has:cover missing:genre · -genre:rock to exclude">
-  <button id="searchbtn" title="Search (/)" aria-label="Search"></button>
 </header>
 <div id="shell">
   <nav id="side"><button id="sidetoggle" aria-label="Collapse the sidebar"></button></nav>
   <main id="main"></main>
-</div>
+  </div>
 <footer id="status"></footer>
 <script type="module" src="js/app.js"></script>
 </body>
