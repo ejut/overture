@@ -496,8 +496,11 @@ input.switch:checked::after { transform: translateX(16px); }
 .bars tbody tr:nth-child(even) { background: transparent; }
 
 /* Editor tabs and batch tools */
-.editor-tabs { display: flex; width: 100%; margin: 6px 0 10px; }
-.editor-tabs button { flex: 1; justify-content: center; }
+.aside-top { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.aside-top .aside-toggle { width: 30px; height: 30px; margin: 0; padding: 0; justify-content: center; flex: none; }
+.aside-sep { width: 1px; height: 20px; background: color-mix(in srgb, var(--muted) 55%, transparent); flex: none; margin: 0 4px; }
+.aside-top button[role=tab] { flex: 1; height: 30px; border-radius: 8px; background: var(--input); justify-content: center; }
+.aside-top button[role=tab].on { background: var(--bg); box-shadow: 0 1px 3px rgba(0, 0, 0, .2); font-weight: 600; }
 .tools { padding-top: 2px; }
 .tools select, .tools input:not([type=checkbox]) { width: 100%; }
 .tool-body { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }

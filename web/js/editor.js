@@ -40,7 +40,7 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
     let lastKey = "";
 
     // Every state of the panel gets the fold arrow on top; folded, only the arrow (and a count) remains.
-    function show(...kids) {
+    function show(tabs, ...kids) {
         const toggle = h(
             "button",
             {
@@ -58,7 +58,8 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
             folded && selection.size ? h("span", { class: "aside-count" }, String(selection.size)) : null,
         );
         el.classList.toggle("collapsed", folded);
-        el.replaceChildren(toggle, h("div", { class: "aside-body" }, ...kids));
+        // with tabs, the fold arrow joins them on the left of one row
+        el.replaceChildren(tabs && !folded ? h("div", { class: "aside-top" }, toggle, h("span", { class: "aside-sep" }), ...tabs) : toggle, h("div", { class: "aside-body" }, ...kids));
     }
 
     function render() {
@@ -68,11 +69,11 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
         lastKey = key;
 
         if (!session.canWrite) {
-            show(h("div", { class: "muted" }, "Read-only account: ask an administrator for edit access."));
+            show(null, h("div", { class: "muted" }, "Read-only account: ask an administrator for edit access."));
             return;
         }
         if (!tracks.length) {
-            show(h("div", { class: "muted" }, "Select tracks to edit them. Shift-click selects a range, Ctrl/⌘-click adds."));
+            show(null, h("div", { class: "muted" }, "Select tracks to edit them. Shift-click selects a range, Ctrl/⌘-click adds."));
             return;
         }
 
@@ -257,9 +258,9 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
                 label,
             );
         show(
+            [tab("metadata", "Metadata"), tab("tools", "Batch tools")],
             ...[
                 h("h3", {}, tracks.length === 1 ? "1 track" : `${tracks.length} tracks`),
-                h("div", { class: "segmented editor-tabs", role: "tablist" }, tab("metadata", "Metadata"), tab("tools", "Batch tools")),
                 ...(activeTab === "tools"
                     ? [toolsSection(tracks, { toast })]
                     : [pathLine(tracks.length === 1 ? tracks[0].path : sharedFolder(tracks)), coverBlock(), ...rows, matchButton(tracks), h("div", { class: "row sticky" }, apply, stage), errorBox]),
