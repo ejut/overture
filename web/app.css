@@ -358,13 +358,10 @@ input.switch:checked::after { transform: translateX(16px); }
 .panel .grid th:first-child, .panel .grid td:first-child, .modal-body .grid th:first-child, .modal-body .grid td:first-child { padding-left: 8px; }
 .modal-body .stale { opacity: .45; transition: opacity .15s; pointer-events: none; }
 
-/* Cover block: the image with its buttons spread across its width beneath it, the caption to its right */
+/* Cover block: the image with its buttons spread across its width beneath it, the labelled buttons to its right */
 .cover { height: auto; align-items: flex-start; }
 .cover-art { width: 120px; flex: none; display: flex; flex-direction: column; gap: 6px; }
 .cover .cover-img { width: 120px; height: 120px; }
-.cover-buttons { margin: 0; justify-content: space-between; flex-wrap: nowrap; gap: 4px; }
-.cover-buttons .icon-button { flex: 1; min-width: 0; padding: 0; }
-.cover-caption { flex: 1; min-width: 0; }
 .icon-button { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; padding: 0 7px; }
 .icon-button .ico { display: inline-flex; }
 .icon-button .ico svg { width: 15px; height: 15px; }
@@ -522,3 +519,7 @@ input.switch:checked::after { transform: translateX(16px); }
 /* Show the whole cover; never crop non-square art */
 .cover-img { object-fit: contain; }
 .album .cover-img.big:not(.none) { width: auto; height: auto; max-width: 320px; max-height: 220px; min-width: 120px; background: none; }
+.cover-buttons { flex: 1; min-width: 0; margin: 0; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 4px; }
+.cover-buttons button { display: flex; align-items: center; justify-content: flex-start; gap: 8px; height: 28px; padding: 0 10px; }
+.cover-buttons .ico { display: inline-flex; }
+.cover-buttons .ico svg { width: 15px; height: 15px; }

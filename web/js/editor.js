@@ -125,14 +125,10 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
             const mixed = new Set(tracks.map((t) => t.tags.cover ?? null)).size > 1;
             const edit = edits.cover;
             let src = null;
-            let caption = "";
             if (edit?.sha) {
                 src = `/api/artwork/${edit.sha}?size=128`;
-                caption = "New cover (applied when you stage)";
-            } else if (edit?.clear) {
-                caption = "Cover will be removed";
-            } else if (mixed) {
-                caption = "Covers differ across the selection"; // no single image to show: the empty cover stands in
+            } else if (edit?.clear || mixed) {
+                // removed, or no single image to show: the empty cover stands in
             } else if (covered) {
                 src = `/api/tracks/${covered.id}/art?size=128`;
             }
@@ -154,68 +150,76 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
                 accept: "image/jpeg,image/png",
                 style: "display:none",
             });
-            file.addEventListener("change", async () => {
-                if (!file.files[0]) return;
+            const take = async (image) => {
                 try {
                     // Big PNGs bloat every file they are embedded in: fit within 1000 px and store as JPEG.
-                    const query = "?max_px=1000&jpeg=true";
-                    edits.cover = {
-                        sha: (await upload(`/artwork${query}`, file.files[0])).sha,
-                    };
+                    edits.cover = { sha: (await upload("/artwork?max_px=1000&jpeg=true", image)).sha };
                     render();
                 } catch (err) {
                     errorBox.textContent = err.message;
                 }
-            });
+            };
+            file.addEventListener("change", () => file.files[0] && take(file.files[0]));
+            const paste = async () => {
+                errorBox.textContent = "";
+                try {
+                    for (const item of await navigator.clipboard.read()) {
+                        const type = item.types.find((t) => t === "image/png" || t === "image/jpeg");
+                        if (type) return take(await item.getType(type));
+                    }
+                    errorBox.textContent = "There is no PNG or JPEG image on the clipboard.";
+                } catch {
+                    errorBox.textContent = "The browser did not let Overture read the clipboard. Allow clipboard access (it needs https or localhost) and try again.";
+                }
+            };
             const buttons = h(
                 "div",
                 { class: "row cover-buttons" },
-                h("button", { class: "icon-button", title: "Upload an image", "aria-label": "Upload an image", onclick: () => file.click() }, icon("upload")),
+                h("button", { title: "Upload an image", onclick: () => file.click() }, icon("upload"), "Upload"),
                 h(
                     "button",
                     {
-                        class: "icon-button",
                         title: release.id ? "Search for this release's front cover on the Cover Art Archive" : release.reason,
-                        "aria-label": "Search for a cover online",
                         disabled: !release.id || undefined,
                         onclick: findOnline,
                     },
                     icon("search"),
+                    "Search",
                 ),
+                h("button", { title: "Paste an image from the clipboard", onclick: paste }, icon("clipboard"), "Paste"),
                 h(
                     "button",
                     {
-                        class: "icon-button danger",
+                        class: "danger",
                         title: "Remove the cover",
-                        "aria-label": "Remove the cover",
                         onclick: () => {
                             edits.cover = { clear: true };
                             render();
                         },
                     },
                     icon("trash"),
+                    "Delete",
                 ),
                 edit
                     ? h(
                           "button",
                           {
-                              class: "icon-button",
                               title: "Undo the cover change",
-                              "aria-label": "Undo the cover change",
                               onclick: () => {
                                   delete edits.cover;
                                   render();
                               },
                           },
                           icon("reset"),
+                          "Undo",
                       )
                     : null,
             );
             return h(
                 "div",
                 { class: "cover" },
-                h("div", { class: "cover-art" }, src ? h("img", { src, class: "cover-img", alt: "cover" }) : h("div", { class: "cover-img none" }, "♪"), buttons, file),
-                h("div", { class: "muted cover-caption" }, caption),
+                h("div", { class: "cover-art" }, src ? h("img", { src, class: "cover-img", alt: "cover" }) : h("div", { class: "cover-img none" }, "♪"), file),
+                buttons,
             );
         };
 
