@@ -638,11 +638,6 @@ button.danger-fill:hover:not(:disabled) { background: var(--bad); filter: bright
 .two-line .sub { font-size: 12px; }
 .row-action { height: 26px; padding: 0 14px; font-size: 12px; border-radius: 13px; opacity: 0; transition: opacity .12s; }
 tr:hover .row-action, tr.sel .row-action, .row-action:focus-visible { opacity: 1; }
-.with-avatar { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.with-avatar .main { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
-.avatar { flex: none; width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; color: hsl(var(--hue) 70% 78%); background: hsl(var(--hue) 40% 24%); }
-:root[data-scheme="light"] .avatar { color: hsl(var(--hue) 55% 32%); background: hsl(var(--hue) 75% 90%); }
-@media (prefers-color-scheme: light) { :root:not([data-scheme]) .avatar { color: hsl(var(--hue) 55% 32%); background: hsl(var(--hue) 75% 90%); } }
 .grid td.chev { color: var(--muted); text-align: right; }
 .grid td.chev .ico { display: inline-flex; }
 .grid tr:hover td.chev { color: var(--fg); }
@@ -674,7 +669,7 @@ html.striped .pane .list .grid tbody tr.sel td, html.striped .pane .list .grid t
 #side #sidetoggle .ico { color: var(--muted); margin: 0; }
 
 /* The search bar: centred in the header, always visible, with its icon inside */
-header { position: relative; }
+header { position: relative; z-index: 30; } /* above the lists' frozen bars, so the suggestions are not covered */
 #searchbox { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, calc(100% - 520px)); display: flex; align-items: center; }
 #searchbox > .clearable { flex: 1; }
 #searchbox > .ico { position: absolute; left: 12px; z-index: 1; display: inline-flex; color: var(--muted); pointer-events: none; }
@@ -685,3 +680,4 @@ header { position: relative; }
 #suggest { left: 0; right: 0; width: auto; max-width: none; top: calc(100% + 6px); }
 header #job { margin-left: auto; }
 @media (max-width: 800px) { #searchbox { position: static; transform: none; width: auto; flex: 1; } }
+.grid td > .main { font-weight: 600; }
