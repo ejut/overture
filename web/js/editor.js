@@ -59,7 +59,10 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
         );
         el.classList.toggle("collapsed", folded);
         // with tabs, the fold arrow joins them on the left of one row
-        el.replaceChildren(tabs && !folded ? h("div", { class: "aside-top" }, toggle, h("span", { class: "aside-sep" }), ...tabs) : toggle, h("div", { class: "aside-body" }, ...kids));
+        el.replaceChildren(
+            tabs && !folded ? h("div", { class: "aside-top" }, toggle, h("div", { class: "segmented editor-tabs", role: "tablist" }, ...tabs)) : toggle,
+            h("div", { class: "aside-body" }, ...kids),
+        );
     }
 
     function render() {
