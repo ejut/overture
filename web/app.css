@@ -592,3 +592,17 @@ input[type=checkbox]:not(.switch):disabled { opacity: .5; cursor: default; }
 :root[data-scheme="dark"][data-theme="sunset"] input[type=checkbox]:not(.switch):checked {
   background-image: url('data:image/svg+xml;charset=UTF-8,<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" fill="black" viewBox="0 0 9 9"><rect x="0" y="4.3" transform="matrix(-0.707 -0.7072 0.7072 -0.707 0.5891 10.4702)" width="4.3" height="1.6"/><rect x="2.2" y="2.9" transform="matrix(-0.7071 0.7071 -0.7071 -0.7071 12.1877 2.9833)" width="6.1" height="1.7"/></svg>');
 }
+
+/* Confirm dialogs */
+.modal-card.small { width: 420px; }
+.modal-card.small .modal-body { min-height: 0; padding-top: 8px; padding-bottom: 16px; }
+.confirm-body { display: flex; gap: 14px; align-items: flex-start; }
+.confirm-icon { flex: none; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+.confirm-body.danger .confirm-icon { background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad); }
+.confirm-icon svg { width: 18px; height: 18px; }
+.confirm-message { margin: 2px 0 6px; font-size: 14px; line-height: 1.4; }
+.confirm-detail { margin: 0; }
+.confirm-body .tool-field { margin-top: 10px; }
+.confirm-body input { width: 100%; }
+button.danger-fill { background: var(--bad); color: #fff; }
+button.danger-fill:hover:not(:disabled) { background: var(--bad); filter: brightness(1.1); }

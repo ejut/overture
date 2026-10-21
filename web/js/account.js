@@ -1,5 +1,6 @@
 import { api } from "./api.js";
 import { h } from "./dom.js";
+import { confirmDialog, promptDialog } from "./confirm.js";
 import { session } from "./session.js";
 
 /** Your account, and (for administrators) user management. */
@@ -87,7 +88,14 @@ export function accountView({ toast, onSignOut }) {
                         "button",
                         {
                             onclick: act(async () => {
-                                const pw = prompt(`New password for ${u.username} (8+ characters). They will be signed out everywhere.`);
+                                const pw = await promptDialog({
+                                    title: "Reset password",
+                                    message: `Choose a new password for ${u.username}. They will be signed out everywhere.`,
+                                    label: "New password",
+                                    type: "password",
+                                    confirmLabel: "Reset password",
+                                    minLength: 8,
+                                });
                                 if (pw)
                                     await api(`/users/${u.id}`, {
                                         method: "PATCH",
@@ -105,7 +113,8 @@ export function accountView({ toast, onSignOut }) {
                               {
                                   class: "danger",
                                   onclick: act(async () => {
-                                      if (confirm(`Delete user ${u.username}?`)) await api(`/users/${u.id}`, { method: "DELETE" });
+                                      if (await confirmDialog({ title: "Delete user?", message: `${u.username} will no longer be able to sign in.`, confirmLabel: "Delete user", danger: true }))
+                                          await api(`/users/${u.id}`, { method: "DELETE" });
                                   }),
                               },
                               "Delete",

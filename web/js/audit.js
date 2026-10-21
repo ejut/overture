@@ -1,5 +1,6 @@
 import { api, qs } from "./api.js";
 import { h } from "./dom.js";
+import { confirmDialog } from "./confirm.js";
 import { session } from "./session.js";
 
 const PAGE = 100;
@@ -126,7 +127,15 @@ export function auditView(selectedCheck, { toast, jobs }) {
                               class: "primary",
                               title: "For every group, keep the suggested copy and move the others to the trash",
                               onclick: guard(async () => {
-                                  if (!confirm(`Keep the suggested copy of all ${check.total} duplicate groups and move the other copies to the trash? You can restore them from the Trash tab.`))
+                                  if (
+                                      !(await confirmDialog({
+                                          title: "Trash the other copies?",
+                                          message: `In all ${check.total} duplicate groups the suggested copy is kept and the other copies are moved to the trash.`,
+                                          detail: "You can restore them from the Trash page.",
+                                          confirmLabel: "Keep suggested, trash the rest",
+                                          danger: true,
+                                      }))
+                                  )
                                       return;
                                   const out = await api("/duplicates/resolve-all", { method: "POST" });
                                   toast(`Moved ${out.moved} file${out.moved === 1 ? "" : "s"} to the trash${out.errors.length ? `; ${out.errors.length} failed` : ""}`, out.errors.length > 0);

@@ -1,5 +1,6 @@
 import { api, qs } from "./api.js";
 import { h } from "./dom.js";
+import { confirmDialog } from "./confirm.js";
 import { session } from "./session.js";
 import { CHANGE_BUCKETS, baseName, bucketOf, dirName, describeValue, splitMiddle, splitPathMiddle } from "./logic.js";
 
@@ -101,7 +102,15 @@ export function changesView(selectedId, { toast, jobs, bucket }) {
             }
         };
         const discard = async () => {
-            if (!confirm(`Discard changeset #${cs.id}?`)) return;
+            if (
+                !(await confirmDialog({
+                    title: "Discard changeset?",
+                    message: `“${cs.label || `Changeset #${cs.id}`}” (#${cs.id}) will be removed. Nothing has been written to your files, so nothing else changes.`,
+                    confirmLabel: "Discard",
+                    danger: true,
+                }))
+            )
+                return;
             try {
                 await api(`/changesets/${cs.id}`, { method: "DELETE" });
                 current = null;

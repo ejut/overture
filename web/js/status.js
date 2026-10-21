@@ -1,5 +1,6 @@
 import { api } from "./api.js";
 import { h } from "./dom.js";
+import { confirmDialog } from "./confirm.js";
 
 const when = (iso) => (iso ? new Date(`${iso}Z`).toLocaleString() : "never");
 
@@ -84,8 +85,13 @@ export function statusView({ toast, jobs }) {
                                     "button",
                                     {
                                         title: "Read every file again, even ones that look unchanged. Needed after an upgrade that records new information; slow on a big library.",
-                                        onclick: () =>
-                                            confirm("Re-read every file in the library? This can take a long time on a large library.") && start("/jobs/scan?full=true", "Full rescan started"),
+                                        onclick: async () =>
+                                            (await confirmDialog({
+                                                title: "Re-read every file?",
+                                                message: "Every file in the library is read again, even ones that look unchanged.",
+                                                detail: "This can take a long time on a large library. You can keep working while it runs.",
+                                                confirmLabel: "Start full rescan",
+                                            })) && start("/jobs/scan?full=true", "Full rescan started"),
                                     },
                                     "Full rescan",
                                 ),

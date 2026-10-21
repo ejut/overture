@@ -1,5 +1,6 @@
 import { api } from "./api.js";
 import { h } from "./dom.js";
+import { confirmDialog } from "./confirm.js";
 import { icon } from "./icons.js";
 
 const when = (iso) => new Date(`${iso}Z`).toLocaleString();
@@ -62,9 +63,14 @@ export function trashView({ toast }) {
                                 "button",
                                 {
                                     class: "danger",
-                                    onclick: () =>
-                                        confirm(`Delete ${b.files.length} file${b.files.length === 1 ? "" : "s"} permanently? This cannot be undone.`) &&
-                                        act(`/trash/${b.batch}`, "DELETE", (o) => `Deleted ${o.deleted} file${o.deleted === 1 ? "" : "s"}`),
+                                    onclick: async () =>
+                                        (await confirmDialog({
+                                            title: "Delete permanently?",
+                                            message: `${b.files.length} file${b.files.length === 1 ? "" : "s"} (${fmtSize(total)}) will be deleted from disk.`,
+                                            detail: "This cannot be undone.",
+                                            confirmLabel: "Delete permanently",
+                                            danger: true,
+                                        })) && act(`/trash/${b.batch}`, "DELETE", (o) => `Deleted ${o.deleted} file${o.deleted === 1 ? "" : "s"}`),
                                 },
                                 "Delete permanently",
                             ),
