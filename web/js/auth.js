@@ -24,13 +24,14 @@ export function authScreen(status, onSignedIn) {
               spellcheck: "false",
           })
         : null;
-    const submit = h("button", { class: "primary", type: "submit" }, setup ? "Create administrator" : "Sign in");
+    const submit = h("button", { class: "primary big-submit", type: "submit" }, setup ? "Create administrator" : "Sign in");
 
     const form = h(
         "form",
         { class: "auth-box" },
-        h("h3", {}, setup ? "Welcome to Overture" : "Sign in to Overture"),
-        setup ? h("div", { class: "muted" }, "Create the first administrator account.") : null,
+        h("div", { class: "auth-logo" }, "♪"),
+        h("h1", {}, setup ? "Welcome to Overture" : "Sign in"),
+        h("div", { class: "muted auth-sub" }, setup ? "Create the first administrator account." : "Organize and edit your music metadata."),
         username,
         password,
         code,

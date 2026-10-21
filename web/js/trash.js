@@ -1,29 +1,45 @@
 import { api } from "./api.js";
 import { h } from "./dom.js";
+import { icon } from "./icons.js";
 
 const when = (iso) => new Date(`${iso}Z`).toLocaleString();
 const fmtSize = (n) => `${(n / 1048576).toFixed(1)} MB`;
 
 /** Files moved out of the library (removed duplicates): restore them or delete them for good. */
 export function trashView({ toast }) {
-    const el = h("div", { class: "list trash" });
+    const el = h("div", { class: "list page trash" });
 
     async function load() {
         try {
             const batches = await api("/trash");
             if (!batches.length) {
-                el.replaceChildren(h("div", { class: "empty" }, "The trash is empty. Files you remove as duplicates wait here until you delete them for good."));
+                el.replaceChildren(
+                    h("h1", { class: "page-title" }, "Trash"),
+                    h(
+                        "section",
+                        { class: "panel empty-state" },
+                        h("div", { class: "empty-icon" }, icon("trash")),
+                        h("strong", {}, "The trash is empty"),
+                        h("div", { class: "muted" }, "Files you remove as duplicates wait here until you delete them for good."),
+                    ),
+                );
                 return;
             }
             el.replaceChildren(
-                h("p", { class: "muted" }, "Removed duplicates are kept here. Restore puts the files back where they were; Delete permanently cannot be undone."),
+                h("h1", { class: "page-title" }, "Trash"),
+                h("p", { class: "muted lede" }, "Removed duplicates are kept here. Restore puts the files back where they were; Delete permanently cannot be undone."),
                 ...batches.map((b) => {
                     const total = b.files.reduce((n, f) => n + f.size, 0);
                     return h(
                         "section",
-                        {},
-                        h("h3", {}, b.label || "Removed files"),
-                        h("div", { class: "muted" }, `${when(b.created_at)} · ${b.files.length} file${b.files.length === 1 ? "" : "s"} · ${fmtSize(total)}`),
+                        { class: "panel" },
+                        h(
+                            "div",
+                            { class: "trash-head" },
+                            h("h3", {}, b.label || "Removed files"),
+                            h("span", { class: "count-pill" }, `${b.files.length} file${b.files.length === 1 ? "" : "s"} · ${fmtSize(total)}`),
+                        ),
+                        h("div", { class: "muted" }, when(b.created_at)),
                         h("ul", { class: "paths" }, ...b.files.map((f) => h("li", { title: f.path }, f.path))),
                         h(
                             "div",
@@ -45,6 +61,7 @@ export function trashView({ toast }) {
                             h(
                                 "button",
                                 {
+                                    class: "danger",
                                     onclick: () =>
                                         confirm(`Delete ${b.files.length} file${b.files.length === 1 ? "" : "s"} permanently? This cannot be undone.`) &&
                                         act(`/trash/${b.batch}`, "DELETE", (o) => `Deleted ${o.deleted} file${o.deleted === 1 ? "" : "s"}`),

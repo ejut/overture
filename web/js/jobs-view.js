@@ -12,7 +12,7 @@ const seconds = (job) => {
 
 /** Recent background jobs with their results, errors and (for scans) the files that could not be read. */
 export function jobsView({ toast }) {
-    const el = h("div", { class: "list" });
+    const el = h("div", { class: "list page jobs-page" });
     let timer = null;
 
     async function load() {
@@ -25,7 +25,7 @@ export function jobsView({ toast }) {
                     {},
                     h("td", { class: "num" }, job.id),
                     h("td", {}, job.kind.replace("_", " ")),
-                    h("td", {}, h("span", { class: `s-${job.status}` }, job.status), job.total && job.status === "running" ? ` ${job.progress}/${job.total}` : ""),
+                    h("td", {}, h("span", { class: `status-pill s-${job.status}` }, job.status), job.total && job.status === "running" ? ` ${job.progress}/${job.total}` : ""),
                     h("td", { class: "muted" }, when(job.created_at)),
                     h("td", { class: "num muted" }, seconds(job)),
                     h("td", { class: "wrap" }, job.status === "failed" ? h("span", { class: "err" }, job.error) : job.status === "succeeded" ? describe(job) : ""),
@@ -72,10 +72,12 @@ export function jobsView({ toast }) {
                 return [main, ...detail];
             });
             el.replaceChildren(
+                h("h1", { class: "page-title" }, "Jobs"),
+                h("p", { class: "muted lede" }, "Scans, matching and other background work. This list refreshes by itself."),
                 jobs.length
                     ? h(
                           "table",
-                          { class: "grid" },
+                          { class: "grid rounded" },
                           h(
                               "colgroup",
                               {},
@@ -90,7 +92,7 @@ export function jobsView({ toast }) {
                           h("thead", {}, h("tr", {}, ...["#", "Job", "Status", "Queued", "Took", "Result", ""].map((t, i) => h("th", { class: i === 0 || i === 4 ? "num" : "" }, t)))),
                           h("tbody", {}, ...rows),
                       )
-                    : h("div", { class: "empty" }, "No jobs yet."),
+                    : h("section", { class: "panel empty-state" }, h("strong", {}, "No jobs yet"), h("div", { class: "muted" }, "Scan the library or look for matches and they show up here.")),
             );
         } catch (err) {
             toast(err.message, true);

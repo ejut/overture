@@ -28,7 +28,7 @@ function bars(rows, { label, value, text = (r) => String(value(r)), href }) {
     return h(
         "table",
         { class: "grid bars" },
-        h("colgroup", {}, h("col", { style: "width:170px" }), h("col"), h("col", { style: "width:90px" })),
+        h("colgroup", {}, h("col", { style: "width:120px" }), h("col"), h("col", { style: "width:90px" })),
         h(
             "tbody",
             {},
@@ -53,16 +53,18 @@ function bars(rows, { label, value, text = (r) => String(value(r)), href }) {
 }
 
 export function overviewView({ toast }) {
-    const el = h("div", { class: "list pad" }, h("div", { class: "muted" }, "Loading…"));
+    const el = h("div", { class: "list page overview" }, h("div", { class: "muted" }, "Loading…"));
 
     async function load() {
         try {
             const s = await api("/stats");
-            const card = (value, label) => h("div", { class: "card" }, h("div", { class: "big" }, value), h("div", { class: "muted" }, label));
+            const card = (value, label) => h("div", { class: "stat" }, h("div", { class: "stat-value" }, value), h("div", { class: "muted" }, label));
             const missing = Object.entries(s.missing)
                 .filter(([, n]) => n > 0)
                 .map(([k, n]) => ({ k, n }));
             el.replaceChildren(
+                h("h1", { class: "page-title" }, "Overview"),
+                h("p", { class: "muted lede" }, "What is in your library right now."),
                 h(
                     "div",
                     { class: "cards" },
@@ -75,8 +77,8 @@ export function overviewView({ toast }) {
                     "div",
                     { class: "cols" },
                     h(
-                        "div",
-                        {},
+                        "section",
+                        { class: "panel" },
                         h("h3", {}, "Formats"),
                         bars(s.formats, {
                             label: (r) => r.format,
@@ -85,8 +87,8 @@ export function overviewView({ toast }) {
                         }),
                     ),
                     h(
-                        "div",
-                        {},
+                        "section",
+                        { class: "panel" },
                         h("h3", {}, "Decades"),
                         s.decades.length
                             ? bars(s.decades, {
@@ -97,8 +99,8 @@ export function overviewView({ toast }) {
                             : h("div", { class: "muted" }, "No dates."),
                     ),
                     h(
-                        "div",
-                        {},
+                        "section",
+                        { class: "panel" },
                         h("h3", {}, "Top genres"),
                         s.genres.length
                             ? bars(s.genres, {
@@ -109,8 +111,8 @@ export function overviewView({ toast }) {
                             : h("div", { class: "muted" }, "No genres."),
                     ),
                     h(
-                        "div",
-                        {},
+                        "section",
+                        { class: "panel" },
                         h("h3", {}, "Tracks without…"),
                         missing.length
                             ? bars(missing, {

@@ -15,7 +15,7 @@ const EMPTY = {
 export function changesView(selectedId, { toast, jobs, bucket }) {
     const list = h("div", { class: "cs-list" });
     const detail = h("div", { class: "detail" }, h("div", { class: "empty" }, "Select a changeset."));
-    const el = h("div", { class: "split" }, list, detail);
+    const el = h("div", { class: "split changes-page" }, list, detail);
     let current = selectedId ?? null;
 
     async function loadList() {
@@ -35,8 +35,13 @@ export function changesView(selectedId, { toast, jobs, bucket }) {
                 class: `cs ${cs.id === current ? "sel" : ""}`,
                 onclick: () => (location.hash = `#/${bucket}?id=${cs.id}`),
             },
-            h("div", {}, `#${cs.id} ${cs.label}`),
-            h("div", { class: "muted" }, h("span", { class: `s-${cs.status}` }, cs.status), ` · ${total(cs.counts)} files`),
+            h("div", { class: "cs-title" }, cs.label || `Changeset #${cs.id}`),
+            h(
+                "div",
+                { class: "cs-sub" },
+                h("span", { class: `status-pill s-${cs.status}` }, cs.status),
+                h("span", { class: "muted" }, `#${cs.id} · ${total(cs.counts)} file${total(cs.counts) === 1 ? "" : "s"}`),
+            ),
         );
     }
 
@@ -70,7 +75,7 @@ export function changesView(selectedId, { toast, jobs, bucket }) {
                 header(cs),
                 h(
                     "table",
-                    { class: "grid fixed" },
+                    { class: "grid fixed rounded" },
                     h("colgroup", {}, h("col", { style: "width:34%" }), h("col"), h("col", { style: "width:110px" })),
                     h("thead", {}, h("tr", {}, h("th", {}, "File"), h("th", {}, "Changes"), h("th", {}, "Status"))),
                     body,
@@ -111,14 +116,17 @@ export function changesView(selectedId, { toast, jobs, bucket }) {
         return h(
             "div",
             { class: "bar" },
-            h("strong", {}, `#${cs.id} ${cs.label}`),
-            h("span", { class: `badge s-${cs.status}` }, cs.status),
             h(
-                "span",
-                { class: "muted" },
-                Object.entries(c)
-                    .map(([k, v]) => `${v} ${k}`)
-                    .join(", "),
+                "div",
+                { class: "cs-head" },
+                h("h2", {}, cs.label || `Changeset #${cs.id}`),
+                h(
+                    "div",
+                    { class: "cs-sub" },
+                    h("span", { class: `status-pill s-${cs.status}` }, cs.status),
+                    h("span", { class: "muted" }, `#${cs.id}`),
+                    ...Object.entries(c).map(([k, v]) => h("span", { class: `count-pill s-${k}` }, `${v} ${k}`)),
+                ),
             ),
             h("span", { class: "spacer" }),
             session.canWrite && open_ ? h("button", { class: "primary", onclick: run("apply") }, "Apply") : null,
@@ -166,7 +174,7 @@ export function changesView(selectedId, { toast, jobs, bucket }) {
                 item.error ? h("div", { class: "err" }, item.error) : null,
                 !fields.length ? h("span", { class: "muted" }, "no change") : null,
             ),
-            h("td", {}, h("span", { class: `s-${item.status}` }, item.status)),
+            h("td", {}, h("span", { class: `status-pill s-${item.status}` }, item.status)),
         );
     }
 
