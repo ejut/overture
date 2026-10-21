@@ -12,9 +12,16 @@ const TEXT_FIELDS = [
 const CASE_FIELDS = TEXT_FIELDS.filter(([k]) => k !== "date");
 
 const checkbox = (label, checked = false) => {
-    const input = h("input", { type: "checkbox", checked });
-    return { input, el: h("label", { class: "check" }, input, ` ${label}`) };
+    const input = h("input", { type: "checkbox", class: "switch", checked });
+    return { input, el: h("label", { class: "tool-switch" }, h("span", {}, label), input) };
 };
+// A field toggle shown as a pill that fills with the accent colour when on.
+const chip = (label, checked = false) => {
+    const input = h("input", { type: "checkbox", checked });
+    return { input, el: h("label", { class: "tool-chip" }, input, h("span", {}, label)) };
+};
+const labelled = (text, control) => h("label", { class: "tool-field" }, h("span", { class: "tool-label" }, text), control);
+const note = (text) => h("div", { class: "tool-note" }, text);
 const select = (options, value) => h("select", {}, ...options.map(([v, l]) => h("option", { value: v, selected: v === value }, l)));
 
 /** Each operation: a title, a form, and a function turning the form into API params. */
@@ -32,7 +39,7 @@ const OPERATIONS = {
             const cs = checkbox("Match case");
             const whole = checkbox("Whole value only");
             return {
-                els: [field, find, replace, regex.el, cs.el, whole.el],
+                els: [labelled("Field", field), labelled("Find", find), labelled("Replace with", replace), regex.el, cs.el, whole.el],
                 params: () => ({
                     field: field.value,
                     find: find.value,
@@ -58,7 +65,7 @@ const OPERATIONS = {
             const start = h("input", { type: "number", min: "0", value: "1" });
             const total = checkbox("Also set the track total", true);
             return {
-                els: [h("div", { class: "muted" }, "Numbers each album (and disc) of the selection 1…n."), order, h("label", { class: "check" }, "Start at ", start), total.el],
+                els: [note("Numbers each album (and disc) of the selection 1…n."), labelled("Order", order), labelled("Start at", start), total.el],
                 params: () => ({
                     order: order.value,
                     start: Number(start.value || 1),
@@ -76,7 +83,7 @@ const OPERATIONS = {
             });
             const folder = checkbox("Match 'folder/filename'");
             return {
-                els: [pattern, h("div", { class: "muted" }, "Placeholders: {track} {disc} {title} {artist} {album} {album_artist} {year} {genre} {skip}"), folder.el],
+                els: [labelled("Pattern", pattern), note("Placeholders: {track} {disc} {title} {artist} {album} {album_artist} {year} {genre} {skip}"), folder.el],
                 params: () => ({
                     pattern: pattern.value,
                     use_folder: folder.input.checked,
@@ -111,22 +118,20 @@ const OPERATIONS = {
             folder.addEventListener("input", () => {
                 layout.value = [...layout.options].some((o) => o.value === folder.value) ? folder.value : "";
             });
-            const folders = h("div", { class: "move-options" }, h("div", { class: "muted" }, "Folders (same placeholders; “/” starts a subfolder):"), layout, folder);
+            const folders = h("div", { class: "move-options" }, note("Folders (same placeholders; “/” starts a subfolder):"), layout, folder);
             folders.hidden = true;
             move.input.addEventListener("change", () => (folders.hidden = !move.input.checked));
             const companions = checkbox("Take cover.jpg, .cue… along when a whole folder moves", true);
             return {
                 els: [
-                    template,
-                    h(
-                        "div",
-                        { class: "muted" },
+                    labelled("File name", template),
+                    note(
                         "Fields: {title} {artist} {artists} {album} {albumartist} {year} {date} {genre} {track} {disc} {tracktotal} {disctotal}. {track:02} pads to 2 digits; {a|b|text} takes the first one that is set. The extension is kept.",
                     ),
                     move.el,
                     folders,
                     companions.el,
-                    h("div", { class: "muted" }, "Existing files are never overwritten. Navidrome may treat renamed files as new tracks (play counts, ratings and playlists can be lost)."),
+                    note("Existing files are never overwritten. Navidrome may treat renamed files as new tracks (play counts, ratings and playlists can be lost)."),
                 ],
                 params: () => ({
                     template: template.value,
@@ -142,7 +147,7 @@ const OPERATIONS = {
         form() {
             const boxes = CASE_FIELDS.map(([k, l]) => ({
                 k,
-                ...checkbox(l, k === "title"),
+                ...chip(l, k === "title"),
             }));
             const style = select(
                 [
@@ -154,7 +159,7 @@ const OPERATIONS = {
                 "title",
             );
             return {
-                els: [...boxes.map((b) => b.el), style],
+                els: [labelled("Fields", h("div", { class: "tool-chips" }, ...boxes.map((b) => b.el))), labelled("Style", style)],
                 params: () => ({
                     fields: boxes.filter((b) => b.input.checked).map((b) => b.k),
                     style: style.value,
@@ -199,5 +204,10 @@ export function toolsSection(tracks, { toast }) {
         body.replaceChildren(...form.els, h("div", { class: "row" }, run));
     });
 
-    return h("details", { class: "tools" }, h("summary", {}, "Batch tools"), picker, body, error);
+    return h(
+        "details",
+        { class: "tools" },
+        h("summary", {}, h("span", {}, "Batch tools"), h("span", { class: "tool-sub" }, "Stage edits for the selection")),
+        h("div", { class: "tool-card" }, picker, body, error),
+    );
 }

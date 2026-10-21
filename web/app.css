@@ -136,10 +136,6 @@ aside .path.mid { overflow: hidden; }
 .field input.cleared { text-decoration: line-through; opacity: .6; }
 .field button { padding: 0; width: 20px; }
 .row.sticky { position: sticky; bottom: 0; background: var(--side); padding: 8px 0 4px; border-top: 1px solid var(--line); }
-.tools { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 4px; }
-.tools summary { cursor: pointer; font-weight: 600; margin-bottom: 4px; }
-.tools select, .tools input:not([type=checkbox]) { width: 100%; margin-bottom: 3px; }
-.tool-body { display: flex; flex-direction: column; gap: 2px; }
 .row { display: flex; gap: 4px; margin-top: 4px; align-items: center; }
 .err { color: var(--bad); white-space: pre-wrap; margin-top: 4px; }
 
@@ -502,3 +498,29 @@ input.switch:checked::after { transform: translateX(16px); }
 .big-submit { height: 38px; border-radius: 19px; margin-top: 6px; font-size: 14px; }
 .bars { table-layout: fixed; width: 100%; }
 .bars tbody tr:nth-child(even) { background: transparent; }
+
+/* Batch tools */
+.tools { margin-top: 12px; }
+.tools summary { cursor: pointer; list-style: none; display: flex; flex-direction: column; padding: 10px 14px; border-radius: 12px; background: var(--bg); font-weight: 600; position: relative; }
+.tools summary::-webkit-details-marker { display: none; }
+.tools summary::after { content: "›"; position: absolute; right: 14px; top: 8px; font-size: 20px; color: var(--muted); transition: transform .15s; }
+.tools[open] summary { border-radius: 12px 12px 0 0; }
+.tools[open] summary::after { transform: rotate(90deg); }
+.tool-sub { font-weight: 400; font-size: 12px; color: var(--muted); }
+.tool-card { background: var(--bg); border-radius: 0 0 12px 12px; padding: 4px 14px 14px; border-top: 1px solid var(--line); }
+.tools select, .tools input:not([type=checkbox]) { width: 100%; }
+.tool-body { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.tool-field { display: flex; flex-direction: column; gap: 4px; }
+.tool-label { font-size: 12px; font-weight: 600; color: var(--muted); }
+.tool-note { font-size: 12px; line-height: 1.4; color: var(--muted); }
+.tool-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.tool-switch span { min-width: 0; white-space: normal; }
+.tool-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.tool-chip { cursor: pointer; }
+.tool-chip input { display: none; }
+.tool-chip span { display: inline-block; padding: 3px 11px; border-radius: 14px; background: var(--input); font-size: 12.5px; }
+.tool-chip input:checked + span { background: var(--accent); color: #fff; }
+.tool-body .row { margin-top: 4px; }
+.tool-body .row button { width: 100%; height: 34px; border-radius: 17px; }
+.tool-card > select { margin-top: 10px; }
+.tool-card .move-options { display: flex; flex-direction: column; gap: 6px; }
