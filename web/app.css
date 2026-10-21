@@ -72,7 +72,7 @@ button.danger { color: var(--bad); }
 #side a:hover { background: var(--hover); }
 #side a.active { background: color-mix(in srgb, var(--fg) 9%, transparent); font-weight: 600; }
 #side .group { margin-top: 6px; }
-#side .group-head { padding: 2px 8px 3px; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .02em; }
+#side .group-head { padding: 2px 8px 0px; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .02em; }
 #side .ico { display: inline-flex; width: 16px; margin-right: 8px; flex: none; color: var(--accent); }
 #side .ico svg { display: block; }
 #side .group-items { margin-left: 0; }
@@ -289,7 +289,7 @@ aside.collapsed .aside-body { display: none; }
 #side.folded .label { opacity: 0; }
 /* a category's name turns into a divider line while the bar is folded */
 #side .group-head { position: relative; }
-#side .group-head::after { content: ""; position: absolute; left: 8px; right: 8px; top: 50%; height: 1px; background: var(--line); opacity: 0; transition: opacity .12s ease; }
+#side .group-head::after { content: ""; position: absolute; left: 8px; right: 8px; top: 50%; height: 1px; background: color-mix(in srgb, var(--fg) 22%, transparent); opacity: 0; transition: opacity .12s ease; }
 #side.folded .group-head { color: transparent; }
 #side.folded .group-head::after { opacity: 1; }
 #side a { position: relative; }
