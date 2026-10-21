@@ -41,9 +41,12 @@ export function hashWith(hash, filters) {
 let sticky = { missing: [], audit: [] };
 
 /** Choose filters: remembered for the other browsing pages, and written to the current page's hash. */
-export function setFilters(filters) {
+export function setFilters(filters, { navigate = true } = {}) {
     sticky = { missing: [...filters.missing], audit: [...filters.audit] };
-    location.hash = hashWith(location.hash, sticky);
+    const next = hashWith(location.hash, sticky);
+    // without navigating, the address is only updated: the page reloads its list itself
+    if (navigate) location.hash = next;
+    else history.replaceState(null, "", next);
 }
 
 /** `hash` of a browsing page, carrying the remembered filters when it names none (a sidebar link, a row's link). */
@@ -67,21 +70,20 @@ export function withFilters(params, filters = readFilters()) {
 /**
  * The frozen bar above a browsing list: the page's title and a search box on the left (it filters
  * the list as you type: `onFind` reloads it), a Filter button (icon only) and a gear (row spacing) on the right. The drop-down offers tags a track can lack and the audit's checks;
- * "Apply" writes the choice to the hash, which reloads the list.
+ * Each tick takes effect at once: the choice is written to the hash and the list reloads in place.
  */
 export function filterBar({ title, onFind }) {
-    const active = readFilters();
+    let active = readFilters();
     let choices = null;
     let draft = null;
 
     const panel = h("div", { class: "filter-panel", hidden: true });
     const count = active.missing.length + active.audit.length;
-    const button = h(
-        "button",
-        { class: "filter-button icon-button", title: "Filter by missing fields and audit results", "aria-label": "Filter", onclick: () => toggle() },
-        icon("filter"),
-        count ? h("span", { class: "count-badge" }, String(count)) : null,
-    );
+    const badge = () => {
+        const n = active.missing.length + active.audit.length;
+        return n ? h("span", { class: "count-badge" }, String(n)) : null;
+    };
+    const button = h("button", { class: "filter-button icon-button", title: "Filter by missing fields and audit results", "aria-label": "Filter", onclick: () => toggle() }, icon("filter"), badge());
     let pillBox = pills();
     let findTimer;
     const findBox = h("input", {
@@ -214,7 +216,10 @@ export function filterBar({ title, onFind }) {
                     h("input", {
                         type: "checkbox",
                         checked: draft[group].has(c.id),
-                        onchange: (e) => (e.target.checked ? draft[group].add(c.id) : draft[group].delete(c.id)),
+                        onchange: (e) => {
+                            e.target.checked ? draft[group].add(c.id) : draft[group].delete(c.id);
+                            apply();
+                        },
                     }),
                     ` ${c.label}`,
                     c.open != null ? h("span", { class: "muted count" }, c.open.toLocaleString()) : null,
@@ -223,11 +228,19 @@ export function filterBar({ title, onFind }) {
         );
     }
 
+    /** Take the ticked items as the filters now: the address, the badge and pills follow, and the list reloads. */
+    function apply() {
+        setFilters({ missing: [...draft.missing], audit: [...draft.audit] }, { navigate: false });
+        active = readFilters();
+        button.querySelector(".count-badge")?.remove();
+        button.append(...[badge()].filter(Boolean));
+        const next = pills();
+        pillBox.replaceWith(next);
+        pillBox = next;
+        onFind?.();
+    }
+
     function draw() {
-        const apply = () => {
-            close();
-            setFilters({ missing: [...draft.missing], audit: [...draft.audit] });
-        };
         panel.replaceChildren(
             h("div", { class: "filter-cols" }, section("Missing", "missing", choices.missing), section("Audit results", "audit", choices.audit)),
             h("div", { class: "filter-foot muted" }, "Matches any ticked item in a section; the two sections narrow each other."),
@@ -241,12 +254,11 @@ export function filterBar({ title, onFind }) {
                             draft.missing.clear();
                             draft.audit.clear();
                             draw();
+                            apply();
                         },
                     },
                     "Clear",
                 ),
-                h("span", { class: "spacer" }),
-                h("button", { class: "primary", onclick: apply }, "Apply"),
             ),
         );
     }
