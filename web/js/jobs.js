@@ -1,8 +1,7 @@
 import { api } from "./api.js";
-import { h } from "./dom.js";
 
 /** Polls active jobs, shows progress in the header and announces finished ones. */
-export function jobTracker(indicator, { onDone, toast }) {
+export function jobTracker(indicator, { onDone, toast, onUpdate }) {
     let known = new Map(); // id -> last seen job
     let timer = null;
     let stopped = false;
@@ -45,18 +44,7 @@ export function jobTracker(indicator, { onDone, toast }) {
     }
 
     function render(active) {
-        indicator.classList.toggle("on", active.length > 0);
-        if (!active.length) return indicator.replaceChildren();
-        const job = active[0];
-        const label = `${job.kind.replace("_", " ")}${job.status === "queued" ? " (queued)" : ""}`;
-        indicator.replaceChildren(
-            ...[
-                label,
-                job.total ? h("progress", { max: job.total, value: job.progress }) : null,
-                job.total ? `${job.progress}/${job.total}` : null,
-                active.length > 1 ? `+${active.length - 1}` : null,
-            ].filter((part) => part != null),
-        );
+        onUpdate?.(active);
     }
 
     return {

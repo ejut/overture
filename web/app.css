@@ -65,8 +65,6 @@ button.danger { color: var(--bad); }
 #side .count-badge { margin-left: auto; padding: 0 6px; border-radius: calc(9px * var(--rs, 1)); background: var(--accent); color: var(--accent-fg); font-size: 11px; font-weight: 600; }
 #side .top { font-weight: 600; }
 
-#job { display: none; align-items: center; gap: 6px; color: var(--muted); }
-#job.on { display: inline-flex; }
 progress { width: 90px; height: 8px; }
 
 .pane { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
@@ -673,7 +671,6 @@ header { position: relative; z-index: 30; } /* above the lists' frozen bars, so 
 #searchbox .clearable { width: 100%; }
 #searchbox .clearable .clear-x { right: 12px; }
 #suggest { left: 0; right: 0; width: auto; max-width: none; top: calc(100% + 6px); }
-header #job { margin-left: auto; }
 @media (max-width: 800px) { #searchbox { position: static; transform: none; width: auto; flex: 1; } }
 .grid td > .main { font-weight: 600; }
 
@@ -1021,3 +1018,51 @@ button.toast-x:hover:not(:disabled) { background: var(--hover); color: var(--fg)
 @media (prefers-reduced-motion: reduce) { .cm { animation: none; } }
 :root[data-theme="terminal"] .cm { border: 1px solid var(--field-line); background: var(--bg); }
 :root[data-theme="paper"] .cm { border: 1px solid var(--field-line); }
+
+/* ---- Activity pill, its pop-over and the footer (js/activity.js) ---- */
+header #job { margin-left: auto; }
+button#job {
+  position: relative; display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 14px 0 12px; overflow: hidden; border-radius: 15px;
+  background: var(--input); color: var(--muted); border: 1px solid var(--line); box-shadow: none; font-weight: 500; font-size: 12px; white-space: nowrap;
+}
+button#job:hover:not(:disabled), button#job[aria-expanded="true"] { background: var(--hover); color: var(--fg); }
+button#job.on { color: var(--fg); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.act-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); opacity: .8; }
+.act-spin { width: 13px; height: 13px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--accent) 28%, transparent); border-top-color: var(--accent); animation: act-spin .8s linear infinite; flex: none; }
+.act-spin.small { width: 10px; height: 10px; border-width: 1.5px; margin-right: 6px; display: inline-block; vertical-align: -1px; }
+@keyframes act-spin { to { transform: rotate(360deg); } }
+.act-count { color: var(--muted); font-variant-numeric: tabular-nums; }
+.act-more { padding: 0 6px; border-radius: 8px; background: var(--accent); color: var(--accent-fg); font-size: 11px; font-weight: 700; }
+.act-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--accent); transform-origin: left; transition: transform .4s ease; }
+.act-fill.indeterminate { animation: act-slide 1.2s ease-in-out infinite; transform: none; width: 40%; }
+@keyframes act-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+#activity {
+  position: fixed; z-index: 60; width: 380px; max-width: calc(100vw - 16px); max-height: min(520px, calc(100vh - 80px)); overflow: auto; padding: 14px 16px 12px;
+  background: var(--pop); color: var(--fg); border-radius: calc(14px * var(--rs, 1)); box-shadow: var(--shadow); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px);
+  animation: cm-in .12s ease-out;
+}
+.act-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 14px; }
+.act-section { display: flex; flex-direction: column; gap: 12px; }
+.act-job-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+button.act-cancel { height: 22px; padding: 0 10px; font-size: 11px; border-radius: 11px; }
+.act-bar { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--fg) 12%, transparent); overflow: hidden; position: relative; }
+.act-bar > span { display: block; height: 100%; border-radius: 3px; background: var(--accent-grad, var(--accent)); transition: width .4s ease; }
+.act-bar.indeterminate > span { position: absolute; width: 35%; animation: act-slide 1.2s ease-in-out infinite; }
+.act-empty { display: flex; align-items: center; gap: 10px; padding: 8px 0 4px; color: var(--muted); }
+.act-check { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+.act-check svg { width: 13px; height: 13px; }
+.act-sub { margin: 16px 0 6px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.act-recent { display: flex; align-items: flex-start; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); }
+.act-recent:first-of-type { border-top: 0; }
+.act-state { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; margin-top: 1px; background: color-mix(in srgb, var(--muted) 18%, transparent); color: var(--muted); }
+.act-recent.r-succeeded .act-state { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+.act-recent.r-failed .act-state { background: color-mix(in srgb, var(--bad) 18%, transparent); color: var(--bad); }
+.act-state svg { width: 11px; height: 11px; }
+.act-recent-text { flex: 1; min-width: 0; }
+.act-recent-text > div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.act-when { flex: none; font-size: 11.5px; white-space: nowrap; }
+footer .foot-left { font-variant-numeric: tabular-nums; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+footer .foot-right.busy { color: var(--fg); }
+@media (prefers-reduced-motion: reduce) { .act-spin, .act-fill.indeterminate, .act-bar.indeterminate > span { animation: none; } }
+@media (max-width: 800px) { button#job .act-count { display: none; } }
+:root[data-theme="terminal"] button#job { border-radius: 0; }

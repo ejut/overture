@@ -23,6 +23,7 @@ import { activeKey, renderSidebar, sidebarFold } from "./nav.js";
 import { overviewView } from "./overview.js";
 import { openMatch } from "./match.js";
 import { jobsView } from "./jobs-view.js";
+import { activity } from "./activity.js";
 import { jobTracker } from "./jobs.js";
 import { Selection } from "./selection.js";
 import { session } from "./session.js";
@@ -40,8 +41,10 @@ sideToggle.append(icon("sidebar"));
 sidebarFold(side, sideToggle);
 const selection = new Selection();
 
+const activityBar = activity(document.getElementById("job"), document.getElementById("status"), { toast });
 const jobs = jobTracker(document.getElementById("job"), {
     toast,
+    onUpdate: (active) => activityBar.update(active),
     onDone: (job) => {
         refreshBadges();
         if (job.status === "succeeded") view?.reload?.();
@@ -121,6 +124,7 @@ function showAuth(status) {
     view?.destroy?.();
     view = null;
     jobs.stop();
+    activityBar.stop();
     selection.clear();
     main.replaceChildren(authScreen(status, signedIn));
 }
@@ -131,6 +135,7 @@ function signedIn(user) {
     selection.clear();
     editor.rerender?.();
     jobs.start();
+    activityBar.start();
     if (!started) {
         started = true;
         window.addEventListener("hashchange", route);
