@@ -1,7 +1,9 @@
 import { api, qs } from "./api.js";
 import { copyText } from "./contextmenu.js";
+import { openCoverPicker } from "./coverpicker.js";
 import { openEditDialog } from "./editdialog.js";
 import { openIdentify } from "./identify.js";
+import { finished } from "./jobs.js";
 import { openMatch } from "./match.js";
 import { session } from "./session.js";
 
@@ -23,6 +25,36 @@ export async function selectTracks(params, selection, toast) {
         return toast(err.message, true);
     }
     selection.replace(found.slice(0, MAX_SELECT)); // the selection itself is the feedback: no toast
+}
+
+/** Pick a cover for the track's album from the cover sources and put it on every track of that album. */
+async function searchCover(track, { toast }) {
+    const sha = await openCoverPicker({ artist: track.tags?.album_artists?.[0] || track.artist || "", album: track.album || "", releaseId: track.tags?.musicbrainz_albumid });
+    if (!sha) return;
+    try {
+        const patches = [];
+        let cursor = null;
+        do {
+            const page = await api(`/tracks${qs({ album_key: track.album_key, limit: 500, cursor })}`);
+            patches.push(...page.items.map((t) => ({ path: t.path, set: { cover: sha }, clear: [] })));
+            cursor = page.next_cursor;
+        } while (cursor);
+        const cs = await api("/changesets", { method: "POST", body: { label: `Cover for ${track.album}`, patches } });
+        let job;
+        try {
+            job = await finished(await api(`/changesets/${cs.id}/apply`, { method: "POST" }));
+        } catch (err) {
+            if (!/nothing to apply/i.test(err.message)) throw err;
+            await api(`/changesets/${cs.id}`, { method: "DELETE" }); // the album already has this cover: leave no empty changeset behind
+            return;
+        }
+        const r = job.result ?? {};
+        window.dispatchEvent(new Event("overture:changed"));
+        window.dispatchEvent(new Event("overture:badges"));
+        if (job.status !== "succeeded" || r.conflicts || r.failed) toast(`The cover was not fully applied (changeset #${cs.id}): see Changes → Applied.`, true);
+    } catch (err) {
+        toast(err.message, true);
+    }
 }
 
 const copy = (toast, text, what) => async () => {
@@ -49,6 +81,7 @@ export function trackMenu(track, { selection, toast }) {
         "-",
         session.canWrite ? { label: many ? "Identify these songs by sound…" : "Identify by sound…", onclick: () => openIdentify(many ? selection.tracks : [track], { toast }) } : null,
         session.canWrite && track.album_key ? { label: "Match album on MusicBrainz…", onclick: () => openMatch(track.album_key, { toast }) } : null,
+        session.canWrite && track.album_key && track.album ? { label: "Search for album cover…", onclick: () => searchCover(track, { toast }) } : null,
         !mbRelease && track.album
             ? { label: "Search MusicBrainz for album", onclick: musicBrainz(`search?type=release&query=${encodeURIComponent(`${track.album} ${track.artist ?? ""}`.trim())}`) }
             : null,
