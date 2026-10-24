@@ -7,7 +7,11 @@ from sqlalchemy.orm import Session
 from overture.config import Settings, get_settings
 from overture.db.engine import get_engine
 from overture.library import filters
+from overture.providers.acoustid import AcoustIdClient, fpcalc_path
+from overture.providers.base import ReleaseSource
 from overture.providers.coverart import CoverArtClient
+from overture.providers.covers import CoverFinder
+from overture.providers.discogs import DiscogsClient
 from overture.providers.musicbrainz import MusicBrainzClient
 from overture.security import auth
 
@@ -76,6 +80,80 @@ def musicbrainz_dep(
         yield client
     finally:
         client.close()
+
+
+def discogs_dep(
+    engine: Engine = Depends(engine_dep), settings: Settings = Depends(settings_dep)
+) -> Iterator[DiscogsClient]:
+    """A Discogs client with the shared response cache (overridden in tests)."""
+    from datetime import timedelta
+
+    from overture.providers.cache import ResponseCache
+
+    if not settings.discogs_token:
+        raise HTTPException(
+            409, "Discogs is not set up: add a personal access token under Settings → Discogs"
+        )
+    client = DiscogsClient(
+        settings.musicbrainz_user_agent,
+        settings.discogs_token,
+        cache=ResponseCache(engine, timedelta(days=settings.musicbrainz_cache_days)),
+    )
+    try:
+        yield client
+    finally:
+        client.close()
+
+
+def acoustid_dep(settings: Settings = Depends(settings_dep)) -> Iterator[AcoustIdClient]:
+    """An AcoustID client (overridden in tests)."""
+    if not settings.acoustid_api_key:
+        raise HTTPException(
+            409, "AcoustID is not set up: add an application key under Settings → AcoustID"
+        )
+    if fpcalc_path() is None:
+        raise HTTPException(
+            409,
+            "fpcalc (Chromaprint) is not installed on the server, so songs cannot be "
+            "fingerprinted. Install libchromaprint-tools or chromaprint.",
+        )
+    client = AcoustIdClient(settings.acoustid_api_key, settings.musicbrainz_user_agent)
+    try:
+        yield client
+    finally:
+        client.close()
+
+
+def cover_finder_dep(settings: Settings = Depends(settings_dep)) -> Iterator[CoverFinder]:
+    """The extra cover art sources that are switched on (overridden in tests)."""
+    finder = CoverFinder(
+        settings.musicbrainz_user_agent,
+        itunes=settings.cover_itunes,
+        deezer=settings.cover_deezer,
+        fanart_key=settings.fanart_api_key,
+    )
+    try:
+        yield finder
+    finally:
+        finder.close()
+
+
+def release_source_dep(
+    request: Request,
+    source: str = Query(
+        "musicbrainz", pattern="^(musicbrainz|discogs)$", description="where releases come from"
+    ),
+    engine: Engine = Depends(engine_dep),
+    settings: Settings = Depends(settings_dep),
+) -> Iterator[ReleaseSource]:
+    """The client for the requested release source. Test overrides of `musicbrainz_dep` and
+    `discogs_dep` are honoured, since this calls them directly."""
+    dep = discogs_dep if source == "discogs" else musicbrainz_dep
+    override = request.app.dependency_overrides.get(dep)
+    if override is not None:
+        yield override()
+        return
+    yield from dep(engine, settings)
 
 
 def coverart_dep(settings: Settings = Depends(settings_dep)) -> Iterator[CoverArtClient]:

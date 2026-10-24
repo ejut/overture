@@ -15,12 +15,12 @@ from overture.config import Settings
 from overture.db.tables import Track
 from overture.domain.models import TagPatch, TrackTags
 from overture.domain.normalize import effective_album_artist
-from overture.providers.base import Candidate, ProviderError, Release, ReleaseTrack
+from overture.providers.base import Candidate, ProviderError, Release, ReleaseSource, ReleaseTrack
 from overture.providers.matcher import LocalTrack, assess, match_tracks
 from overture.providers.musicbrainz import MusicBrainzClient
 
 # What a user can choose to take from the release.
-FIELD_GROUPS = ("ids", "title", "artists", "album", "album_artists", "date", "numbers")
+FIELD_GROUPS = ("ids", "title", "artists", "album", "album_artists", "date", "numbers", "genres")
 # Ticked by default on the Match page: what identifies and describes the album. Track-level
 # fields (titles, track artists, numbers) are opt-in because they overwrite what is there.
 DEFAULT_FIELDS = ("ids", "album", "album_artists", "date")
@@ -33,6 +33,9 @@ RESULT_LIMIT = 15
 
 class EnrichError(changes.ChangesetError):
     pass
+
+
+_SOURCE_NAMES = {"musicbrainz": "MusicBrainz", "discogs": "Discogs"}
 
 
 @dataclass
@@ -149,7 +152,7 @@ def guess_for_album(
 
 def find_candidates(
     engine: Engine,
-    client: MusicBrainzClient,
+    client: ReleaseSource,
     album_key: str,
     *,
     detail: int = DETAIL_LIMIT,
@@ -189,6 +192,9 @@ def find_candidates(
     for i, cand in enumerate(ranked):
         if i < detail:
             cand.release = client.get_release(cand.id)
+            cand.track_count = cand.track_count or len(
+                cand.release.tracks
+            )  # Discogs: unknown until fetched
         a = assess(local, cand, cand.release)
         out.append(
             ScoredCandidate(
@@ -206,10 +212,12 @@ def _patch_for(
     row: Any, release: Release, remote: ReleaseTrack, fields: Sequence[str]
 ) -> dict[str, Any]:
     values: dict[str, Any] = {}
-    if "ids" in fields:
+    if "ids" in fields and release.source == "musicbrainz":
         values["musicbrainz_albumid"] = release.id
         if remote.recording_id:
             values["musicbrainz_recordingid"] = remote.recording_id
+    if "genres" in fields and release.genres:
+        values["genres"] = release.genres
     if "title" in fields:
         values["title"] = remote.title
     if "artists" in fields and remote.artists:
@@ -238,7 +246,7 @@ class StagedMatch:
 
 def _album_patches(
     engine: Engine,
-    client: MusicBrainzClient,
+    client: ReleaseSource,
     album_key: str,
     release_id: str,
     fields: Sequence[str],
@@ -279,8 +287,10 @@ def _album_patches(
 def _album_level(release: Release, fields: Sequence[str], artists: list[str]) -> dict[str, Any]:
     """The part of a release that applies to every track of the album, matched or not."""
     values: dict[str, Any] = {}
-    if "ids" in fields:
+    if "ids" in fields and release.source == "musicbrainz":
         values["musicbrainz_albumid"] = release.id
+    if "genres" in fields and release.genres:
+        values["genres"] = release.genres
     if "album" in fields:
         values["album"] = release.title
     if "album_artists" in fields and release.artists:
@@ -302,7 +312,7 @@ def _check_fields(fields: Sequence[str], cover: str | None = None) -> None:
 
 def stage_match(
     engine: Engine,
-    client: MusicBrainzClient,
+    client: ReleaseSource,
     roots: Sequence[Path],
     album_key: str,
     release_id: str,
@@ -315,7 +325,12 @@ def stage_match(
     )
     if not matched:
         raise EnrichError("none of the tracks could be matched to that release")
-    cs_id = changes.stage(engine, patches, roots, label=f"MusicBrainz: {release.title}")
+    cs_id = changes.stage(
+        engine,
+        patches,
+        roots,
+        label=f"{_SOURCE_NAMES.get(release.source, release.source)}: {release.title}",
+    )
     return StagedMatch(cs_id, matched, unmatched)
 
 
@@ -337,7 +352,7 @@ class MatchPreview:
 
 def preview_match(
     engine: Engine,
-    client: MusicBrainzClient,
+    client: ReleaseSource,
     album_key: str,
     release_id: str,
     fields: Sequence[str],

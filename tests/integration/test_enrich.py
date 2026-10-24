@@ -737,3 +737,333 @@ def test_accepting_suggestions_can_take_the_cover_art_too(client: TestClient, li
     assert r.json()["covers"] == 1
     wait_job(client, client.post(f"/api/changesets/{r.json()['changeset']['id']}/apply"))
     assert read_tags(lib.root / "Radiohead/OK/02.flac").cover is not None
+
+
+# ---- other sources: Discogs, extra cover art, AcoustID ---------------------------------------
+
+
+def discogs_handler(request: httpx.Request) -> httpx.Response:
+    path = request.url.path
+    assert request.headers["authorization"] == "Discogs token=TOKEN"
+    if path == "/database/search":
+        return httpx.Response(
+            200,
+            json={
+                "results": [
+                    {
+                        "id": 4242,
+                        "title": "Radiohead (2) - OK Computer",
+                        "year": "1997",
+                        "country": "UK",
+                    },
+                    {"id": 77, "title": "Radiohead - OK Computer (Live)", "year": "2001"},
+                ]
+            },
+        )
+    if path == "/releases/77":
+        return httpx.Response(
+            200,
+            json={
+                "id": 77,
+                "title": "OK Computer (Live)",
+                "year": 2001,
+                "artists": [{"name": "Radiohead"}],
+                "tracklist": [{"position": "1", "type_": "track", "title": "Other"}],
+            },
+        )
+    if path == "/releases/4242":
+        return httpx.Response(
+            200,
+            json={
+                "id": 4242,
+                "title": "OK Computer",
+                "year": 1997,
+                "released": "1997-06-00",
+                "country": "UK",
+                "artists": [{"name": "Radiohead (2)"}],
+                "genres": ["Electronic", "Rock"],
+                "styles": ["Alternative Rock"],
+                "labels": [{"name": "Parlophone", "catno": "NODATA 02"}],
+                "tracklist": [
+                    {"position": "", "type_": "heading", "title": "Side one"},
+                    *[
+                        {"position": str(i + 1), "type_": "track", "title": t}
+                        for i, t in enumerate(TITLES)
+                    ],
+                ],
+            },
+        )
+    return httpx.Response(404)
+
+
+@pytest.fixture
+def discogs(client: TestClient, lib: Library) -> Iterator[None]:
+    from overture.api.deps import discogs_dep
+    from overture.providers.discogs import DiscogsClient
+
+    client.app.dependency_overrides[discogs_dep] = lambda: DiscogsClient(  # type: ignore[attr-defined]
+        "Overture-test/0.1 (me@example.org)",
+        "TOKEN",
+        base_url="https://discogs.test",
+        limiter=RateLimiter(0),
+        transport=httpx.MockTransport(discogs_handler),
+    )
+    yield
+
+
+def test_discogs_releases_are_matched_previewed_and_staged_like_musicbrainz_ones(
+    client: TestClient, lib: Library, discogs: None
+) -> None:
+    key = album_key(client)
+    found = client.get(
+        "/api/enrich/candidates", params={"album_key": key, "source": "discogs"}
+    ).json()
+    assert isinstance(found, list), found
+    assert [c["id"] for c in found][0] == "4242"
+    assert found[0]["checked"] and (found[0]["matched"], found[0]["total"]) == (3, 3)
+    assert found[0]["track_count"] == 3  # Discogs search results carry none; taken from the release
+    assert found[0]["artists"] == ["Radiohead"]  # "(2)" is Discogs' way to tell artists apart
+
+    params = {
+        "album_key": key,
+        "release_id": "4242",
+        "source": "discogs",
+        "fields": "ids,album,date,genres",
+    }
+    preview = client.get("/api/enrich/preview", params=params).json()
+    changed = {c["field"] for t in preview["tracks"] for c in t["changes"]}
+    assert "genres" in changed and "date" in changed
+    assert "musicbrainz_albumid" not in changed  # a Discogs number is not a MusicBrainz id
+
+    staged = client.post(
+        "/api/enrich/stage",
+        params={"source": "discogs"},
+        json={"album_key": key, "release_id": "4242", "fields": ["ids", "album", "date", "genres"]},
+    )
+    assert staged.status_code == 201
+    cs = staged.json()["changeset"]
+    assert cs["label"] == "Discogs: OK Computer"
+    items = client.get(f"/api/changesets/{cs['id']}/items").json()["items"]
+    patch = items[0]["patch"]
+    assert patch["genres"] == ["Electronic", "Rock", "Alternative Rock"]
+    assert patch["date"] == "1997-06" and "musicbrainz_albumid" not in patch
+
+
+def test_discogs_needs_a_token_and_parses_vinyl_positions(client: TestClient, lib: Library) -> None:
+    from overture.providers.discogs import parse_tracklist
+
+    key = album_key(client)
+    r = client.get("/api/enrich/candidates", params={"album_key": key, "source": "discogs"})
+    assert r.status_code == 409 and "token" in r.json()["detail"]
+    assert (
+        client.get("/api/enrich/candidates", params={"album_key": key, "source": "x"}).status_code
+        == 422
+    )
+
+    tracks, totals = parse_tracklist(
+        [
+            {"position": "A1", "type_": "track", "title": "One"},
+            {"position": "A2", "type_": "track", "title": "Two"},
+            {"position": "B1", "type_": "track", "title": "Three"},
+            {"position": "2-1", "type_": "track", "title": "Disc two"},
+            {"position": "", "type_": "heading", "title": "ignored"},
+        ]
+    )
+    assert [(t.disc, t.number) for t in tracks] == [(1, 1), (1, 2), (1, 3), (2, 1)]
+    assert totals == {1: 3, 2: 1}
+
+
+PNG_URL = "https://is1-ssl.mzstatic.com/image/thumb/Music/100x100bb.jpg"
+
+
+def cover_transport(request: httpx.Request) -> httpx.Response:
+    from tests.integration.test_artwork_api import png
+
+    url = str(request.url)
+    if request.url.host == "itunes.apple.com":
+        return httpx.Response(
+            200,
+            json={
+                "results": [
+                    {
+                        "collectionName": "OK Computer",
+                        "artistName": "Radiohead",
+                        "artworkUrl100": PNG_URL,
+                    },
+                    {
+                        "collectionName": "Unrelated",
+                        "artistName": "Someone",
+                        "artworkUrl100": PNG_URL,
+                    },
+                ]
+            },
+        )
+    if request.url.host == "api.deezer.com":
+        return httpx.Response(500)  # one source failing must not hide the others
+    if request.url.host == "webservice.fanart.tv":
+        return httpx.Response(404)
+    if "mzstatic.com" in url:
+        assert "1200x1200bb" in url
+        return httpx.Response(200, content=png())
+    return httpx.Response(404)
+
+
+def test_cover_picker_collects_covers_from_every_source_and_skips_failures(
+    client: TestClient, lib: Library
+) -> None:
+    from overture.api.deps import cover_finder_dep
+    from overture.providers.covers import CoverFinder, allowed
+
+    client.app.dependency_overrides[cover_finder_dep] = lambda: CoverFinder(  # type: ignore[attr-defined]
+        "UA (me@example.org)", transport=httpx.MockTransport(cover_transport)
+    )
+    # the archive has the release's front cover too
+    client.app.dependency_overrides[coverart_dep] = lambda: CoverArtClient(  # type: ignore[attr-defined]
+        "UA (me@example.org)", transport=httpx.MockTransport(lambda r: httpx.Response(404))
+    )
+    r = client.get(
+        "/api/enrich/covers",
+        params={"artist": "Radiohead", "album": "OK Computer", "release_id": GOOD},
+    )
+    assert r.status_code == 200
+    (cover,) = (
+        r.json()
+    )  # Apple Music only: the archive has none, Deezer errored, the other hit is unrelated
+    assert cover["source"] == "Apple Music" and cover["width"] > 0
+    assert client.get(f"/api/artwork/{cover['sha']}").status_code == 200  # stored, ready to use
+    assert (
+        client.get("/api/enrich/covers", params={"album": "x", "release_id": "nope"}).status_code
+        == 422
+    )
+
+    # only the services' own image hosts can be fetched
+    assert allowed(PNG_URL) and allowed("https://assets.fanart.tv/x.jpg")
+    assert not allowed("http://is1-ssl.mzstatic.com/x.jpg") and not allowed(
+        "https://evil.example/mzstatic.com"
+    )
+    assert not allowed("https://mzstatic.com.evil.example/x.jpg")
+
+
+def test_fanart_covers_are_filed_under_the_release_group(client: TestClient, lib: Library) -> None:
+    from overture.providers.covers import CoverFinder
+
+    seen: list[str] = []
+
+    def fanart(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        if request.url.host == "webservice.fanart.tv":
+            return httpx.Response(
+                200,
+                json={
+                    "albums": {
+                        "rg-1": {
+                            "albumcover": [{"url": "https://assets.fanart.tv/a.jpg", "likes": "3"}]
+                        }
+                    }
+                },
+            )
+        return httpx.Response(404)
+
+    finder = CoverFinder(
+        "UA", itunes=False, deezer=False, fanart_key="K", transport=httpx.MockTransport(fanart)
+    )
+    found = finder.find("Radiohead", "OK Computer", release_group_id="rg-1")
+    assert [(c.source, c.url) for c in found] == [("Fanart.tv", "https://assets.fanart.tv/a.jpg")]
+    assert "api_key=K" in seen[0] and "/albums/rg-1" in seen[0]
+    assert CoverFinder("UA", itunes=False, deezer=False, fanart_key="K").find("a", "b") == []
+
+
+def test_acoustid_identifies_songs_and_reports_what_is_missing(
+    client: TestClient, lib: Library, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from overture.api.deps import acoustid_dep
+    from overture.providers import acoustid as acoustid_module
+    from overture.providers.acoustid import AcoustIdClient
+
+    status = client.get("/api/enrich/status").json()["sources"]
+    assert status["acoustid"] is False and status["discogs"] is False
+    assert client.post("/api/enrich/identify", json={"track_ids": [1]}).status_code == 409
+
+    def lookup(request: httpx.Request) -> httpx.Response:
+        assert b"fingerprint=FP" in request.content
+        return httpx.Response(
+            200,
+            json={
+                "status": "ok",
+                "results": [
+                    {
+                        "score": 0.97,
+                        "recordings": [
+                            {
+                                "id": "99999999-9999-4999-8999-999999999999",
+                                "title": "Airbag",
+                                "artists": [{"name": "Radiohead"}],
+                                "releasegroups": [
+                                    {
+                                        "releases": [
+                                            {
+                                                "id": GOOD,
+                                                "title": "OK Computer",
+                                                "date": {"year": 1997, "month": 6},
+                                                "country": "GB",
+                                            }
+                                        ]
+                                    }
+                                ],
+                            }
+                        ],
+                    },
+                    {"score": 0.2, "recordings": [{"id": "x", "title": "noise"}]},
+                ],
+            },
+        )
+
+    client.app.dependency_overrides[acoustid_dep] = lambda: AcoustIdClient(  # type: ignore[attr-defined]
+        "KEY", "UA", limiter=RateLimiter(0), transport=httpx.MockTransport(lookup)
+    )
+    monkeypatch.setattr(
+        "overture.api.routes.enrich.fingerprint",
+        lambda path: (
+            (200, "FP")
+            if "01" in path.name
+            else (_ for _ in ()).throw(
+                acoustid_module.ProviderError("fpcalc could not read " + path.name)
+            )
+        ),
+    )
+    ids = [t["id"] for t in client.get("/api/tracks").json()["items"]][:2]
+    out = client.post("/api/enrich/identify", json={"track_ids": ids + [9999]}).json()
+    assert len(out) == 2  # the unknown id is skipped
+    ok = next(o for o in out if o["matches"])
+    (match,) = ok["matches"]  # the 0.2 result is below the confidence floor
+    assert match["recording_id"].startswith("99999999") and match["score"] == 0.97
+    assert match["releases"][0]["date"] == "1997-06"
+    bad = next(o for o in out if not o["matches"])
+    assert "could not read" in bad["error"]
+    assert client.post("/api/enrich/identify", json={"track_ids": []}).status_code == 422
+
+
+def test_acoustid_errors_that_would_repeat_stop_the_batch() -> None:
+    from overture.providers.acoustid import AcoustIdClient
+    from overture.providers.base import ProviderError
+
+    client = AcoustIdClient(
+        "BAD",
+        "UA",
+        limiter=RateLimiter(0),
+        transport=httpx.MockTransport(lambda r: httpx.Response(400)),
+    )
+    with pytest.raises(ProviderError, match="key"):
+        client.lookup(100, "FP")
+    boom = AcoustIdClient(
+        "K",
+        "UA",
+        limiter=RateLimiter(0),
+        transport=httpx.MockTransport(
+            lambda r: httpx.Response(
+                200, json={"status": "error", "error": {"message": "bad fingerprint"}}
+            )
+        ),
+    )
+    with pytest.raises(ProviderError, match="bad fingerprint"):
+        boom.lookup(100, "FP")

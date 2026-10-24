@@ -39,6 +39,14 @@ class Settings(BaseSettings):
     musicbrainz_base_url: str = "https://musicbrainz.org/ws/2"
     musicbrainz_cache_days: int = 14
 
+    # Other sources (all optional; each is switched on by its key, or by its flag for the ones
+    # that need none). See docs/integrations.md.
+    discogs_token: str | None = None  # a personal access token from discogs.com/settings/developers
+    acoustid_api_key: str | None = None  # an application key from acoustid.org/new-application
+    fanart_api_key: str | None = None  # a personal API key from fanart.tv
+    cover_itunes: bool = True  # offer Apple Music (iTunes) covers when picking a cover
+    cover_deezer: bool = True  # offer Deezer covers when picking a cover
+
     log_level: str = "INFO"
 
     scan_workers: int = 4

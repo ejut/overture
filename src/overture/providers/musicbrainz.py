@@ -146,7 +146,7 @@ class MusicBrainzClient:
     def get_release(self, mbid: str) -> Release:
         if not _UUID.match(mbid):
             raise ProviderError("not a MusicBrainz release id")
-        body = self._get(f"/release/{mbid}", {"inc": "recordings+artist-credits"})
+        body = self._get(f"/release/{mbid}", {"inc": "recordings+artist-credits+release-groups"})
         tracks: list[ReleaseTrack] = []
         disc_totals: dict[int, int] = {}
         for medium in body.get("media", []):
@@ -173,6 +173,7 @@ class MusicBrainzClient:
             country=body.get("country"),
             tracks=tracks,
             disc_totals=disc_totals,
+            group_id=(body.get("release-group") or {}).get("id"),
         )
 
     def find_artist(self, name: str) -> ArtistInfo | None:

@@ -44,7 +44,9 @@ cookie from `POST /api/auth/login`.
 | GET | `/api/enrich/artist` | user | What MusicBrainz knows about one of the library's artists (type, country, active years, genres, links to Wikipedia and others). Matched by exact name; `found` is false when MusicBrainz has no artist with that name. Contacts MusicBrainz (cached). |
 | GET | `/api/enrich/candidates` | user | Releases that might be this album, best fit first. Contacts MusicBrainz (cached). |
 | POST | `/api/enrich/cover` | user | Download a release's front cover from the Cover Art Archive into the artwork store (shrunk to `max_px` and stored as JPEG). Use the returned `sha` as a `cover` edit or `cover_sha`. |
+| GET | `/api/enrich/covers` | user | Front covers for an album from every source that is switched on (the Cover Art Archive for a MusicBrainz release, Apple Music, Deezer, Fanart.tv), downloaded into the artwork store. Use a `sha` as a `cover` edit or `cover_sha`. Sources that fail are skipped. |
 | GET | `/api/enrich/guess` | user | The artist and album Overture would search for, from tags and folder names. |
+| POST | `/api/enrich/identify` | user | Identify songs by fingerprint with AcoustID. Each track gets its best matches (recording, artists and the releases it appears on), or an error such as an unreadable file. Slow: about a second a song. Nothing is changed; stage the result with the usual changeset calls. |
 | GET | `/api/enrich/preview` | user | Per local track, what taking `fields` from the release would change (nothing is staged). |
 | GET | `/api/enrich/release-art` | user | A release's front cover from the Cover Art Archive, passed through for the Matches page (the browser never talks to the archive itself). 404 when there is none. |
 | POST | `/api/enrich/stage` | user | Stage the chosen release's data for the album's matched tracks as a changeset. |

@@ -138,6 +138,46 @@ SPECS: tuple[Spec, ...] = (
         minimum=0,
     ),
     Spec(
+        "discogs_token",
+        "Discogs",
+        "Personal access token",
+        "From discogs.com/settings/developers. Lets the Match dialog search Discogs as well as "
+        "MusicBrainz. Empty turns it off.",
+        "secret",
+        optional=True,
+    ),
+    Spec(
+        "acoustid_api_key",
+        "AcoustID",
+        "Application key",
+        "From acoustid.org/new-application. Lets Overture identify songs by how they sound "
+        "(needs the fpcalc program from Chromaprint). Empty turns it off.",
+        "secret",
+        optional=True,
+    ),
+    Spec(
+        "fanart_api_key",
+        "Cover art sources",
+        "Fanart.tv API key",
+        "A personal key from fanart.tv adds their album covers to the cover picker.",
+        "secret",
+        optional=True,
+    ),
+    Spec(
+        "cover_itunes",
+        "Cover art sources",
+        "Apple Music covers",
+        "Offer covers from the iTunes catalogue when picking a cover (no key needed).",
+        "bool",
+    ),
+    Spec(
+        "cover_deezer",
+        "Cover art sources",
+        "Deezer covers",
+        "Offer covers from Deezer when picking a cover (no key needed).",
+        "bool",
+    ),
+    Spec(
         "navidrome_url",
         "Navidrome",
         "Address",

@@ -1,4 +1,8 @@
 import re
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from functools import partial
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
@@ -7,10 +11,13 @@ from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 
 from overture.api.deps import (
+    acoustid_dep,
+    cover_finder_dep,
     coverart_dep,
     current_user,
     engine_dep,
     musicbrainz_dep,
+    release_source_dep,
     session_dep,
     settings_dep,
 )
@@ -22,8 +29,10 @@ from overture.db.repositories import suggestions as suggestions_repo
 from overture.db.tables import Track
 from overture.jobs import queue
 from overture.providers import bulk, enrich
-from overture.providers.base import ProviderError, ReleaseTrack
+from overture.providers.acoustid import AcoustIdClient, fingerprint, fpcalc_path
+from overture.providers.base import ProviderError, ReleaseSource, ReleaseTrack
 from overture.providers.coverart import CoverArtClient
+from overture.providers.covers import CoverFinder
 from overture.providers.musicbrainz import MusicBrainzClient
 
 router = APIRouter(prefix="/enrich", tags=["enrich"], dependencies=[Depends(current_user)])
@@ -57,11 +66,19 @@ class StageOut(BaseModel):
     covers: int = 0  # albums that got a cover (bulk accept with covers)
 
 
+class SourcesOut(BaseModel):
+    discogs: bool = Field(description="a Discogs token is saved")
+    acoustid: bool = Field(description="an AcoustID key is saved and fpcalc is installed")
+    acoustid_note: str | None = Field(description="what is missing for AcoustID, if anything")
+    cover_sources: list[str] = Field(description="extra places the cover picker looks")
+
+
 class EnrichStatus(BaseModel):
     configured: bool
     message: str | None
     fields: list[str]
     default_fields: list[str]
+    sources: SourcesOut
 
 
 @router.get("/status", response_model=EnrichStatus)
@@ -72,11 +89,29 @@ def status(settings: Settings = Depends(settings_dep)) -> EnrichStatus:
         message = None
     except enrich.EnrichError as exc:
         message = str(exc)
+    acoustid_note = None
+    if not settings.acoustid_api_key:
+        acoustid_note = "no application key saved"
+    elif fpcalc_path() is None:
+        acoustid_note = "fpcalc (Chromaprint) is not installed on the server"
+    covers = []
+    if settings.cover_itunes:
+        covers.append("Apple Music")
+    if settings.cover_deezer:
+        covers.append("Deezer")
+    if settings.fanart_api_key:
+        covers.append("Fanart.tv")
     return EnrichStatus(
         configured=message is None,
         message=message,
         fields=list(enrich.FIELD_GROUPS),
         default_fields=list(enrich.DEFAULT_FIELDS),
+        sources=SourcesOut(
+            discogs=bool(settings.discogs_token),
+            acoustid=acoustid_note is None,
+            acoustid_note=acoustid_note,
+            cover_sources=covers,
+        ),
     )
 
 
@@ -108,7 +143,7 @@ def candidates(
     year: str | None = Query(None, max_length=4, description="prefer releases from this year"),
     engine: Engine = Depends(engine_dep),
     settings: Settings = Depends(settings_dep),
-    client: MusicBrainzClient = Depends(musicbrainz_dep),
+    client: ReleaseSource = Depends(release_source_dep),
 ) -> list[CandidateOut]:
     """Releases that might be this album, best fit first. Contacts MusicBrainz (cached).
 
@@ -150,7 +185,7 @@ def stage(
     body: StageIn,
     engine: Engine = Depends(engine_dep),
     settings: Settings = Depends(settings_dep),
-    client: MusicBrainzClient = Depends(musicbrainz_dep),
+    client: ReleaseSource = Depends(release_source_dep),
 ) -> StageOut:
     """Stage the chosen release's data for the album's matched tracks as a changeset."""
     try:
@@ -205,6 +240,147 @@ def fetch_cover(
     except ArtworkError as exc:
         raise HTTPException(422, str(exc)) from exc
     return CoverOut(sha=info.sha, width=info.width, height=info.height, size=info.size)
+
+
+class CoverChoice(BaseModel):
+    source: str
+    label: str
+    sha: str
+    width: int
+    height: int
+
+
+@router.get("/covers", response_model=list[CoverChoice])
+def find_covers(
+    album: str = Query(..., max_length=200, description="the album's title"),
+    artist: str = Query("", max_length=200),
+    release_id: str | None = Query(
+        None, description="a MusicBrainz release: adds its archive cover"
+    ),
+    mb: MusicBrainzClient = Depends(musicbrainz_dep),
+    caa: CoverArtClient = Depends(coverart_dep),
+    finder: CoverFinder = Depends(cover_finder_dep),
+) -> list[CoverChoice]:
+    """Front covers for an album from every source that is switched on (the Cover Art Archive
+    for a MusicBrainz release, Apple Music, Deezer, Fanart.tv), downloaded into the artwork
+    store. Use a `sha` as a `cover` edit or `cover_sha`. Sources that fail are skipped."""
+    if release_id is not None and not _MBID.match(release_id):
+        raise HTTPException(422, "release_id must be a MusicBrainz release id")
+    jobs: list[tuple[str, str, Callable[[], bytes]]] = []
+    group_id = None
+    if release_id:
+        jobs.append(
+            (
+                "Cover Art Archive",
+                "front cover of the release",
+                partial(caa.front, release_id, size=500),
+            )
+        )
+        if "Fanart.tv" in finder.sources("x"):
+            try:
+                group_id = mb.get_release(release_id).group_id
+            except ProviderError:
+                group_id = None
+    for c in finder.find(artist, album, release_group_id=group_id):
+        jobs.append((c.source, c.label, partial(finder.fetch, c.url)))
+
+    def download(job: tuple[str, str, Callable[[], bytes]]) -> bytes | None:
+        try:
+            return normalize(job[2](), max_px=1000, jpeg=True)
+        except (ProviderError, ArtworkError):
+            return None
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        images = list(pool.map(download, jobs))
+    out: dict[str, CoverChoice] = {}
+    for (source, label, _), data in zip(jobs, images, strict=True):
+        if data is None:
+            continue
+        info = get_store().put_validated(data)
+        out.setdefault(
+            info.sha,
+            CoverChoice(
+                source=source, label=label, sha=info.sha, width=info.width, height=info.height
+            ),
+        )
+    return list(out.values())
+
+
+class IdentifyIn(BaseModel):
+    track_ids: list[int] = Field(min_length=1, max_length=40)
+
+
+class IdentifyRelease(BaseModel):
+    id: str
+    title: str
+    date: str | None
+    country: str | None
+
+
+class IdentifyMatch(BaseModel):
+    score: float
+    recording_id: str
+    title: str
+    artists: list[str]
+    releases: list[IdentifyRelease]
+
+
+class IdentifyTrack(BaseModel):
+    track_id: int
+    path: str
+    title: str
+    error: str | None
+    matches: list[IdentifyMatch]
+
+
+@router.post("/identify", response_model=list[IdentifyTrack])
+def identify(
+    body: IdentifyIn,
+    engine: Engine = Depends(engine_dep),
+    client: AcoustIdClient = Depends(acoustid_dep),
+) -> list[IdentifyTrack]:
+    """Identify songs by fingerprint with AcoustID. Each track gets its best matches (recording,
+    artists and the releases it appears on), or an error such as an unreadable file. Slow:
+    about a second a song. Nothing is changed; stage the result with the usual changeset calls."""
+    with engine.connect() as conn:
+        rows = conn.execute(
+            select(Track.id, Track.path, Track.title).where(Track.id.in_(body.track_ids))
+        ).all()
+    by_id = {r.id: r for r in rows}
+    out: list[IdentifyTrack] = []
+    for track_id in body.track_ids:
+        row = by_id.get(track_id)
+        if row is None:
+            continue
+        error = None
+        matches: list[IdentifyMatch] = []
+        try:
+            duration, fp = fingerprint(Path(row.path))
+            for m in client.lookup(duration, fp)[:3]:
+                matches.append(
+                    IdentifyMatch(
+                        score=round(m.score, 3),
+                        recording_id=m.recording_id,
+                        title=m.title,
+                        artists=m.artists,
+                        releases=[
+                            IdentifyRelease(id=r.id, title=r.title, date=r.date, country=r.country)
+                            for r in m.releases
+                        ],
+                    )
+                )
+            if not matches:
+                error = "AcoustID does not know this recording"
+        except ProviderError as exc:
+            if "key" in str(exc) or "rate limiting" in str(exc) or "unreachable" in str(exc):
+                raise HTTPException(502, str(exc)) from exc  # no point trying the others
+            error = str(exc)
+        out.append(
+            IdentifyTrack(
+                track_id=row.id, path=row.path, title=row.title, error=error, matches=matches
+            )
+        )
+    return out
 
 
 @router.get("/release-art")
@@ -264,7 +440,7 @@ def preview(
     fields: list[str] = Query(list(enrich.DEFAULT_FIELDS)),
     cover_sha: str | None = None,
     engine: Engine = Depends(engine_dep),
-    client: MusicBrainzClient = Depends(musicbrainz_dep),
+    client: ReleaseSource = Depends(release_source_dep),
 ) -> PreviewOut:
     """Per local track, what taking `fields` from the release would change (nothing is staged)."""
     try:

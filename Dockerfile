@@ -6,6 +6,10 @@ WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY src/ src/
 RUN pip install .
+# fpcalc (Chromaprint) fingerprints songs for the AcoustID lookup.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libchromaprint-tools \
+    && rm -rf /var/lib/apt/lists/*
 # The UI is plain static files (no build step).
 COPY web/ web/
 
