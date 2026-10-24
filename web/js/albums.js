@@ -4,6 +4,7 @@ import { openMatch } from "./match.js";
 import { session } from "./session.js";
 import { filterBar, filterQuery, isFiltered } from "./filterbar.js";
 import { grid } from "./grid.js";
+import { albumMenu } from "./menus.js";
 import { loadRoots, relativePath } from "./roots.js";
 
 export function albumsView(toast) {
@@ -18,6 +19,7 @@ export function albumsView(toast) {
         onRow: (album) => {
             location.hash = `#/album/${encodeURIComponent(album.album_key)}`;
         },
+        onContext: (album) => albumMenu(album, { toast }),
         columns: [
             {
                 label: "",

@@ -1,4 +1,5 @@
 import { h } from "./dom.js";
+import { showContextMenu } from "./contextmenu.js";
 import { moveColumn, resolveLayout, setVisible, setWidth } from "./columns.js";
 
 /**
@@ -16,6 +17,7 @@ import { moveColumn, resolveLayout, setVisible, setWidth } from "./columns.js";
  *             localStorage under `layoutKey`.
  *   fetch:    (cursor) -> Promise<{items, next}>   (next null when exhausted)
  *   onRow:    (row, index, event) -> void, makes rows clickable
+ *   onContext: (row, index, event) -> menu items | null, shown on right-click (see contextmenu.js)
  *   layoutKey: storage key for this list's column layout (omit to not persist)
  *   rowHeight: px, the same for every row (default 22)
  *   footAction: {label, onClick(grid)} shown under the rows while more pages remain
@@ -28,7 +30,7 @@ const PREFETCH = 120; // start loading the next page when this close to the end 
 
 import { rowExtra } from "./density.js";
 
-export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () => false, empty, onError, sort, onSort, rowHeight = 22, footAction }) {
+export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () => false, empty, onError, sort, onSort, rowHeight = 22, footAction, onContext }) {
     let rows = [];
     let cursor = null;
     let done = false;
@@ -251,6 +253,13 @@ export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () =
             ...cells,
         );
         if (onRow) tr.addEventListener("click", (e) => onRow(row, index, e));
+        if (onContext)
+            tr.addEventListener("contextmenu", (e) => {
+                const items = onContext(row, index, e);
+                if (!items?.length) return;
+                e.preventDefault();
+                showContextMenu(e.clientX, e.clientY, items);
+            });
         return tr;
     }
 

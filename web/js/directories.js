@@ -1,7 +1,9 @@
 import { api, qs } from "./api.js";
 import { h } from "./dom.js";
 import { filterBar, filterQuery, isFiltered, withFilters } from "./filterbar.js";
+import { copyText, showContextMenu } from "./contextmenu.js";
 import { icon } from "./icons.js";
+import { selectTracks } from "./menus.js";
 import { ancestors, buildTree } from "./logic.js";
 import { loadRoots, relativePath } from "./roots.js";
 import { tracksView } from "./tracks.js";
@@ -118,6 +120,22 @@ export function directoriesView({ path, sort, dir }, selection, toast) {
         draw();
     }
 
+    /** Right-click menu of a folder in the tree. */
+    function nodeMenu(n) {
+        const below = (node) => [node, ...node.children.flatMap(below)];
+        const inside = below(n).filter((x) => x.children.length);
+        return [
+            n.path !== current ? { label: "Open folder", onclick: () => show(n.path) } : null,
+            n.children.length ? { label: open.has(n.path) ? "Collapse" : "Expand", onclick: () => (open.has(n.path) ? open.delete(n.path) : open.add(n.path), draw()) } : null,
+            inside.length ? { label: "Expand everything inside", onclick: () => (inside.forEach((x) => open.add(x.path)), draw()) } : null,
+            inside.some((x) => open.has(x.path)) ? { label: "Collapse everything inside", onclick: () => (inside.forEach((x) => open.delete(x.path)), draw()) } : null,
+            "-",
+            { label: `Select all ${n.count.toLocaleString()} song${n.count === 1 ? "" : "s"}`, onclick: () => selectTracks({ folder: n.path, recursive: true }, selection, toast, n.name) },
+            "-",
+            { label: "Copy folder path", onclick: async () => toast((await copyText(n.path)) ? "Copied the folder path" : "Could not copy to the clipboard", false) },
+        ];
+    }
+
     function row(n, depth) {
         const isOpen = open.has(n.path);
         const toggle = n.children.length
@@ -138,6 +156,10 @@ export function directoriesView({ path, sort, dir }, selection, toast) {
         const item = h(
             "div",
             {
+                oncontextmenu: (e) => {
+                    e.preventDefault();
+                    showContextMenu(e.clientX, e.clientY, nodeMenu(n));
+                },
                 class: `node${n.path === current ? " active" : ""}`,
                 role: "treeitem",
                 title: n.path,

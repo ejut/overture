@@ -2,6 +2,7 @@ import { api, qs } from "./api.js";
 import { filterBar, filterQuery, isFiltered } from "./filterbar.js";
 import { h } from "./dom.js";
 import { grid } from "./grid.js";
+import { artistMenu } from "./menus.js";
 import { icon } from "./icons.js";
 
 /** Main artists with album and track counts; a row opens that artist's albums. */
@@ -17,6 +18,7 @@ export function artistsView(toast) {
         onRow: (artist) => {
             location.hash = `#/albums?artist=${encodeURIComponent(artist.artist_key)}`;
         },
+        onContext: (artist) => artistMenu(artist, { toast }),
         columns: [
             {
                 label: "Artist",

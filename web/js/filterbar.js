@@ -271,7 +271,7 @@ export function filterBar({ title, onFind }) {
                 pillBox.replaceWith(next);
                 pillBox = next;
             })
-            .catch(() => { });
+            .catch(() => {});
 
     return {
         el: bar,

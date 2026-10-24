@@ -2,6 +2,7 @@ import { api, qs } from "./api.js";
 import { h } from "./dom.js";
 import { filterQuery, isFiltered } from "./filterbar.js";
 import { grid } from "./grid.js";
+import { trackMenu } from "./menus.js";
 import { loadRoots, relativePath } from "./roots.js";
 import { extension, filename, folder, formatAdded, formatLength, rangeBetween, trackLabel } from "./logic.js";
 
@@ -62,6 +63,14 @@ export function tracksView({ albumKey, q, ids, selectId, folder: inFolder, route
             }
             anchor = index;
             active = index;
+        },
+        // right-click: act on the song (a song outside the selection becomes the selection, as in a file manager)
+        onContext: (track, index) => {
+            if (!selection.has(track)) {
+                selection.replace([track]);
+                anchor = active = index;
+            }
+            return trackMenu(track, { selection, toast, selectAll: () => selection.add(g.rows()) });
         },
         columns: [
             {
