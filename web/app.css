@@ -608,7 +608,9 @@ button.danger-fill:hover:not(:disabled) { background: var(--bad); filter: bright
 .pane .list .grid tbody tr.spacer td, .pane .list .grid tbody tr.spacer:hover td { background: none; border: 0; }
 .pane .list .grid tbody tr:not(.sel):hover td:first-child { border-top-left-radius: calc(8px * var(--rs, 1)); border-bottom-left-radius: calc(8px * var(--rs, 1)); }
 .pane .list .grid tbody tr:not(.sel):hover td:last-child { border-top-right-radius: calc(8px * var(--rs, 1)); border-bottom-right-radius: calc(8px * var(--rs, 1)); }
-.pane .list .grid tbody tr.sel td { border-radius: 0; border-bottom-color: var(--sel); }
+/* separate borders: a cell's border then follows its rounded corners (collapsed ones stay square) */
+.pane .list .grid { border-collapse: separate; border-spacing: 0; }
+.pane .list .grid tbody tr.sel td { border-radius: 0; border-bottom-color: transparent; }
 /* a run of selected rows is one block: only its first row rounds the top, only its last row the bottom */
 .pane .list .grid tbody tr.sel:is(:first-child, :not(.sel) + tr) td:first-child { border-top-left-radius: calc(8px * var(--rs, 1)); }
 .pane .list .grid tbody tr.sel:is(:first-child, :not(.sel) + tr) td:last-child { border-top-right-radius: calc(8px * var(--rs, 1)); }
