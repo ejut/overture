@@ -76,7 +76,7 @@ export function directoriesView({ path, sort, dir }, selection, toast) {
         for (const a of ancestors(folder)) open.add(a);
         drawCrumbs();
         right.replaceChildren(h("div", { class: "dir-head" }, folderIcon, crumbs, h("span", { class: "spacer" }), countPill), tracks.el);
-        draw();
+        draw(true);
     }
 
     const countPill = h("span", { class: "count-pill" });
@@ -161,11 +161,12 @@ export function directoriesView({ path, sort, dir }, selection, toast) {
     // A lone library root is not worth a row of its own: show what is inside it.
     const shown = () => (nodes.length === 1 && !nodes[0].own ? nodes[0].children : nodes);
 
-    function draw() {
+    /** Redraw the tree in place; `reveal` also scrolls the chosen folder into view (not wanted when merely expanding another one). */
+    function draw(reveal = false) {
         const top = tree.scrollTop; // redrawing must not send the tree back to the top
         tree.replaceChildren(...shown().flatMap((n) => row(n, 0)));
         tree.scrollTop = top;
-        tree.querySelector(".node.active")?.scrollIntoView({ block: "nearest" });
+        if (reveal) tree.querySelector(".node.active")?.scrollIntoView({ block: "nearest" });
     }
 
     async function load() {
@@ -174,7 +175,7 @@ export function directoriesView({ path, sort, dir }, selection, toast) {
             nodes = buildTree(body.roots, body.folders);
             for (const n of nodes) if (current && (current === n.path || current.startsWith(n.path + "/"))) open.add(n.path);
             if (!nodes.length) tree.replaceChildren(h("div", { class: "empty" }, isFiltered() ? "No folders hold tracks that match the filter." : "No folders yet. Press Scan to index the library."));
-            else draw();
+            else draw(true);
             if (current && !tracks) show(current);
             else if (current) drawCrumbs();
         } catch (err) {

@@ -243,7 +243,6 @@ export function filterBar({ title, onFind }) {
     function draw() {
         panel.replaceChildren(
             h("div", { class: "filter-cols" }, section("Missing", "missing", choices.missing), section("Audit results", "audit", choices.audit)),
-            h("div", { class: "filter-foot muted" }, "Matches any ticked item in a section; the two sections narrow each other."),
             h(
                 "div",
                 { class: "filter-actions" },
@@ -272,7 +271,7 @@ export function filterBar({ title, onFind }) {
                 pillBox.replaceWith(next);
                 pillBox = next;
             })
-            .catch(() => {});
+            .catch(() => { });
 
     return {
         el: bar,
