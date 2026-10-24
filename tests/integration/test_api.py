@@ -616,3 +616,12 @@ def test_find_text_narrows_the_browsing_lists(
     assert [f["path"].removeprefix(str(lib.root)) for f in folders] == ["/b"]
     assert get("/api/tracks", find="  ")["items"].__len__() == 3  # nothing to match: no filter
     assert client.get("/api/tracks", params={"find": "year:abc"}).status_code == 422
+
+
+def test_ui_files_are_revalidated_so_updates_show_up(client: TestClient, tmp_path: Path) -> None:
+    r = client.get("/api/health")
+    assert r.headers["cache-control"] == "no-store"  # data is never cached
+    web = Path(__file__).resolve().parents[2] / "web"
+    if (web / "index.html").exists():  # the UI is served when the folder is there
+        r = client.get("/")
+        assert r.status_code == 200 and r.headers["cache-control"] == "no-cache"

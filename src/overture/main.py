@@ -113,6 +113,10 @@ def create_app() -> FastAPI:
         if request.url.path.startswith("/api/"):
             # Personal data: never let a shared proxy cache it (artwork sets its own policy).
             response.headers.setdefault("Cache-Control", "no-store")
+        else:
+            # The UI's files: always ask whether they changed (a cheap 304 when not), so a new
+            # version shows up on the next load, not whenever the browser decides to look.
+            response.headers.setdefault("Cache-Control", "no-cache")
         return response
 
     @app.exception_handler(OverflowError)
