@@ -28,7 +28,7 @@ export function artistsView(toast) {
             },
             { label: "Albums", width: 100, cls: "num", cell: (a) => a.album_count },
             { label: "Tracks", width: 100, cls: "num", cell: (a) => a.track_count },
-            { label: "", width: 48, cls: "chev", cell: () => icon("chevron") },
+            { label: "", name: "Open arrow", width: 48, cls: "chev", cell: () => icon("chevron") },
         ],
     });
     g.reload();

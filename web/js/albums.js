@@ -24,6 +24,7 @@ export function albumsView(toast) {
         columns: [
             {
                 label: "",
+                name: "Album art",
                 width: 64,
                 cell: (a) =>
                     a.cover
@@ -44,6 +45,7 @@ export function albumsView(toast) {
             { label: "Folder", width: 340, cls: "muted", cell: (a) => relativePath(a.folder) },
             {
                 label: "",
+                name: "Match button",
                 width: 110,
                 cell: (a) =>
                     session.canWrite
