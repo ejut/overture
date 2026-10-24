@@ -52,7 +52,13 @@ export function auditView(selectedCheck, { toast, jobs }) {
                     "div",
                     {
                         class: `check-item ${c.name === current ? "sel" : ""}`,
-                        onclick: () => (location.hash = `#/audit/${c.name}`),
+                        "data-check": c.name,
+                        onclick: () => {
+                            if (c.name === current) return;
+                            // the address follows without a navigation: only the findings change, the page stays
+                            history.pushState(null, "", `#/audit/${c.name}`);
+                            guard(open)(c.name);
+                        },
                     },
                     h("span", { class: `dot sev-${worst(c.counts)}`, title: worst(c.counts) }),
                     h(
@@ -73,10 +79,12 @@ export function auditView(selectedCheck, { toast, jobs }) {
             .map((s) => `${counts[s]} ${s}`)
             .join(", ");
 
+    let opening = 0;
     async function open(name) {
+        const mine = ++opening;
         current = name;
         if (!summary) await loadSummary();
-        list.querySelectorAll(".check-item").forEach((n) => n.classList.remove("sel"));
+        list.querySelectorAll(".check-item").forEach((n) => n.classList.toggle("sel", n.dataset.check === name));
         const check = summary.checks.find((c) => c.name === name);
         if (!check) return;
         const body = h("tbody");
@@ -113,6 +121,8 @@ export function auditView(selectedCheck, { toast, jobs }) {
             " show dismissed",
         );
 
+        await loadItems(); // fetch the first page before swapping, so the old findings stay up until the new ones are ready
+        if (mine !== opening) return; // another check was chosen meanwhile
         detail.replaceChildren(
             h(
                 "div",
@@ -157,7 +167,6 @@ export function auditView(selectedCheck, { toast, jobs }) {
             ),
             h("div", { class: "foot" }, more),
         );
-        await loadItems();
     }
 
     /** Which albums (or files) a finding is about, linked to the album page. */
