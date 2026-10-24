@@ -48,6 +48,7 @@ export const NAV = [
             { key: "settings/library", label: "Library", admin: true },
             { key: "settings/safety", label: "Safety", admin: true },
             { key: "settings/integrations", label: "Integrations", admin: true },
+            { key: "settings/appearance", label: "Appearance" },
             { key: "settings/accounts", label: "Accounts" },
         ],
     },
