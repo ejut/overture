@@ -315,8 +315,7 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
                 errorBox.textContent = `${describe(job)}. See Changes → Applied, changeset #${cs.id}.`;
                 toast(`Changeset #${cs.id} was not fully applied`, true);
             } else {
-                toast(`Applied ${r.done} file${r.done === 1 ? "" : "s"}. Undo is under Changes → Applied (#${cs.id}).`);
-                spent();
+                spent(); // the refreshed rows are the feedback: no toast
             }
             await onApplied?.(tracks.map((t) => t.id));
             return r.done ? cs.id : null;

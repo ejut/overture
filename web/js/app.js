@@ -73,7 +73,6 @@ const editor = editorPanel(selection, {
     // Edits written straight to the files: refresh the edited rows in place, without leaving the page.
     onApplied: refreshSelected,
     onStaged: (cs) => {
-        toast(`Staged changeset #${cs.id} (${Object.values(cs.counts).reduce((a, b) => a + b, 0)} files)`);
         location.hash = `#/staged?id=${cs.id}`;
     },
 });
