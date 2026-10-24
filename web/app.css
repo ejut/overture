@@ -871,3 +871,56 @@ header #job { margin-left: auto; }
 :root[data-theme="everforest"] .tree .node.active { background: var(--sel); box-shadow: inset 2px 0 var(--accent); }
 :root[data-theme="everforest"] .pane .list .grid tbody tr.sel td { color: var(--fg); }
 :root[data-theme="everforest"] .status-pill.s-applied, :root[data-theme="everforest"] .status-pill.s-done { color: var(--ok); }
+
+/* ---- Ember: the Red theme made modern: gradient accents, a warm glow behind the page, layered shadows and softer, larger rounding ---- */
+[data-theme="ember"] { --rs: 1.35; --r-field: 8px; --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif; }
+[data-theme="ember"][data-scheme="dark"] {
+  --bg: #141114; --fg: #f7f0f1; --muted: #a99ca1; --line: #2b2328; --head: rgba(20, 17, 20, .72); --side: #1a1519; --hover: #272026; --stripe: #181317;
+  --accent: #ff4a63; --accent-fg: #fff; --accent-grad: linear-gradient(135deg, #ff6b7d 0%, #ff2e55 48%, #c2185b 100%);
+  --sel: #5b2230; --bad: #ff7a85; --ok: #6fd28c; --warn: #f0b45a; --input: #241d22; --pop: #231c21;
+  --field-line: #43383f; --btn: #2d252b; --btn-line: #3b3138; --btn-hover: #3a2f37; --btn-shadow: 0 1px 2px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .06);
+  --shadow: 0 24px 60px rgba(0, 0, 0, .6), 0 4px 14px rgba(0, 0, 0, .4), 0 0 0 1px rgba(255, 255, 255, .08);
+  --bg-image: radial-gradient(1100px 520px at 85% -12%, rgba(255, 74, 99, .16), transparent 62%), radial-gradient(900px 520px at -5% 105%, rgba(194, 24, 91, .14), transparent 62%);
+}
+[data-theme="ember"][data-scheme="light"] {
+  --bg: #fffafa; --fg: #26161a; --muted: #8c7b80; --line: #f1e2e5; --head: rgba(255, 250, 250, .78); --side: #fbf0f2; --hover: #fceef0; --stripe: #fdf5f6;
+  --accent: #e11d48; --accent-fg: #fff; --accent-grad: linear-gradient(135deg, #ff5a76 0%, #e11d48 52%, #be123c 100%);
+  --sel: #fddde3; --bad: #c81e3a; --ok: #1f8a43; --warn: #b36b00; --input: #f8ecee; --pop: #fff;
+  --field-line: #e3c9ce; --btn: #fff; --btn-line: #ecd5d9; --btn-hover: #fdecee; --btn-shadow: 0 1px 2px rgba(120, 20, 40, .14), 0 0 0 1px rgba(120, 20, 40, .04);
+  --shadow: 0 24px 60px rgba(120, 20, 40, .22), 0 4px 14px rgba(120, 20, 40, .1), 0 0 0 1px rgba(120, 20, 40, .06);
+  --bg-image: radial-gradient(1100px 520px at 85% -12%, rgba(255, 90, 118, .16), transparent 62%), radial-gradient(900px 520px at -5% 105%, rgba(225, 29, 72, .08), transparent 62%);
+}
+:root[data-theme="ember"] body { background: var(--bg-image) fixed, var(--bg); }
+:root[data-theme="ember"] header, :root[data-theme="ember"] .filterbar { -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); }
+:root[data-theme="ember"] .filterbar { background: var(--head); }
+:root[data-theme="ember"] #side { background: linear-gradient(180deg, var(--side), color-mix(in srgb, var(--side) 70%, var(--accent) 4%)); }
+:root[data-theme="ember"] button { border: 1px solid var(--btn-line); background-image: linear-gradient(180deg, rgba(255, 255, 255, .07), transparent); }
+:root[data-theme="ember"] button.primary, :root[data-theme="ember"] button.danger-fill { background-image: var(--accent-grad); border-color: transparent; color: var(--accent-fg); box-shadow: 0 6px 20px color-mix(in srgb, var(--accent) 38%, transparent), inset 0 1px 0 rgba(255, 255, 255, .25); }
+:root[data-theme="ember"] button.danger-fill { background-image: linear-gradient(135deg, #ff7a85, var(--bad)); }
+:root[data-theme="ember"] button.primary:hover:not(:disabled) { filter: brightness(1.08) saturate(1.1); transform: translateY(-1px); }
+:root[data-theme="ember"] button { transition: background .12s, filter .12s, transform .12s, box-shadow .12s; }
+:root[data-theme="ember"] button.link, :root[data-theme="ember"] .segmented button:not(.on), :root[data-theme="ember"] .clear-x, :root[data-theme="ember"] .pill-x, :root[data-theme="ember"] #sidetoggle,
+:root[data-theme="ember"] .tree-tool, :root[data-theme="ember"] .crumb-link, :root[data-theme="ember"] .icon-button.filter-button:not(.on) { border-color: transparent; background-image: none; }
+:root[data-theme="ember"] .segmented { background: var(--input); border-radius: 999px; padding: 2px; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .18); }
+:root[data-theme="ember"] .segmented button { border-radius: 999px; }
+:root[data-theme="ember"] .segmented button.on { background-image: var(--accent-grad); color: var(--accent-fg); border-color: transparent; box-shadow: 0 3px 12px color-mix(in srgb, var(--accent) 40%, transparent); }
+:root[data-theme="ember"] .panel, :root[data-theme="ember"] .card, :root[data-theme="ember"] .stat, :root[data-theme="ember"] .grid.rounded {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .045), rgba(255, 255, 255, 0) 60%), var(--side); border: 1px solid var(--line);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .05) inset, 0 10px 28px rgba(0, 0, 0, .12);
+}
+:root[data-theme="ember"][data-scheme="light"] .panel, :root[data-theme="ember"][data-scheme="light"] .stat { background: linear-gradient(180deg, #fff, #fff6f7); box-shadow: 0 10px 28px rgba(120, 20, 40, .08); }
+:root[data-theme="ember"] #side a.active { background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 26%, transparent), color-mix(in srgb, var(--accent) 6%, transparent)); box-shadow: inset 3px 0 var(--accent); }
+:root[data-theme="ember"] #side a { border-radius: calc(10px * var(--rs)); }
+:root[data-theme="ember"] .brand, :root[data-theme="ember"] .stat-value, :root[data-theme="ember"] .page-title {
+  background-image: var(--accent-grad); -webkit-background-clip: text; background-clip: text; color: transparent; letter-spacing: -.03em;
+}
+:root[data-theme="ember"] .page-title { background-image: linear-gradient(90deg, var(--fg) 30%, color-mix(in srgb, var(--fg) 55%, var(--accent))); }
+:root[data-theme="ember"] .page-title, :root[data-theme="ember"] .stat-value { font-weight: 800; }
+:root[data-theme="ember"] .bar-fill { background-image: var(--accent-grad); box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 45%, transparent); }
+:root[data-theme="ember"] .count-badge, :root[data-theme="ember"] .filter-button .count-badge { background-image: var(--accent-grad); }
+:root[data-theme="ember"] input[type=checkbox]:not(.switch):checked { background-image: var(--accent-grad), url('data:image/svg+xml;charset=UTF-8,<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" fill="white" viewBox="0 0 9 9"><rect x="0" y="4.3" transform="matrix(-0.707 -0.7072 0.7072 -0.707 0.5891 10.4702)" width="4.3" height="1.6"/><rect x="2.2" y="2.9" transform="matrix(-0.7071 0.7071 -0.7071 -0.7071 12.1877 2.9833)" width="6.1" height="1.7"/></svg>'); background-size: auto, .75em; background-repeat: no-repeat; background-position: center; }
+:root[data-theme="ember"] input:not([type=checkbox]):not([type=radio]):focus, :root[data-theme="ember"] select:focus, :root[data-theme="ember"] textarea:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+:root[data-theme="ember"] #q { background: var(--input); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .15); }
+:root[data-theme="ember"] .modal-card, :root[data-theme="ember"] .filter-panel, :root[data-theme="ember"] #suggest { -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); }
+:root[data-theme="ember"] .modal-backdrop { background: radial-gradient(800px 500px at 50% 40%, rgba(255, 74, 99, .12), rgba(0, 0, 0, .5)); }
+:root[data-theme="ember"] .thumb, :root[data-theme="ember"] .cover-img, :root[data-theme="ember"] .tile-cover { box-shadow: 0 8px 22px rgba(0, 0, 0, .28); }

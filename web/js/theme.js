@@ -3,6 +3,7 @@ import { h } from "./dom.js";
 /** Themes change more than colour: type, rounding, surfaces and controls (see the end of app.css). */
 export const THEMES = [
     { id: "red", label: "Red", note: "Clean and soft, with a red accent." },
+    { id: "ember", label: "Ember", note: "Red with gradients, a soft glow, layered shadows and roomier rounding." },
     { id: "paper", label: "Paper", note: "Warm cream, serif headings, square corners and fine outlines." },
     { id: "terminal", label: "Terminal", note: "Monospace on near-black, sharp edges, a blinking cursor." },
     { id: "glass", label: "Glass", note: "Frosted panels over a soft gradient, big rounded corners." },
