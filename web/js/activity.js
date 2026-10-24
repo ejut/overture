@@ -1,5 +1,5 @@
 import { api } from "./api.js";
-import { h } from "./dom.js";
+import { append, h } from "./dom.js";
 import { icon } from "./icons.js";
 import { describe } from "./jobs.js";
 import { session } from "./session.js";
@@ -33,6 +33,9 @@ const fmtBytes = (n) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `$
  *  - The footer shows what the library holds on the left and what the last job did on the right.
  * `update(active)` is called by the job tracker on every poll.
  */
+/** Replace an element's children, skipping the null/false entries that DOM replaceChildren would print as text. */
+const fill = (el, ...kids) => (el.replaceChildren(), append(el, kids));
+
 export function activity(pill, footer, { toast }) {
     let active = [];
     let recent = [];
@@ -46,12 +49,13 @@ export function activity(pill, footer, { toast }) {
         pill.setAttribute("aria-label", "Background activity");
         pill.setAttribute("aria-expanded", String(Boolean(panel)));
         if (!active.length) {
-            pill.replaceChildren(h("span", { class: "act-dot" }), h("span", { class: "act-text" }, "Idle"));
+            fill(pill, h("span", { class: "act-dot" }), h("span", { class: "act-text" }, "Idle"));
             return;
         }
         const job = active[0];
         const fraction = job.total ? Math.min(1, job.progress / job.total) : null;
-        pill.replaceChildren(
+        fill(
+            pill,
             h("span", { class: "act-spin" }),
             h("span", { class: "act-text" }, short(job.kind), job.status === "queued" ? " (queued)" : ""),
             job.total ? h("span", { class: "act-count" }, `${job.progress}/${job.total}`) : null,
@@ -92,7 +96,8 @@ export function activity(pill, footer, { toast }) {
             ),
         );
         const done = recent.filter((j) => !["queued", "running"].includes(j.status)).slice(0, 6);
-        panel.replaceChildren(
+        fill(
+            panel,
             h("div", { class: "act-head" }, h("strong", {}, "Activity"), h("span", { class: "spacer" }), h("a", { href: "#/jobs", onclick: () => close() }, "All jobs")),
             running.length ? h("div", { class: "act-section" }, ...running) : h("div", { class: "act-empty" }, h("span", { class: "act-check" }, icon("check")), "Nothing is running."),
             done.length ? h("div", { class: "act-sub" }, "Recent") : null,
