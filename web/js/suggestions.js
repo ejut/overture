@@ -1,6 +1,6 @@
 import { api, qs } from "./api.js";
 import { h } from "./dom.js";
-import { FIELD_LABELS } from "./match.js";
+import { FIELD_LABELS, openMatch } from "./match.js";
 import { session } from "./session.js";
 
 const PAGE = 100;
@@ -46,6 +46,8 @@ export function suggestionsView({ toast, jobs }) {
     let status = "open";
     let after = 0;
     let counts = {};
+    let afterKey = ""; // cursor of the Unmatched tab (an album key)
+    let unmatchedTotal = 0;
 
     const guard = (fn) => async () => {
         try {
@@ -80,11 +82,11 @@ export function suggestionsView({ toast, jobs }) {
                     },
                 },
                 label,
-                h("span", { class: "tab-count" }, String(counts[id] ?? 0)),
+                h("span", { class: "tab-count" }, String(id === "unmatched" ? unmatchedTotal : (counts[id] ?? 0))),
             );
         header.replaceChildren(
             ...[
-                h("div", { class: "segmented", role: "tablist" }, tab("open", "Open"), tab("accepted", "Accepted"), tab("rejected", "Rejected")),
+                h("div", { class: "segmented", role: "tablist" }, tab("open", "Open"), tab("accepted", "Accepted"), tab("rejected", "Rejected"), tab("unmatched", "No match")),
                 h("span", { class: "spacer" }),
                 session.canWrite
                     ? [
@@ -217,13 +219,25 @@ export function suggestionsView({ toast, jobs }) {
             const st = await api("/enrich/status");
             fieldNames = st.fields;
         }
-        const page = await api(`/enrich/suggestions${qs({ status, after, limit: PAGE })}`);
-        counts = page.counts;
-        body.append(...page.items.map(row));
-        after = page.next_after ?? after;
-        more.style.display = page.next_after ? "" : "none";
-        if (!body.children.length)
-            body.append(h("tr", {}, h("td", { colspan: 7, class: "empty" }, status === "open" ? "No open suggestions. Press “Find matches” to look for some." : "Nothing here.")));
+        if (status === "unmatched") {
+            const page = await api(`/enrich/unmatched${qs({ after: afterKey, limit: PAGE })}`);
+            unmatchedTotal = page.total;
+            body.append(...page.items.map(missRow));
+            afterKey = page.next_after ?? afterKey;
+            more.style.display = page.next_after ? "" : "none";
+            if (!body.children.length) body.append(h("tr", {}, h("td", { colspan: 6, class: "empty" }, "Every album already has a MusicBrainz release id or a suggestion.")));
+            counts = (await api("/enrich/suggestions?limit=1")).counts;
+        } else {
+            const page = await api(`/enrich/suggestions${qs({ status, after, limit: PAGE })}`);
+            counts = page.counts;
+            body.append(...page.items.map(row));
+            after = page.next_after ?? after;
+            more.style.display = page.next_after ? "" : "none";
+            if (!body.children.length)
+                body.append(h("tr", {}, h("td", { colspan: 7, class: "empty" }, status === "open" ? "No open suggestions. Press “Find matches” to look for some." : "Nothing here.")));
+            if (status === "open" || !unmatchedTotal) unmatchedTotal = (await api("/enrich/unmatched?limit=1")).total;
+        }
+        setColumns();
         renderHeader();
         renderFields();
     }
@@ -231,10 +245,106 @@ export function suggestionsView({ toast, jobs }) {
     function reset() {
         body.replaceChildren();
         after = 0;
+        afterKey = "";
         chosen.clear();
         guard(load)();
     }
 
+    const colgroup = h("colgroup");
+    const thead = h("thead");
+    const table = h("table", { class: "grid" }, colgroup, thead, body);
+    const COLUMNS = {
+        suggestions: [
+            ["", "28px"],
+            ["Your album", "26%"],
+            ["MusicBrainz release", null],
+            ["Date", "90px"],
+            ["Tracks", "56px", "num"],
+            ["Fit", "56px", "num"],
+            ["", "60px"],
+        ],
+        unmatched: [
+            ["Album", "26%"],
+            ["Tracks", "56px", "num"],
+            ["Why there is no match", null],
+            ["Closest release MusicBrainz offered", "30%"],
+            ["", "110px"],
+        ],
+    };
+    let shownColumns = "";
+    function setColumns() {
+        const kind = status === "unmatched" ? "unmatched" : "suggestions";
+        if (kind === shownColumns) return;
+        shownColumns = kind;
+        colgroup.replaceChildren(...COLUMNS[kind].map(([, width]) => h("col", { style: width ? `width:${width}` : "" })));
+        thead.replaceChildren(h("tr", {}, ...COLUMNS[kind].map(([label, , cls]) => h("th", { class: cls ?? "" }, label))));
+    }
+    setColumns();
+
+    const REASONS = {
+        untitled: "No album title",
+        too_few: "Too few tracks",
+        not_looked_up: "Not looked up yet",
+        not_found: "Not on MusicBrainz",
+        unclear: "Unclear",
+    };
+
+    /** An album the lookup could not match: why, and the closest release it saw. */
+    function missRow(u) {
+        const closest = u.best_title
+            ? h(
+                  "div",
+                  { class: "with-thumb" },
+                  thumb(`/api/enrich/release-art${qs({ release_id: u.best_release_id })}`),
+                  h(
+                      "div",
+                      {},
+                      h("a", { href: `https://musicbrainz.org/release/${u.best_release_id}`, target: "_blank", rel: "noopener" }, u.best_title),
+                      " ",
+                      h("span", { class: "muted" }, u.best_artists.join(", ")),
+                      h(
+                          "div",
+                          { class: "muted miss-facts" },
+                          u.matched != null ? `${u.matched}/${u.total} of your tracks match` : null,
+                          u.release_tracks != null ? ` · ${u.release_tracks} on the release` : null,
+                          u.best_fit != null ? ` · ${Math.round(u.best_fit * 100)}% fit` : null,
+                      ),
+                  ),
+              )
+            : h("span", { class: "muted" }, u.candidates ? `${u.candidates} releases, none comparable` : "—");
+        return h(
+            "tr",
+            {},
+            h(
+                "td",
+                { class: "wrap" },
+                h(
+                    "div",
+                    { class: "with-thumb" },
+                    thumb(`/api/albums/art${qs({ album_key: u.album_key, size: 64 })}`),
+                    h("div", {}, h("div", {}, h("a", { href: `#/album/${encodeURIComponent(u.album_key)}` }, u.album || "(no album)")), h("div", { class: "muted" }, u.album_artist)),
+                ),
+            ),
+            h("td", { class: "num" }, u.track_count),
+            h(
+                "td",
+                { class: "wrap" },
+                h("span", { class: `reason-pill r-${u.reason}` }, REASONS[u.reason] ?? u.reason),
+                h("div", { class: "miss-detail" }, u.detail),
+                u.checked_at ? h("div", { class: "muted miss-facts" }, `Looked up ${new Date(`${u.checked_at}Z`).toLocaleString()}`) : null,
+            ),
+            h("td", { class: "wrap" }, closest),
+            h(
+                "td",
+                {},
+                session.canWrite ? h("button", { onclick: () => openMatch(u.album_key, { toast }) }, "Match by hand…") : null,
+                " ",
+                h("a", { href: `#/tracks?album=${encodeURIComponent(u.album_key)}` }, "Tracks"),
+            ),
+        );
+    }
+
+    window.addEventListener("overture:changed", reset); // a hand-made match writes a release id: the album leaves this list
     more.addEventListener("click", guard(load));
     const el = h(
         "div",
@@ -246,32 +356,20 @@ export function suggestionsView({ toast, jobs }) {
                 "div",
                 {},
                 h("h1", { class: "page-title" }, "Matches"),
-                h("p", { class: "muted lede" }, "Albums that MusicBrainz knows with high confidence. Accept the ones that look right and they are staged as one changeset to review."),
+                h(
+                    "p",
+                    { class: "muted lede" },
+                    "Albums that MusicBrainz knows with high confidence. Accept the ones that look right and they are staged as one changeset to review. “No match” lists the albums the lookup could not settle, with the reason and the closest release it saw.",
+                ),
             ),
             session.canWrite ? findButton : null,
         ),
         header,
         fieldBar,
         tools,
-        h(
-            "table",
-            { class: "grid" },
-            h(
-                "colgroup",
-                {},
-                h("col", { style: "width:28px" }),
-                h("col", { style: "width:26%" }),
-                h("col"),
-                h("col", { style: "width:90px" }),
-                h("col", { style: "width:56px" }),
-                h("col", { style: "width:56px" }),
-                h("col", { style: "width:60px" }),
-            ),
-            h("thead", {}, h("tr", {}, ...["", "Your album", "MusicBrainz release", "Date", "Tracks", "Fit", ""].map((t, i) => h("th", { class: i === 4 || i === 5 ? "num" : "" }, t)))),
-            body,
-        ),
+        table,
         h("div", { class: "foot" }, more),
     );
     reset();
-    return { el, reload: reset, destroy() {} };
+    return { el, reload: reset, destroy: () => window.removeEventListener("overture:changed", reset) };
 }

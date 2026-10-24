@@ -1139,3 +1139,13 @@ button.match-card-apply { height: 22px; padding: 0 12px; font-size: 11.5px; bord
 .match-note { margin-top: 8px; }
 .pad { padding: 16px; }
 .match-table.stale { opacity: .5; }
+
+/* Matches → No match: why an album has no suggestion */
+.reason-pill { display: inline-block; padding: 1px 9px; border-radius: calc(10px * var(--rs, 1)); font-size: 11.5px; font-weight: 700; background: var(--input); color: var(--muted); }
+.reason-pill.r-not_found { background: color-mix(in srgb, var(--bad) 18%, transparent); color: var(--bad); }
+.reason-pill.r-unclear { background: color-mix(in srgb, var(--warn) 20%, transparent); color: var(--warn); }
+.reason-pill.r-too_few, .reason-pill.r-untitled { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }
+.reason-pill.r-not_looked_up { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+.miss-detail { margin-top: 4px; line-height: 1.4; }
+.miss-facts { margin-top: 2px; font-size: 11.5px; }
+.matches-page .grid td { vertical-align: top; }
