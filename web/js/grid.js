@@ -74,7 +74,7 @@ export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () =
     const headCell = (c, i) => {
         const sortable = c.sort && onSort;
         const next = sort && sort.key === c.sort && sort.dir === "asc" ? "desc" : "asc";
-        const grip = h("span", { class: "grip", title: "Drag to resize" });
+        const grip = h("span", { class: "grip", title: "Drag to resize, double-click to fit" });
         grip.addEventListener("mousedown", (e) => startResize(e, c, th));
         const th = h(
             "th",
@@ -124,9 +124,36 @@ export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () =
         return th;
     };
 
+    /** Width that shows the header and every loaded value of a column in full (the double-click on a resize handle). */
+    function fitColumn(c, th) {
+        const ctx = document.createElement("canvas").getContext("2d");
+        const td = tbody.querySelector("td:not([colspan])");
+        const font = (el) => {
+            const st = getComputedStyle(el);
+            return `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+        };
+        ctx.font = td ? font(td) : font(th);
+        let widest = 0;
+        rows.forEach((row, i) => {
+            const v = c.cell(row, i);
+            const text = typeof v === "string" ? v : (v?.textContent ?? "");
+            widest = Math.max(widest, ctx.measureText(text).width);
+        });
+        ctx.font = font(th);
+        const st = getComputedStyle(th);
+        const label = st.textTransform === "uppercase" ? c.label.toUpperCase() : c.label;
+        const head = ctx.measureText(label).width + (parseFloat(st.letterSpacing) || 0) * label.length + (c.sort ? 14 : 0);
+        const width = Math.ceil(Math.max(widest, head)) + 20; // cell padding and the resize handle
+        layout = setWidth(layout, c.id, Math.min(640, Math.max(40, width)));
+        resizedAt = Date.now();
+        save();
+        relayout();
+    }
+
     function startResize(e, c, th) {
         e.preventDefault();
         e.stopPropagation();
+        if (e.detail >= 2) return fitColumn(c, th);
         th.draggable = false;
         const startX = e.clientX;
         const startW = th.offsetWidth;
