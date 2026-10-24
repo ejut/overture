@@ -27,6 +27,7 @@ export function openModal({ title, wide = false, xl = false, small = false, onCl
         onClose?.();
     }
     function onKey(e) {
+        if ([...document.querySelectorAll(".modal-backdrop")].at(-1) !== backdrop) return; // only the dialog on top reacts
         if (e.key === "Escape") {
             e.stopPropagation();
             close();

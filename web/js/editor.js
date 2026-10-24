@@ -8,6 +8,7 @@ import { clearButton } from "./clear.js";
 import { toolsSection } from "./tools.js";
 import { attachValues, suggestsValues } from "./values.js";
 import { FIELDS, commonValue, buildPatches, matchTarget, splitMiddle } from "./logic.js";
+import { openCoverPicker } from "./coverpicker.js";
 import { openMatch } from "./match.js";
 
 const FOLD_KEY = "overture.editorCollapsed";
@@ -164,12 +165,13 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
             };
             const findOnline = async () => {
                 errorBox.textContent = "";
-                try {
-                    const found = await api(`/enrich/cover${qs({ release_id: release.id })}`, { method: "POST" });
-                    await applyCover({ sha: found.sha });
-                } catch (err) {
-                    errorBox.textContent = err.message;
-                }
+                const same = (field) =>
+                    commonValue(
+                        tracks,
+                        FIELDS.find((f) => f.key === field),
+                    ).value;
+                const sha = await openCoverPicker({ artist: same("album_artists") || same("artists"), album: same("album"), releaseId: release.id });
+                if (sha) await applyCover({ sha });
             };
             const file = h("input", {
                 type: "file",
@@ -204,8 +206,12 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
                 h(
                     "button",
                     {
-                        title: release.id ? "Search for this release's front cover on the Cover Art Archive" : release.reason,
-                        disabled: !release.id || undefined,
+                        title: "Search the cover art sources for this album",
+                        disabled:
+                            !commonValue(
+                                tracks,
+                                FIELDS.find((f) => f.key === "album"),
+                            ).value || undefined,
                         onclick: findOnline,
                     },
                     icon("search"),

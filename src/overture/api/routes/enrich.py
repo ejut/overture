@@ -425,6 +425,10 @@ class PreviewOut(BaseModel):
     release_title: str
     release_artists: list[str]
     release_date: str | None
+    source: str = "musicbrainz"
+    label: str | None = None  # record label and catalogue number, where the source has them
+    catalog_number: str | None = None
+    genres: list[str] = []
     tracks: list[PreviewTrackOut]
     unmatched_remote: list[PreviewRemoteOut]
 
@@ -455,6 +459,10 @@ def preview(
         release_title=p.release.title,
         release_artists=p.release.artists,
         release_date=p.release.date,
+        source=p.release.source,
+        label=p.release.label,
+        catalog_number=p.release.catalog_number,
+        genres=p.release.genres,
         tracks=[
             PreviewTrackOut(
                 id=t.id,

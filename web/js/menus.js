@@ -1,6 +1,7 @@
 import { api, qs } from "./api.js";
 import { copyText } from "./contextmenu.js";
 import { openEditDialog } from "./editdialog.js";
+import { openIdentify } from "./identify.js";
 import { openMatch } from "./match.js";
 import { session } from "./session.js";
 
@@ -51,6 +52,7 @@ export function trackMenu(track, { selection, toast, selectAll }) {
         many ? { label: "Remove from selection", onclick: () => selection.toggle(track) } : null,
         selection.size ? { label: "Clear selection", hint: "Esc", onclick: () => selection.clear() } : null,
         "-",
+        session.canWrite ? { label: many ? "Identify these songs by sound…" : "Identify by sound…", onclick: () => openIdentify(many ? selection.tracks : [track], { toast }) } : null,
         session.canWrite && track.album_key ? { label: "Match album on MusicBrainz…", onclick: () => openMatch(track.album_key, { toast }) } : null,
         mbRelease ? { label: "Open release on MusicBrainz", onclick: musicBrainz(`release/${mbRelease}`) } : null,
         mbRecording ? { label: "Open recording on MusicBrainz", onclick: musicBrainz(`recording/${mbRecording}`) } : null,

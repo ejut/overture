@@ -3,6 +3,7 @@ import { h } from "./dom.js";
 import { describe } from "./jobs.js";
 import { icon } from "./icons.js";
 import { FIELDS, describeValue } from "./logic.js";
+import { fetchCovers, openCoverPicker } from "./coverpicker.js";
 import { openModal } from "./modal.js";
 import { session } from "./session.js";
 
@@ -12,6 +13,7 @@ export const FIELD_LABELS = {
     artists: "Track artists",
     album: "Album title",
     album_artists: "Album artist",
+    genres: "Genres and styles",
     date: "Release date",
     numbers: "Track / disc numbers and totals",
     cover: "Album art",
@@ -42,11 +44,12 @@ const plural = (n, word) => `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`
  * writing files). When files changed, `overture:changed` tells the page behind to reload.
  */
 export function openMatch(albumKey, { toast }) {
-    const modal = openModal({ title: "Match on MusicBrainz", wide: true, xl: true });
+    const modal = openModal({ title: "Match album", wide: true, xl: true });
     const root = modal.body;
     root.classList.add("match-modal");
 
     let status = null;
+    let source = "musicbrainz"; // or "discogs"
     let selected = null;
     let releases = [];
     let latestSearch = 0;
@@ -68,7 +71,7 @@ export function openMatch(albumKey, { toast }) {
 
     // ---- the strip of steps: what is going on right now -------------------------------------------------------
 
-    const STEP_LABELS = { search: "Search MusicBrainz", compare: "Compare with your tracks", cover: "Cover art", write: "Write changes" };
+    const STEP_LABELS = { search: "Search", compare: "Compare with your tracks", cover: "Cover art", write: "Write changes" };
     const steps = new Map(); // key → {state: "run" | "done" | "fail", note}
     const strip = h("ol", { class: "match-steps", "aria-live": "polite" });
     function step(key, state, note = "") {
@@ -80,7 +83,12 @@ export function openMatch(albumKey, { toast }) {
                     "li",
                     { class: `ms ms-${s.state}` },
                     h("span", { class: "ms-mark" }, s.state === "run" ? h("span", { class: "act-spin small" }) : icon(s.state === "done" ? "check" : "alert")),
-                    h("span", { class: "ms-text" }, h("strong", {}, STEP_LABELS[k]), s.note ? h("span", { class: "muted" }, s.note) : null),
+                    h(
+                        "span",
+                        { class: "ms-text" },
+                        h("strong", {}, k === "search" ? `Search ${source === "discogs" ? "Discogs" : "MusicBrainz"}` : STEP_LABELS[k]),
+                        s.note ? h("span", { class: "muted" }, s.note) : null,
+                    ),
                 ),
             ),
         );
@@ -101,6 +109,35 @@ export function openMatch(albumKey, { toast }) {
         e.preventDefault();
         if (!busy) search();
     });
+    const sourceSwitch = h("div", { class: "segmented match-sources", role: "radiogroup", "aria-label": "Where to look" });
+    function drawSources() {
+        const options = [
+            ["musicbrainz", "MusicBrainz"],
+            ["discogs", "Discogs"],
+        ];
+        sourceSwitch.hidden = !status?.sources?.discogs;
+        sourceSwitch.replaceChildren(
+            ...options.map(([id, name]) =>
+                h(
+                    "button",
+                    {
+                        type: "button",
+                        role: "radio",
+                        "aria-checked": String(source === id),
+                        class: source === id ? "on" : "",
+                        onclick: () => {
+                            if (busy || source === id) return;
+                            source = id;
+                            covers.clear();
+                            drawSources();
+                            search();
+                        },
+                    },
+                    name,
+                ),
+            ),
+        );
+    }
     const list = h("div", { class: "match-list", role: "listbox", "aria-label": "Releases" });
     const listHead = h("div", { class: "match-list-head" });
 
@@ -119,7 +156,7 @@ export function openMatch(albumKey, { toast }) {
         list.replaceChildren(...Array.from({ length: 4 }, () => h("div", { class: "match-card skeleton" }, h("span", { class: "thumb none" }), h("div", { class: "sk-lines" }, h("i"), h("i")))));
         drawRight();
         try {
-            const found = await api(`/enrich/candidates${qs({ album_key: albumKey, artist: artistInput.value, album: albumInput.value, year: yearInput.value })}`);
+            const found = await api(`/enrich/candidates${qs({ album_key: albumKey, artist: artistInput.value, album: albumInput.value, year: yearInput.value, source })}`);
             if (mine !== latestSearch) return;
             releases = found;
             step("search", "done", `${plural(found.length, "release")} for “${label()}”`);
@@ -268,12 +305,28 @@ export function openMatch(albumKey, { toast }) {
             updateButtons();
             return;
         }
-        head.replaceChildren(
-            h("div", {}, h("strong", {}, selected.title), " ", h("span", { class: "muted" }, [selected.artists.join(", "), selected.date, selected.country].filter(Boolean).join(" · "))),
-            h("a", { class: "match-mb", href: `https://musicbrainz.org/release/${selected.id}`, target: "_blank", rel: "noopener" }, "Open on MusicBrainz ↗"),
-        );
+        drawHead();
         renderPreview();
         updateButtons();
+    }
+
+    function drawHead() {
+        if (!selected) return;
+        const extra = [preview?.label, preview?.catalog_number].filter(Boolean).join(" · ");
+        head.replaceChildren(
+            h(
+                "div",
+                {},
+                h("strong", {}, selected.title),
+                " ",
+                h("span", { class: "muted" }, [selected.artists.join(", "), selected.date, selected.country].filter(Boolean).join(" · ")),
+                extra ? h("div", { class: "muted match-extra" }, extra) : null,
+                preview?.genres?.length ? h("div", { class: "muted match-extra" }, `Genres: ${preview.genres.join(", ")}`) : null,
+            ),
+            source === "discogs"
+                ? h("a", { class: "match-mb", href: `https://www.discogs.com/release/${selected.id}`, target: "_blank", rel: "noopener" }, "Open on Discogs ↗")
+                : h("a", { class: "match-mb", href: `https://musicbrainz.org/release/${selected.id}`, target: "_blank", rel: "noopener" }, "Open on MusicBrainz ↗"),
+        );
     }
 
     function updateButtons() {
@@ -289,7 +342,7 @@ export function openMatch(albumKey, { toast }) {
                   ? "Comparing…"
                   : preview
                     ? changedCount()
-                        ? `${plural(changedCount(), "track")} of ${preview.tracks.length} change${changedCount() === 1 ? "s" : ""}`
+                        ? `${changedCount()} of ${plural(preview.tracks.length, "track")} ${changedCount() === 1 ? "changes" : "change"}`
                         : "Nothing would change with these settings."
                     : "";
     }
@@ -340,23 +393,25 @@ export function openMatch(albumKey, { toast }) {
     }
 
     function drawBoxes() {
-        const boxes = status.fields.map((f) =>
-            h(
-                "label",
-                { class: "check" },
-                h("input", {
-                    type: "checkbox",
-                    checked: chosen.has(f),
-                    disabled: busy,
-                    onchange: (e) => {
-                        e.target.checked ? chosen.add(f) : chosen.delete(f);
-                        remember();
-                        refreshPreview();
-                    },
-                }),
-                ` ${FIELD_LABELS[f] ?? f}`,
-            ),
-        );
+        const boxes = status.fields
+            .filter((f) => !(f === "ids" && source === "discogs"))
+            .map((f) =>
+                h(
+                    "label",
+                    { class: "check" },
+                    h("input", {
+                        type: "checkbox",
+                        checked: chosen.has(f),
+                        disabled: busy,
+                        onchange: (e) => {
+                            e.target.checked ? chosen.add(f) : chosen.delete(f);
+                            remember();
+                            refreshPreview();
+                        },
+                    }),
+                    ` ${FIELD_LABELS[f] ?? f}`,
+                ),
+            );
         const coverBox = h("input", { type: "checkbox", checked: wantCover, disabled: busy });
         coverBox.addEventListener("change", async () => {
             wantCover = coverBox.checked;
@@ -364,7 +419,10 @@ export function openMatch(albumKey, { toast }) {
             await ensureCover();
             await refreshPreview();
         });
-        boxes.push(h("label", { class: "check" }, coverBox, " Cover art ", coverNote));
+        boxes.push(
+            h("label", { class: "check" }, coverBox, " Cover art ", coverNote),
+            h("button", { type: "button", class: "link cover-choose", disabled: busy, onclick: pickCover }, "Choose a cover…"),
+        );
         takeBoxes.replaceChildren(...boxes);
     }
 
@@ -383,7 +441,7 @@ export function openMatch(albumKey, { toast }) {
             coverNote.textContent = "downloading…";
         }
         try {
-            if (!covers.has(release.id)) covers.set(release.id, (await api(`/enrich/cover${qs({ release_id: release.id })}`, { method: "POST" })).sha);
+            if (!covers.has(release.id)) covers.set(release.id, await firstCover(release));
             if (release !== selected) return;
             coverSha = covers.get(release.id);
             coverNote.textContent = "";
@@ -397,6 +455,35 @@ export function openMatch(albumKey, { toast }) {
         }
     }
 
+    /** The release's own cover (the Cover Art Archive for MusicBrainz), or the first one any other source has. */
+    async function firstCover(release) {
+        const mb = source === "musicbrainz";
+        let failure = null;
+        if (mb) {
+            try {
+                return (await api(`/enrich/cover${qs({ release_id: release.id })}`, { method: "POST" })).sha;
+            } catch (err) {
+                failure = err;
+            }
+        }
+        const found = await fetchCovers({ artist: release.artists[0] ?? "", album: release.title, releaseId: mb ? release.id : undefined }).catch(() => []);
+        if (found.length) return found[0].sha;
+        throw failure ?? new Error("No cover found at any of the sources");
+    }
+
+    /** Choose the cover from every source's offer instead of taking the first. */
+    async function pickCover() {
+        const release = selected;
+        const sha = await openCoverPicker({ artist: release.artists[0] ?? "", album: release.title, releaseId: source === "musicbrainz" ? release.id : undefined });
+        if (!sha || release !== selected) return;
+        covers.set(release.id, sha);
+        wantCover = true;
+        remember();
+        drawBoxes();
+        await ensureCover();
+        await refreshPreview();
+    }
+
     async function refreshPreview() {
         const mine = ++latestPreview;
         const release = selected;
@@ -408,10 +495,11 @@ export function openMatch(albumKey, { toast }) {
         step("compare", "run", `checking your tracks against “${release.title}”…`);
         try {
             // "," stands for no field groups (an absent parameter would mean the defaults)
-            const out = await api(`/enrich/preview${qs({ album_key: albumKey, release_id: release.id, fields: [...chosen].join(",") || ",", cover_sha: coverSha })}`);
+            const out = await api(`/enrich/preview${qs({ album_key: albumKey, release_id: release.id, fields: [...chosen].join(",") || ",", cover_sha: coverSha, source })}`);
             if (mine !== latestPreview) return;
             preview = out;
             pending = false;
+            drawHead();
             const matched = out.tracks.filter((t) => t.remote).length;
             const n = changedCount();
             step("compare", "done", `${matched} of ${plural(out.tracks.length, "track")} matched, ${n ? `${plural(n, "track")} would change` : "nothing would change"}`);
@@ -465,7 +553,7 @@ export function openMatch(albumKey, { toast }) {
         apply.textContent = immediately ? "Applying…" : "Staging…";
         try {
             step("write", "run", "preparing the changes…");
-            const out = await api("/enrich/stage", { method: "POST", body: { album_key: albumKey, release_id: release.id, fields: [...chosen], cover_sha: coverSha } });
+            const out = await api(`/enrich/stage${qs({ source })}`, { method: "POST", body: { album_key: albumKey, release_id: release.id, fields: [...chosen], cover_sha: coverSha } });
             const note = `${plural(out.matched, "matched track")}${out.unmatched ? ` and ${plural(out.unmatched, "unmatched one")} (album-level tags only)` : ""}`;
             if (!immediately) {
                 step("write", "done", `staged as changeset #${out.changeset.id}`);
@@ -528,7 +616,8 @@ export function openMatch(albumKey, { toast }) {
             albumInput.value = guess.album;
             yearInput.value = guess.year;
             right.replaceChildren(strip, head, h("h3", {}, "Take from the release"), takeBoxes, h("h3", {}, "Tracks"), table);
-            root.replaceChildren(h("div", { class: "match-left" }, searchBox, listHead, list), right);
+            root.replaceChildren(h("div", { class: "match-left" }, sourceSwitch, searchBox, listHead, list), right);
+            drawSources();
             modal.footer.replaceChildren(hint, h("span", { class: "spacer" }), stage, apply, h("button", { onclick: () => modal.close() }, "Close"));
             if (!session.canWrite) stage.hidden = apply.hidden = true;
             drawRight();
