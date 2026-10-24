@@ -17,6 +17,7 @@ import { moveColumn, resolveLayout, setVisible, setWidth } from "./columns.js";
  *             localStorage under `layoutKey`.
  *   fetch:    (cursor) -> Promise<{items, next}>   (next null when exhausted)
  *   onRow:    (row, index, event) -> void, makes rows clickable
+ *   onEdit:    (row, column, td, event) -> void, on double-click of a cell whose column sets `edit`
  *   onContext: (row, index, event) -> menu items | null, shown on right-click (see contextmenu.js)
  *   layoutKey: storage key for this list's column layout (omit to not persist)
  *   rowHeight: px, the same for every row (default 22)
@@ -33,7 +34,7 @@ const PREFETCH = 120; // start loading the next page when this close to the end 
 
 import { rowExtra } from "./density.js";
 
-export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () => false, empty, onError, sort, onSort, rowHeight = 22, footAction, onContext, lead }) {
+export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () => false, empty, onError, sort, onSort, rowHeight = 22, footAction, onContext, onEdit, lead }) {
     let rows = [];
     let cursor = null;
     let done = false;
@@ -248,6 +249,12 @@ export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () =
             ...cells,
         );
         if (onRow) tr.addEventListener("click", (e) => onRow(row, index, e));
+        if (onEdit)
+            tr.addEventListener("dblclick", (e) => {
+                const td = e.target.closest?.("td");
+                const col = cols[[...tr.children].indexOf(td)];
+                if (col?.edit) onEdit(row, col, td, e);
+            });
         if (onContext)
             tr.addEventListener("contextmenu", (e) => {
                 const items = onContext(row, index, e);

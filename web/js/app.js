@@ -83,6 +83,7 @@ async function refreshSelected(ids) {
         for (const old of selection.tracks) if (fresh.has(old.id)) Object.assign(old, fresh.get(old.id));
     }
     view?.repaint?.();
+    selection.refresh(); // the edit panel shows the new values
 }
 
 const SETTINGS_PAGES = {

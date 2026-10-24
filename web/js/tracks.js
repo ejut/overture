@@ -5,7 +5,9 @@ import { getCovers } from "./density.js";
 import { grid } from "./grid.js";
 import { trackMenu } from "./menus.js";
 import { loadRoots, relativePath } from "./roots.js";
-import { extension, filename, folder, formatAdded, formatLength, rangeBetween, trackLabel } from "./logic.js";
+import { FIELDS, buildPatches, extension, filename, folder, formatAdded, formatLength, formatValue, rangeBetween, trackLabel } from "./logic.js";
+import { finished } from "./jobs.js";
+import { session } from "./session.js";
 
 /** A cell value that links to another page without selecting the row it is in. */
 function link(text, href, title) {
@@ -85,6 +87,7 @@ export function tracksView(
             anchor = index;
             active = index;
         },
+        onEdit: session.canWrite ? (track, col, td) => editCell(track, col, td) : undefined,
         // right-click: act on the song (a song outside the selection becomes the selection, as in a file manager)
         onContext: (track, index) => {
             if (!selection.has(track)) {
@@ -96,6 +99,7 @@ export function tracksView(
         columns: [
             {
                 id: "title",
+                edit: "title",
                 label: "Title",
                 width: 260,
                 sort: "title",
@@ -111,6 +115,7 @@ export function tracksView(
             },
             {
                 id: "artist",
+                edit: "artists",
                 label: "Artist",
                 width: 180,
                 sort: "artist",
@@ -118,6 +123,7 @@ export function tracksView(
             },
             {
                 id: "album",
+                edit: "album",
                 label: "Album",
                 width: 200,
                 sort: "album",
@@ -125,6 +131,7 @@ export function tracksView(
             },
             {
                 id: "track",
+                edit: "track_number",
                 label: "Track",
                 width: 68,
                 cls: "num",
@@ -133,12 +140,14 @@ export function tracksView(
             },
             {
                 id: "year",
+                edit: "date",
                 label: "Year",
                 width: 56,
                 cell: (t) => (t.tags.date ?? "").slice(0, 4),
             },
             {
                 id: "genre",
+                edit: "genres",
                 label: "Genre",
                 width: 140,
                 cell: (t) => t.tags.genres.join("; "),
@@ -182,6 +191,51 @@ export function tracksView(
             .filter((c) => !exclude.includes(c.id))
             .sort((a, b) => rank(a) - rank(b)),
     });
+
+    /** Double-click a cell: type the new value in place; Enter or leaving the box saves, Esc cancels. */
+    function editCell(track, col, td) {
+        if (td.querySelector("input.cell-edit")) return;
+        const field = FIELDS.find((f) => f.key === col.edit);
+        const old = formatValue(field, track.tags[field.key]);
+        const input = h("input", { class: "cell-edit", type: "text", value: old, spellcheck: "false", title: field.list ? "Separate several with ;" : undefined });
+        const shown = [...td.childNodes];
+        td.classList.add("editing");
+        td.replaceChildren(input);
+        input.focus();
+        input.select();
+        let closed = false;
+        const close = () => {
+            closed = true;
+            td.classList.remove("editing");
+            td.replaceChildren(...shown);
+        };
+        const save = async () => {
+            if (closed) return;
+            const text = input.value;
+            close();
+            if (text.trim() === old.trim()) return;
+            const targets = selection.has(track) && selection.size > 1 ? selection.tracks : [track];
+            try {
+                const patches = buildPatches(targets, { [field.key]: { text } });
+                const cs = await api("/changesets", { method: "POST", body: { label: `${field.label}: ${targets.length === 1 ? trackLabelOf(track) : `${targets.length} songs`}`, patches } });
+                const job = await finished(await api(`/changesets/${cs.id}/apply`, { method: "POST" }));
+                const r = job.result ?? {};
+                window.dispatchEvent(new Event("overture:changed"));
+                window.dispatchEvent(new Event("overture:badges"));
+                if (job.status !== "succeeded" || r.conflicts || r.failed) toast(`The change was not fully applied (changeset #${cs.id}): see Changes → Applied.`, true);
+            } catch (err) {
+                toast(err.message, true);
+            }
+        };
+        input.addEventListener("keydown", (e) => {
+            e.stopPropagation();
+            if (e.key === "Enter") save();
+            else if (e.key === "Escape") close();
+        });
+        input.addEventListener("blur", save);
+        for (const ev of ["click", "dblclick", "mousedown", "contextmenu"]) input.addEventListener(ev, (e) => e.stopPropagation());
+    }
+    const trackLabelOf = (t) => t.title || filename(t);
 
     // Keyboard: arrows move the selection (Shift extends it), Space toggles the current row.
     let active = null;

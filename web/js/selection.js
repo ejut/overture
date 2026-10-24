@@ -21,6 +21,10 @@ export class Selection {
         this.#listeners.forEach((fn) => fn());
     }
 
+    /** The tracks' data changed in place (after an edit): let everything showing them redraw. */
+    refresh() {
+        this.#emit();
+    }
     replace(tracks) {
         this.#items = new Map(tracks.map((t) => [t.id, t]));
         this.#emit();
