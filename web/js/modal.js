@@ -4,13 +4,13 @@ import { h } from "./dom.js";
  * A dialog over the current page: a title, a scrolling body and a footer of buttons. Escape or a
  * click on the backdrop closes it. Returns `{ body, footer, close }`; `onClose` runs once.
  */
-export function openModal({ title, wide = false, small = false, onClose }) {
+export function openModal({ title, wide = false, xl = false, small = false, onClose }) {
     const body = h("div", { class: "modal-body" });
     const footer = h("div", { class: "modal-foot" });
     const closeButton = h("button", { class: "modal-x", title: "Close", "aria-label": "Close", onclick: () => close() }, "✕");
     const card = h(
         "div",
-        { class: `modal-card${wide ? " wide" : ""}${small ? " small" : ""}`, role: "dialog", "aria-modal": "true", "aria-label": title },
+        { class: `modal-card${wide ? " wide" : ""}${xl ? " xl" : ""}${small ? " small" : ""}`, role: "dialog", "aria-modal": "true", "aria-label": title },
         h("div", { class: "modal-head" }, h("strong", {}, title), closeButton),
         body,
         footer,
