@@ -229,7 +229,7 @@ export function filterBar({ title, onFind }) {
             "section",
             { class: "fp-group" },
             h(
-                "header",
+                "div",
                 { class: "fp-group-head" },
                 h("span", { class: "fp-group-icon" }, icon(g.icon)),
                 h("div", {}, h("div", { class: "fp-group-title" }, g.title, count), h("div", { class: "muted fp-group-note" }, g.note)),
@@ -300,7 +300,6 @@ export function filterBar({ title, onFind }) {
         panel.replaceChildren(
             h("div", { class: "fp-head" }, h("strong", {}, "Filter songs"), headNote, h("span", { class: "spacer" }), clearAll),
             h("div", { class: "fp-cols" }, ...GROUPS.map(section)),
-            h("div", { class: "fp-foot muted" }, "A song shows if it matches any ticked item in a group; the two groups narrow each other."),
         );
         headCount();
     }

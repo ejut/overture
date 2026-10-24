@@ -146,7 +146,6 @@ export function accountView({ toast, onSignOut }) {
             "section",
             { class: "panel acct" },
             h("h3", {}, "Users"),
-            h("p", { class: "muted acct-lede" }, "Everyone who can sign in can edit the library. Accounts keep other people on the network out."),
             h(
                 "table",
                 { class: "grid acct-table" },
