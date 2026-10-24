@@ -115,7 +115,14 @@ function enhanceNumber(input) {
     input.dataset.stepper = "1";
     const step = (dir) => () => {
         if (input.disabled || input.readOnly) return;
-        dir > 0 ? input.stepUp() : input.stepDown();
+        // stepUp()/stepDown() throw for step="any", which the settings use: do the arithmetic here
+        const size = Number(input.step) > 0 ? Number(input.step) : 1;
+        const min = input.min === "" ? -Infinity : Number(input.min);
+        const max = input.max === "" ? Infinity : Number(input.max);
+        const now = Number(input.value);
+        let next = (Number.isFinite(now) && input.value !== "" ? now : Number.isFinite(min) ? min - dir * size : 0) + dir * size;
+        next = Math.min(max, Math.max(min, next));
+        input.value = String(Math.round(next * 1e9) / 1e9);
         input.dispatchEvent(new Event("input", { bubbles: true }));
         input.dispatchEvent(new Event("change", { bubbles: true }));
     };
