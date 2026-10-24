@@ -965,3 +965,9 @@ kbd { display: inline-block; min-width: 22px; padding: 2px 7px; border-radius: c
 /* the button in a list's bar that shows or hides the edit panel */
 .editor-toggle svg { transform: scaleX(-1); }
 button.editor-toggle.on { background: var(--btn-hover); }
+
+/* ---- Back button in the header (js/navtrail.js) ---- */
+button#backbtn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; margin-right: -2px; border-radius: 50%; background: transparent; border: 0; box-shadow: none; color: var(--muted); flex: none; }
+button#backbtn:hover:not(:disabled) { background: var(--hover); color: var(--fg); }
+button#backbtn:disabled { opacity: .3; }
+button#backbtn svg { width: 16px; height: 16px; transform: scaleX(-1); }

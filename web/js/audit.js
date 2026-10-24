@@ -1,6 +1,7 @@
 import { api, qs } from "./api.js";
 import { h } from "./dom.js";
 import { confirmDialog } from "./confirm.js";
+import { visit } from "./navtrail.js";
 import { session } from "./session.js";
 
 const PAGE = 100;
@@ -57,6 +58,7 @@ export function auditView(selectedCheck, { toast, jobs }) {
                             if (c.name === current) return;
                             // the address follows without a navigation: only the findings change, the page stays
                             history.pushState(null, "", `#/audit/${c.name}`);
+                            visit();
                             guard(open)(c.name);
                         },
                     },
