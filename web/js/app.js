@@ -12,6 +12,7 @@ import { authScreen } from "./auth.js";
 import { changesView } from "./changes.js";
 import { bucketOf } from "./logic.js";
 import { h } from "./dom.js";
+import { installControls } from "./controls.js";
 import { attachSuggestions } from "./suggest.js";
 import { carryFilters, filterBar } from "./filterbar.js";
 import { icon } from "./icons.js";
@@ -292,6 +293,7 @@ function route() {
 // ---- header controls ------------------------------------------------------
 
 attachSuggestions(search);
+installControls();
 clearable(search); // after the suggestion box has been placed in the header
 
 document.addEventListener("keydown", (e) => {

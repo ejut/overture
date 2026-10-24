@@ -926,3 +926,49 @@ header #job { margin-left: auto; }
 :root[data-theme="ember"] .modal-card, :root[data-theme="ember"] .filter-panel, :root[data-theme="ember"] #suggest { -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); }
 :root[data-theme="ember"] .modal-backdrop { background: radial-gradient(800px 500px at 50% 40%, rgba(255, 74, 99, .12), rgba(0, 0, 0, .5)); }
 :root[data-theme="ember"] .thumb, :root[data-theme="ember"] .cover-img, :root[data-theme="ember"] .tile-cover { box-shadow: 0 8px 22px rgba(0, 0, 0, .28); }
+
+/* ---- Form controls drawn by the app (js/controls.js): drop-down lists, number steppers, tooltips, radios ---- */
+.dd { position: relative; display: inline-flex; min-width: 0; vertical-align: middle; }
+.tools .dd, .setting-control .dd { display: flex; width: 100%; }
+select.dd-native { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
+button.dd-button {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-width: 90px; height: 24px; padding: 0 6px 0 8px; text-align: left;
+  background: transparent; border: 1px solid var(--field-line); border-radius: var(--r-field, 2px); box-shadow: none; font-weight: 400; color: inherit;
+}
+button.dd-button:hover:not(:disabled) { background: var(--hover); border-color: var(--field-line); }
+button.dd-button[aria-expanded="true"] { border-color: var(--accent); }
+.dd-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dd-label.placeholder { color: var(--muted); }
+.dd-chevron { display: inline-flex; color: var(--muted); }
+.dd-chevron svg { width: 12px; height: 12px; transform: rotate(90deg); transition: transform .12s; }
+button.dd-button[aria-expanded="true"] .dd-chevron svg { transform: rotate(-90deg); }
+.dd-menu {
+  position: fixed; z-index: 70; overflow: auto; padding: 4px; background: var(--pop); border-radius: calc(10px * var(--rs, 1)); box-shadow: var(--shadow);
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+}
+.dd-item { display: flex; align-items: center; padding: 5px 10px 5px 26px; border-radius: calc(6px * var(--rs, 1)); cursor: pointer; white-space: nowrap; position: relative; }
+.dd-item.hot { background: var(--hover); }
+.dd-item.on { font-weight: 600; }
+.dd-item.on::before { content: ""; position: absolute; left: 9px; width: 9px; height: 5px; border-left: 2px solid var(--accent); border-bottom: 2px solid var(--accent); transform: rotate(-45deg) translateY(-2px); }
+.dd-item.off { opacity: .45; cursor: default; }
+
+input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.stepper { display: inline-flex; align-items: stretch; width: 100%; min-width: 0; }
+.stepper input { flex: 1; min-width: 0; text-align: center; border-radius: 0; margin: 0 -1px; position: relative; }
+.stepper input:focus { z-index: 1; }
+button.step-button { width: 26px; height: 24px; padding: 0; font-size: 15px; line-height: 1; border: 1px solid var(--field-line); box-shadow: none; background: var(--btn); }
+.stepper .step-button:first-child { border-radius: var(--r-field, 2px) 0 0 var(--r-field, 2px); }
+.stepper .step-button:last-child { border-radius: 0 var(--r-field, 2px) var(--r-field, 2px) 0; }
+
+#tip { position: fixed; z-index: 90; max-width: 320px; padding: 5px 10px; border-radius: calc(7px * var(--rs, 1)); background: var(--pop); color: var(--fg); font-size: 12px; line-height: 1.35; box-shadow: var(--shadow); pointer-events: none; }
+#tip[hidden] { display: none; }
+
+input[type=radio] {
+  -webkit-appearance: none; appearance: none; flex: none; display: inline-block; vertical-align: -0.2em; width: 1.15em; height: 1.15em; margin: 0 .35em 0 0; padding: 0;
+  border: solid .08em var(--field-line); border-radius: 50%; background: var(--bg); cursor: pointer; transition: border-color .1s, background .12s, box-shadow .12s;
+}
+input[type=radio]:checked { border-color: var(--accent); background: radial-gradient(circle, var(--accent) 0 38%, transparent 42%); }
+input[type=radio]:focus-visible { outline: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent); }
+input[type=radio]:disabled { opacity: .5; cursor: default; }
+:root[data-theme="terminal"] input[type=radio]:checked { background: radial-gradient(circle, var(--accent) 0 40%, transparent 44%); }
