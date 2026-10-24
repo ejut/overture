@@ -1,7 +1,8 @@
 import re
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 
@@ -21,7 +22,7 @@ from overture.config import Settings
 from overture.db.repositories import suggestions as suggestions_repo
 from overture.db.tables import Track
 from overture.jobs import queue
-from overture.providers import enrich
+from overture.providers import bulk, enrich
 from overture.providers.base import ProviderError, ReleaseTrack
 from overture.providers.coverart import CoverArtClient
 from overture.providers.musicbrainz import MusicBrainzClient
@@ -313,6 +314,31 @@ class SuggestionPage(BaseModel):
     counts: dict[str, int]
 
 
+class UnmatchedOut(BaseModel):
+    album_key: str
+    album: str
+    album_artist: str
+    folder: str
+    track_count: int
+    reason: str = Field(description="untitled, too_few, not_looked_up, not_found or unclear")
+    detail: str
+    candidates: int = 0
+    best_release_id: str | None = None
+    best_title: str | None = None
+    best_artists: list[str] = []
+    best_fit: float | None = None
+    matched: int | None = None
+    total: int | None = None
+    release_tracks: int | None = None
+    checked_at: str | None = None
+
+
+class UnmatchedPage(BaseModel):
+    items: list[UnmatchedOut]
+    next_after: str | None
+    total: int
+
+
 class AcceptIn(BaseModel):
     ids: list[int]
     fields: list[str] = list(enrich.BULK_FIELDS)
@@ -354,6 +380,62 @@ def suggestions(
         ],
         next_after=rows[-1].id if len(rows) == limit else None,
         counts=counts,
+    )
+
+
+def _unmatched_item(r: dict[str, Any]) -> UnmatchedOut:
+    miss = r["miss"]
+    base = {k: r[k] for k in ("album_key", "album", "album_artist", "folder", "track_count")}
+    if miss is not None:
+        return UnmatchedOut(
+            **base,
+            reason=miss.reason,
+            detail=miss.detail,
+            candidates=miss.candidates,
+            best_release_id=miss.best_release_id,
+            best_title=miss.best_title,
+            best_artists=miss.best_artists or [],
+            best_fit=miss.best_fit,
+            matched=miss.matched,
+            total=miss.total,
+            release_tracks=miss.release_tracks,
+            checked_at=miss.checked_at.isoformat() if miss.checked_at else None,
+        )
+    if r["album_key"].startswith("folder:"):
+        reason, detail = (
+            "untitled",
+            "These tracks have no album tag, so there is nothing to look up. Name the album "
+            "first, or match it by hand.",
+        )
+    elif r["track_count"] < bulk.MIN_TRACKS:
+        n = r["track_count"]
+        reason, detail = (
+            "too_few",
+            f"Only {n} track{'s' if n != 1 else ''}: the automatic lookup skips albums under "
+            f"{bulk.MIN_TRACKS} tracks because singles and short EPs are too ambiguous. "
+            "Match it by hand.",
+        )
+    else:
+        reason, detail = "not_looked_up", "Not looked up yet: press Find matches."
+    return UnmatchedOut(**base, reason=reason, detail=detail)
+
+
+@router.get("/unmatched", response_model=UnmatchedPage)
+def unmatched(
+    after: str = "",
+    limit: int = Query(100, ge=1, le=500),
+    engine: Engine = Depends(engine_dep),
+) -> UnmatchedPage:
+    """Albums with no MusicBrainz release id and no suggestion, each with the reason the lookup
+    gave up (or why it never tried), the closest release it saw, and how well that fit."""
+    with engine.connect() as conn:
+        rows = suggestions_repo.unmatched_albums(conn)
+    page = [r for r in rows if r["album_key"] > after][:limit]
+    more = len(page) == limit and page[-1]["album_key"] != rows[-1]["album_key"]
+    return UnmatchedPage(
+        items=[_unmatched_item(r) for r in page],
+        next_after=page[-1]["album_key"] if more else None,
+        total=len(rows),
     )
 
 

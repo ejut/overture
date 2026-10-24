@@ -53,6 +53,7 @@ cookie from `POST /api/auth/login`.
 | GET | `/api/enrich/suggestions` | user | Suggested matches, keyset-paginated by `after` (the id of the last row seen). |
 | POST | `/api/enrich/suggestions/accept` | admin | Stage the chosen suggestions as ONE changeset (ids by default); mark them accepted. |
 | POST | `/api/enrich/suggestions/reject` | admin | Mark suggestions as rejected; they are not offered again. |
+| GET | `/api/enrich/unmatched` | user | Albums with no MusicBrainz release id and no suggestion, each with the reason the lookup gave up (or why it never tried), the closest release it saw, and how well that fit. |
 | GET | `/api/filters` | user | What the list filters (`missing=`, `audit=` on /tracks, /albums, /artists) accept: the tags a track can lack, and the audit checks with how many findings each has open. |
 | GET | `/api/folders` | user | The library roots and every folder that holds tracks, for the directory browser. List a folder's tracks with `/tracks?folder=…&recursive=true`. |
 | GET | `/api/health` | public | Liveness check (also reports read-only mode). |

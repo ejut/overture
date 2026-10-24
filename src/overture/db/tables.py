@@ -186,6 +186,29 @@ class EnrichSuggestion(Base):
     created_at: Mapped[datetime] = mapped_column(default=_now)
 
 
+class EnrichMiss(Base):
+    """Why the bulk lookup found no confident MusicBrainz match for an album (kept so the Matches
+    page can say more than "unmatched"). Replaced on every lookup of that album."""
+
+    __tablename__ = "enrich_misses"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    album_key: Mapped[str] = mapped_column(String, unique=True)
+    reason: Mapped[str] = mapped_column(String)  # not_found | unclear
+    detail: Mapped[str] = mapped_column(Text)
+    candidates: Mapped[int] = mapped_column(default=0)  # releases MusicBrainz offered
+    best_release_id: Mapped[str | None] = mapped_column(String, default=None)
+    best_title: Mapped[str | None] = mapped_column(Text, default=None)
+    best_artists: Mapped[list[str]] = mapped_column(JSON, default=list)
+    best_fit: Mapped[float | None] = mapped_column(default=None)
+    matched: Mapped[int | None] = mapped_column(
+        default=None
+    )  # of the local tracks, for the best one
+    total: Mapped[int | None] = mapped_column(default=None)
+    release_tracks: Mapped[int | None] = mapped_column(default=None)
+    checked_at: Mapped[datetime] = mapped_column(default=_now)
+
+
 class AppSetting(Base):
     """A setting changed on the settings page. Wins over the environment; deleting the row
     returns the setting to its environment or default value."""

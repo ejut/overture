@@ -29,7 +29,7 @@ def test_upgrade_is_idempotent_and_versioned(tmp_path: Path) -> None:
     init_db(engine)
     init_db(engine)
     with engine.connect() as conn:
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0013"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0014"
         assert "tracks_fts" in inspect(conn).get_table_names()
 
 
@@ -98,7 +98,7 @@ def test_adopts_database_created_before_migrations(tmp_path: Path) -> None:
         conn.execute(text("DROP TABLE alembic_version"))
     init_db(engine)
     with engine.connect() as conn:
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0013"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0014"
 
 
 def test_outdated_unversioned_database_is_refused(tmp_path: Path) -> None:

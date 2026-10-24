@@ -334,6 +334,27 @@ def test_bulk_lookup_creates_a_suggestion_only_for_confident_matches(
     # the matched album is not looked up again; the unclear one is (cheaply, from the cache)
     assert bulk.albums_to_look_up(get_engine()) == ["nobody|obscure"]
 
+    # the Matches page can say why each of the others has no match
+    un = client.get("/api/enrich/unmatched").json()
+    by_key = {u["album_key"]: u for u in un["items"]}
+    assert un["total"] == 2 and set(by_key) == {"nobody|obscure", "short|ep"}
+    assert by_key["nobody|obscure"]["reason"] in {"not_found", "unclear"}
+    assert by_key["nobody|obscure"]["detail"]
+    assert (
+        by_key["short|ep"]["reason"] == "too_few"
+        and "Match it by hand" in by_key["short|ep"]["detail"]
+    )
+    assert (
+        client.get("/api/enrich/unmatched", params={"limit": 1}).json()["next_after"]
+        == "nobody|obscure"
+    )
+    assert (
+        client.get("/api/enrich/unmatched", params={"after": "nobody|obscure"}).json()["items"][0][
+            "album_key"
+        ]
+        == "short|ep"
+    )
+
 
 def test_accepting_stages_one_changeset_and_rejecting_hides_a_suggestion(
     client: TestClient, lib: Library
@@ -391,6 +412,9 @@ def test_ambiguous_matches_are_not_suggested(
     )
     result = bulk.suggest_albums(get_engine(), twin_client)
     assert (result.suggested, result.unclear) == (0, 1)  # two identical candidates: no clear winner
+    (note,) = client.get("/api/enrich/unmatched").json()["items"]
+    assert note["reason"] == "unclear" and note["best_title"] == "OK Computer"
+    assert "equally well" in note["detail"] and note["candidates"] == 2
 
 
 def test_rate_limit_stops_the_job_but_keeps_earlier_results(

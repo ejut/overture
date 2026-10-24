@@ -10,6 +10,7 @@ import logging
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any
 
 from sqlalchemy import Engine, func, select
 
@@ -35,6 +36,57 @@ class SuggestResult:
     suggested: int = 0
     unclear: int = 0
     not_found: int = 0
+
+
+def _why_unclear(best: Any, runner_up: float, min_fit: float) -> str:
+    """The reason the best release was not trusted, in a sentence."""
+    c = best.candidate
+    if best.matched != best.total:
+        return (
+            f"The closest release, “{c.title}”, matches only {best.matched} of your "
+            f"{best.total} tracks."
+        )
+    if c.track_count != best.total:
+        return (
+            f"The closest release, “{c.title}”, has {c.track_count} tracks and you have "
+            f"{best.total}, so it may be a different edition."
+        )
+    if best.fit < min_fit:
+        return (
+            f"The closest release, “{c.title}”, fits only {best.fit:.0%} (it needs {min_fit:.0%})."
+        )
+    return (
+        f"Two releases fit almost equally well ({best.fit:.0%} and {runner_up:.0%}), "
+        "so it is not clear which one is yours."
+    )
+
+
+def _note(
+    engine: Engine,
+    key: str,
+    reason: str,
+    detail: str,
+    *,
+    candidates: int = 0,
+    best: Any = None,
+    scored: Any = None,
+) -> None:
+    """Keep the reason an album got no suggestion, for the Matches page."""
+    with engine.begin() as conn:
+        repo.record_miss(
+            conn,
+            key,
+            reason=reason,
+            detail=detail,
+            candidates=candidates,
+            best_release_id=best.id if best else None,
+            best_title=best.title if best else None,
+            best_artists=list(best.artists) if best else [],
+            best_fit=min(scored.fit, 1.0) if scored else None,
+            matched=scored.matched if scored else None,
+            total=scored.total if scored else None,
+            release_tracks=best.track_count if best else None,
+        )
 
 
 def albums_to_look_up(engine: Engine, min_tracks: int = MIN_TRACKS) -> list[str]:
@@ -77,6 +129,7 @@ def suggest_albums(
                 if "rate limiting" not in str(exc):
                     result.not_found += 1
                     log.info("no usable MusicBrainz result for %s: %s", key, exc)
+                    _note(engine, key, "not_found", f"MusicBrainz gave no usable answer: {exc}")
                     break
                 if cooldown == COOLDOWNS:
                     raise  # still throttled after several pauses; the job can be resumed later
@@ -90,12 +143,34 @@ def suggest_albums(
         checked = [s for s in found if s.checked]
         if not checked:
             result.not_found += 1
+            if found:
+                c0 = found[0].candidate
+                _note(
+                    engine,
+                    key,
+                    "unclear",
+                    f"MusicBrainz offered {len(found)} release(s), but none could be compared "
+                    "with your tracks.",
+                    candidates=len(found),
+                    best=c0,
+                )
+            else:
+                _note(engine, key, "not_found", "MusicBrainz has no release for this album.")
             continue
         best = checked[0]
         runner_up = checked[1].fit if len(checked) > 1 else 0.0
         perfect = best.matched == best.total and best.candidate.track_count == best.total
         if not (perfect and best.fit >= min_fit and best.fit - runner_up >= MIN_LEAD):
             result.unclear += 1
+            _note(
+                engine,
+                key,
+                "unclear",
+                _why_unclear(best, runner_up, min_fit),
+                candidates=len(found),
+                best=best.candidate,
+                scored=best,
+            )
             continue
         c = best.candidate
         with engine.begin() as conn:
@@ -110,6 +185,7 @@ def suggest_albums(
                 track_count=c.track_count,
                 fit=min(best.fit, 1.0),
             )
+            repo.clear_miss(conn, key)
         result.suggested += 1
     if on_progress:
         on_progress(len(keys), len(keys))
