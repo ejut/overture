@@ -625,3 +625,43 @@ def test_ui_files_are_revalidated_so_updates_show_up(client: TestClient, tmp_pat
     if (web / "index.html").exists():  # the UI is served when the folder is there
         r = client.get("/")
         assert r.status_code == 200 and r.headers["cache-control"] == "no-cache"
+
+
+def test_ops_preview_and_scope_for_the_organize_page(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lib = Library(tmp_path / "music")
+    for i in (1, 2, 3):
+        lib.add(f"A/LP/0{i}.flac", title=f"live: song {i}", artists=["Band"], album="LP")
+    lib.add("B/Other/01.flac", title="live: other", artists=["Other"], album="Other")
+    monkeypatch.setenv("OVERTURE_LIBRARY_ROOTS", str(lib.root))
+    get_settings.cache_clear()
+    scan(get_engine(), [lib.root])
+
+    everything = client.get("/api/ops/scope").json()
+    assert everything["total"] == 4 and not everything["truncated"]
+    folder = client.get("/api/ops/scope", params={"folder": str(lib.root / "A")}).json()
+    assert folder["total"] == 3 and set(folder["ids"]) < set(everything["ids"])
+    assert (
+        client.get("/api/ops/scope", params={"folder": str(lib.root / "Nope")}).json()["total"] == 0
+    )
+
+    body = {"ids": folder["ids"], "params": {"field": "title", "find": "live: "}}
+    p = client.post("/api/ops/find_replace/preview", json=body).json()
+    assert p["patches"] == 3 and p["more"] == 0 and p["skipped"] == 0
+    first = p["examples"][0]
+    assert first["changes"] == [{"field": "title", "old": "live: song 1", "new": "song 1"}]
+    assert first["rename_to"] is None
+    # nothing was staged by looking
+    assert client.get("/api/changesets").json() == []
+
+    renamed = client.post(
+        "/api/ops/rename_from_tags/preview",
+        json={"ids": folder["ids"], "params": {"template": "{track:02} {title}"}},
+    ).json()
+    assert renamed["examples"] and renamed["examples"][0]["rename_to"].endswith(".flac")
+    assert client.post("/api/ops/nope/preview", json=body).status_code == 422
+    assert (
+        client.post("/api/ops/find_replace/preview", json={"ids": [], "params": {}}).status_code
+        == 422
+    )

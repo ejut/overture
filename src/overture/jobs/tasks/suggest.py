@@ -19,7 +19,9 @@ def run(ctx: JobContext, params: dict[str, Any]) -> dict[str, Any]:
         cache=ResponseCache(ctx.engine, timedelta(days=settings.musicbrainz_cache_days)),
     )
     try:
-        result = suggest_albums(ctx.engine, client, on_progress=ctx.progress)
+        result = suggest_albums(
+            ctx.engine, client, on_progress=ctx.progress, retry=bool(params.get("retry"))
+        )
     finally:
         client.close()
     return {

@@ -80,13 +80,9 @@ def _context(engine: Engine, tracks: Sequence[OpTrack]) -> OpContext:
     return OpContext(counts)
 
 
-def stage_operation(
-    engine: Engine,
-    roots: Sequence[Path],
-    name: str,
-    ids: Sequence[int],
-    params: dict[str, Any],
-) -> StagedOp:
+def _run(
+    engine: Engine, roots: Sequence[Path], name: str, ids: Sequence[int], params: dict[str, Any]
+) -> tuple[str, list[OpTrack], OpResult]:
     if name not in OPERATIONS:
         raise OpError(f"unknown operation {name!r}; choose from {', '.join(OPERATIONS)}")
     title, fn = OPERATIONS[name]
@@ -97,6 +93,57 @@ def stage_operation(
         result = fn(tracks, **params)
     except TypeError as exc:
         raise OpError(f"bad parameters for {name}: {exc}") from exc
+    return title, tracks, result
+
+
+@dataclass
+class OpPreview:
+    patches: int  # tracks that would change
+    skipped: list[tuple[str, str]]
+    examples: list[dict[str, Any]]  # the first few: path, tag changes, new path if renamed
+    more: int  # changed tracks not listed
+
+
+def preview_operation(
+    engine: Engine,
+    roots: Sequence[Path],
+    name: str,
+    ids: Sequence[int],
+    params: dict[str, Any],
+    limit: int = 40,
+) -> OpPreview:
+    """What `stage_operation` would do, track by track, without staging anything."""
+    _, tracks, result = _run(engine, roots, name, ids, params)
+    by_path = {t.path: t for t in tracks}
+    patched = {str(p.path): p for p in result.patches}
+    paths = sorted(set(patched) | set(result.renames))
+    examples: list[dict[str, Any]] = []
+    for path in paths[:limit]:
+        track = by_path.get(path)
+        old = track.tags if track else {}
+        patch = patched.get(path)
+        diffs = []
+        if patch:
+            diffs += [
+                {"field": k, "old": old.get(k), "new": v}
+                for k, v in patch.set.items()
+                if old.get(k) != v
+            ]
+            diffs += [
+                {"field": k, "old": old.get(k), "new": None} for k in patch.clear if old.get(k)
+            ]
+        examples.append({"path": path, "changes": diffs, "rename_to": result.renames.get(path)})
+    return OpPreview(len(paths), result.skipped, examples, max(0, len(paths) - limit))
+
+
+def stage_operation(
+    engine: Engine,
+    roots: Sequence[Path],
+    name: str,
+    ids: Sequence[int],
+    params: dict[str, Any],
+) -> StagedOp:
+    title, _, result = _run(engine, roots, name, ids, params)
     if not result.patches and not result.renames:
         reason = f" ({len(result.skipped)} files skipped)" if result.skipped else ""
         raise NothingToDoError(f"{title} would not change anything{reason}")

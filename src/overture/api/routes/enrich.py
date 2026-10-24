@@ -528,9 +528,16 @@ class AcceptIn(BaseModel):
 
 @router.post("/suggest", response_model=JobOut, status_code=202)
 def suggest(
-    engine: Engine = Depends(engine_dep), settings: Settings = Depends(settings_dep)
+    retry: bool = Query(
+        False, description="also look again at albums an earlier lookup gave up on"
+    ),
+    engine: Engine = Depends(engine_dep),
+    settings: Settings = Depends(settings_dep),
 ) -> JobOut:
     """Start a background lookup of confident MusicBrainz matches for albums without a release id.
+
+    Only albums that still need one are searched: not those with ids, a suggestion, or a lookup
+    that already found nothing (unless `retry`).
 
     Slow (about a second per request, a few requests per album) and resumable; nothing is written
     to your files: matches become suggestions to accept or reject."""
@@ -538,8 +545,65 @@ def suggest(
         enrich.require_identity(settings)
     except enrich.EnrichError as exc:
         raise HTTPException(409, str(exc)) from exc
-    job, _ = queue.enqueue(engine, "suggest_matches")
+    job, _ = queue.enqueue(engine, "suggest_matches", {"retry": True} if retry else None)
     return JobOut(**job)
+
+
+class LibraryState(BaseModel):
+    albums: int
+    matched: int = Field(description="albums whose tracks all have a release id")
+    partial: int = Field(description="albums with a release id on some tracks only")
+    completable: int = Field(description="of those, albums where the rest can be filled in")
+    tracks_without_id: int
+    suggested_open: int
+    suggested_accepted: int
+    suggested_rejected: int
+    tried_not_found: int
+    tried_unclear: int
+    too_few: int
+    untitled: int
+    to_look_up: int = Field(description="albums the next lookup will search for")
+
+
+@router.get("/state", response_model=LibraryState)
+def library_state(engine: Engine = Depends(engine_dep)) -> LibraryState:
+    """How much of the library is tied to MusicBrainz releases, album by album, and what is left to
+    do about the rest."""
+    with engine.connect() as conn:
+        state = suggestions_repo.library_state(conn, bulk.MIN_TRACKS)
+    state.pop("completable_albums")
+    return LibraryState(**state)
+
+
+class CompleteOut(BaseModel):
+    changeset: ChangesetOut
+    albums: int
+    tracks: int
+
+
+@router.post("/complete", response_model=CompleteOut, status_code=201)
+def complete_ids(
+    engine: Engine = Depends(engine_dep),
+    settings: Settings = Depends(settings_dep),
+    client: MusicBrainzClient = Depends(musicbrainz_dep),
+) -> CompleteOut:
+    """For albums where some tracks have a release id and the rest do not, stage the missing ids
+    (no search: the release is already known). One changeset for all of them."""
+    with engine.connect() as conn:
+        state = suggestions_repo.library_state(conn, bulk.MIN_TRACKS)
+    pairs = [(a["album_key"], a["release_id"]) for a in state["completable_albums"]]
+    if not pairs:
+        raise HTTPException(409, "no album has a release id on only some of its tracks")
+    try:
+        staged = enrich.stage_matches(engine, client, settings.library_roots, pairs, ["ids"])
+        summary = changes.summary(engine, staged.changeset_id)
+    except enrich.EnrichError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except ProviderError as exc:
+        raise HTTPException(502, str(exc)) from exc
+    return CompleteOut(
+        changeset=ChangesetOut(**summary.__dict__), albums=len(pairs), tracks=staged.matched
+    )
 
 
 @router.get("/suggestions", response_model=SuggestionPage)

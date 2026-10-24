@@ -331,8 +331,15 @@ def test_bulk_lookup_creates_a_suggestion_only_for_confident_matches(
     page = client.get("/api/enrich/suggestions").json()
     (s,) = page["items"]
     assert (s["release_id"], s["album"]) == (GOOD, "OK Computer") and page["counts"] == {"open": 1}
-    # the matched album is not looked up again; the unclear one is (cheaply, from the cache)
-    assert bulk.albums_to_look_up(get_engine()) == ["nobody|obscure"]
+    # the matched album is not looked up again, and neither is the one that found nothing, unless
+    # asked to retry (after fixing its tags, say)
+    assert bulk.albums_to_look_up(get_engine()) == []
+    assert bulk.albums_to_look_up(get_engine(), retry=True) == ["nobody|obscure"]
+
+    state = client.get("/api/enrich/state").json()
+    assert (state["albums"], state["matched"], state["suggested_open"]) == (3, 0, 1)
+    assert state["tried_not_found"] + state["tried_unclear"] == 1 and state["too_few"] == 1
+    assert state["to_look_up"] == 0 and state["tracks_without_id"] == 8
 
     # the Matches page can say why each of the others has no match
     un = client.get("/api/enrich/unmatched").json()
@@ -1067,3 +1074,33 @@ def test_acoustid_errors_that_would_repeat_stop_the_batch() -> None:
     )
     with pytest.raises(ProviderError, match="bad fingerprint"):
         boom.lookup(100, "FP")
+
+
+def test_library_state_counts_partial_albums_and_completes_their_ids(
+    client: TestClient, lib: Library
+) -> None:
+    # tag one of the three tracks with the release id: the album is now "partial"
+    from overture.domain.models import TagPatch
+    from overture.tagio.registry import write_tags
+
+    first = lib.root / "Radiohead/OK/01.flac"
+    write_tags(first, TagPatch(path=first, set={"musicbrainz_albumid": GOOD}))
+    scan(get_engine(), [lib.root])
+    state = client.get("/api/enrich/state").json()
+    assert (state["matched"], state["partial"], state["completable"]) == (0, 1, 1)
+    assert state["to_look_up"] == 0  # a known release needs no search
+
+    done = client.post("/api/enrich/complete")
+    assert done.status_code == 201, done.text
+    assert done.json()["albums"] == 1 and done.json()["tracks"] == 3
+    cs = done.json()["changeset"]
+    ids = {
+        i["patch"].get("musicbrainz_albumid")
+        for i in client.get(f"/api/changesets/{cs['id']}/items").json()["items"]
+    }
+    assert ids - {None} == {GOOD}  # the track that had it already needs no change
+    wait_job(client, client.post(f"/api/changesets/{cs['id']}/apply"))
+    scan(get_engine(), [lib.root])
+    state = client.get("/api/enrich/state").json()
+    assert (state["matched"], state["partial"]) == (1, 0)
+    assert client.post("/api/enrich/complete").status_code == 409  # nothing left to complete

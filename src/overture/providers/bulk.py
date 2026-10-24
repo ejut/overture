@@ -89,8 +89,13 @@ def _note(
         )
 
 
-def albums_to_look_up(engine: Engine, min_tracks: int = MIN_TRACKS) -> list[str]:
-    """Albums with a title, no MusicBrainz release id on any track, and no earlier suggestion."""
+def albums_to_look_up(
+    engine: Engine, min_tracks: int = MIN_TRACKS, *, retry: bool = False
+) -> list[str]:
+    """Albums with a title, no MusicBrainz release id on any track, and no earlier suggestion.
+
+    Albums an earlier lookup already gave up on are left alone unless `retry` is set (a retry is
+    worth it after fixing their tags, or when MusicBrainz has gained releases)."""
     mbid = func.json_extract(Track.tags, "$.musicbrainz_albumid")
     stmt = (
         select(Track.album_key)
@@ -101,6 +106,8 @@ def albums_to_look_up(engine: Engine, min_tracks: int = MIN_TRACKS) -> list[str]
     )
     with engine.connect() as conn:
         known = repo.known_album_keys(conn)
+        if not retry:
+            known |= repo.missed_album_keys(conn)
         return [k for (k,) in conn.execute(stmt) if k not in known]
 
 
@@ -111,8 +118,9 @@ def suggest_albums(
     min_fit: float = MIN_FIT,
     on_progress: Callable[[int, int], None] | None = None,
     sleep: Callable[[float], None] = time.sleep,
+    retry: bool = False,
 ) -> SuggestResult:
-    keys = albums_to_look_up(engine)
+    keys = albums_to_look_up(engine, retry=retry)
     result = SuggestResult()
     for i, key in enumerate(keys, 1):
         if on_progress:
