@@ -972,3 +972,30 @@ input[type=radio]:checked { border-color: var(--accent); background: radial-grad
 input[type=radio]:focus-visible { outline: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent); }
 input[type=radio]:disabled { opacity: .5; cursor: default; }
 :root[data-theme="terminal"] input[type=radio]:checked { background: radial-gradient(circle, var(--accent) 0 40%, transparent 44%); }
+
+/* ---- Toasts (js/toast.js) ---- */
+#toasts { position: fixed; right: 16px; bottom: 40px; z-index: 80; display: flex; flex-direction: column; gap: 8px; width: 360px; max-width: calc(100vw - 32px); pointer-events: none; }
+.toast {
+  position: relative; display: flex; align-items: flex-start; gap: 10px; padding: 11px 10px 12px 12px; overflow: hidden; pointer-events: auto;
+  background: var(--pop); color: var(--fg); border-radius: calc(12px * var(--rs, 1)); box-shadow: var(--shadow); line-height: 1.4;
+  animation: toast-in .22s cubic-bezier(.2, .8, .2, 1);
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+}
+.toast.leaving { opacity: 0; transform: translateX(24px); transition: opacity .18s, transform .18s; }
+.toast-icon { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; margin-top: 0; background: color-mix(in srgb, var(--ok) 20%, transparent); color: var(--ok); }
+.toast.error .toast-icon { background: color-mix(in srgb, var(--bad) 20%, transparent); color: var(--bad); }
+.toast-icon .ico { display: inline-flex; }
+.toast-icon svg { width: 13px; height: 13px; }
+.toast-text { flex: 1; min-width: 0; padding-top: 2px; overflow-wrap: anywhere; }
+.toast-count { flex: none; align-self: center; padding: 0 7px; border-radius: 9px; background: var(--input); font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.toast-count[hidden] { display: none; }
+button.toast-x { flex: none; width: 22px; height: 22px; padding: 0; display: grid; place-items: center; background: transparent; border: 0; box-shadow: none; color: var(--muted); border-radius: 50%; }
+button.toast-x:hover:not(:disabled) { background: var(--hover); color: var(--fg); }
+.toast-x svg { width: 12px; height: 12px; }
+.toast-timer { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--ok); opacity: .7; transform-origin: left; }
+.toast.error .toast-timer { background: var(--bad); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(12px) scale(.98); } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } .toast-timer { display: none; } }
+@media (max-width: 800px) { #toasts { right: 8px; left: 8px; width: auto; max-width: none; } }
+:root[data-theme="terminal"] .toast { border: 1px solid var(--field-line); background: var(--bg); }
+:root[data-theme="paper"] .toast { border: 1px solid var(--field-line); }

@@ -13,6 +13,7 @@ import { changesView } from "./changes.js";
 import { bucketOf } from "./logic.js";
 import { h } from "./dom.js";
 import { installControls } from "./controls.js";
+import { toast } from "./toast.js";
 import { attachSuggestions } from "./suggest.js";
 import { carryFilters, filterBar } from "./filterbar.js";
 import { icon } from "./icons.js";
@@ -31,7 +32,6 @@ import { trashView } from "./trash.js";
 import { tracksView } from "./tracks.js";
 
 const main = document.getElementById("main");
-const statusBar = document.getElementById("status");
 const search = document.getElementById("q");
 const side = document.getElementById("side");
 document.getElementById("searchbox").prepend(icon("search"));
@@ -39,14 +39,6 @@ const sideToggle = document.getElementById("sidetoggle");
 sideToggle.append(icon("sidebar"));
 sidebarFold(side, sideToggle);
 const selection = new Selection();
-
-let toastTimer;
-function toast(text, isError = false) {
-    statusBar.textContent = text;
-    statusBar.classList.toggle("error", isError);
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => (statusBar.textContent = ""), isError ? 12000 : 6000);
-}
 
 const jobs = jobTracker(document.getElementById("job"), {
     toast,
