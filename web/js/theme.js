@@ -1,12 +1,11 @@
 import { h } from "./dom.js";
 
-/** Colour themes: the accent for light and dark, and (for Spotify) its own dark surfaces. */
+/** Themes change more than colour: type, rounding, surfaces and controls (see the end of app.css). */
 export const THEMES = [
-    { id: "apple", label: "Apple red", light: "#fa243c", dark: "#ff4258" },
-    { id: "spotify", label: "Spotify green", light: "#169c46", dark: "#1ed760" },
-    { id: "ocean", label: "Ocean blue", light: "#0071e3", dark: "#2f9bff" },
-    { id: "violet", label: "Violet", light: "#8944ab", dark: "#bf5af2" },
-    { id: "sunset", label: "Sunset orange", light: "#d9660a", dark: "#ff9f0a" },
+    { id: "red", label: "Red", note: "Clean and soft, with a red accent." },
+    { id: "paper", label: "Paper", note: "Warm cream, serif headings, square corners and fine outlines." },
+    { id: "terminal", label: "Terminal", note: "Monospace on near-black, sharp edges, a blinking cursor." },
+    { id: "glass", label: "Glass", note: "Frosted panels over a soft gradient, big rounded corners." },
 ];
 export const MODES = [
     { id: "system", label: "Match my system" },
@@ -15,11 +14,12 @@ export const MODES = [
 ];
 
 const THEME_KEY = "overture.theme";
+const LEGACY = { apple: "red" }; // the old name of the default theme
 const MODE_KEY = "overture.mode";
 
 const read = (key, allowed, fallback) => {
     try {
-        const v = localStorage.getItem(key);
+        const v = LEGACY[localStorage.getItem(key)] ?? localStorage.getItem(key);
         return allowed.some((a) => a.id === v) ? v : fallback;
     } catch {
         return fallback;
@@ -33,7 +33,7 @@ const write = (key, value) => {
     }
 };
 
-export const currentTheme = () => read(THEME_KEY, THEMES, "apple");
+export const currentTheme = () => read(THEME_KEY, THEMES, "red");
 export const currentMode = () => read(MODE_KEY, MODES, "system");
 
 const dark = matchMedia("(prefers-color-scheme: dark)");
@@ -87,7 +87,7 @@ export function themeView() {
             h(
                 "section",
                 { class: "panel" },
-                h("h3", {}, "Colour"),
+                h("h3", {}, "Style"),
                 h(
                     "div",
                     { class: "swatches" },
@@ -96,6 +96,8 @@ export function themeView() {
                             "button",
                             {
                                 class: `swatch${t.id === theme ? " on" : ""}`,
+                                "data-theme": t.id,
+                                "data-scheme": document.documentElement.dataset.scheme,
                                 role: "radio",
                                 "aria-checked": String(t.id === theme),
                                 title: t.label,
@@ -105,8 +107,21 @@ export function themeView() {
                                     draw();
                                 },
                             },
-                            h("span", { class: "swatch-dots" }, h("span", { class: "swatch-dot", style: `background:${t.light}` }), h("span", { class: "swatch-dot", style: `background:${t.dark}` })),
+                            h(
+                                "span",
+                                { class: "swatch-preview" },
+                                h("span", { class: "sp-side" }, h("i"), h("i"), h("i"), h("i")),
+                                h(
+                                    "span",
+                                    { class: "sp-main" },
+                                    h("span", { class: "sp-title" }, "Aa"),
+                                    h("span", { class: "sp-row sel" }),
+                                    h("span", { class: "sp-row" }),
+                                    h("span", { class: "sp-btn" }, "Button"),
+                                ),
+                            ),
                             h("span", { class: "swatch-name" }, t.label),
+                            h("span", { class: "swatch-note" }, t.note),
                         ),
                     ),
                 ),
