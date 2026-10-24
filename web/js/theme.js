@@ -6,6 +6,7 @@ export const THEMES = [
     { id: "paper", label: "Paper", note: "Warm cream, serif headings, square corners and fine outlines." },
     { id: "terminal", label: "Terminal", note: "Monospace on near-black, sharp edges, a blinking cursor." },
     { id: "glass", label: "Glass", note: "Frosted panels over a soft gradient, big rounded corners." },
+    { id: "everforest", label: "Everforest", note: "The Everforest terminal palette: soft greens on a mossy dark, monospace, gently rounded." },
 ];
 export const MODES = [
     { id: "system", label: "Match my system" },
