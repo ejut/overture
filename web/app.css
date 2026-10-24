@@ -777,7 +777,7 @@ button.toast-x:hover:not(:disabled) { background: var(--hover); color: var(--fg)
 @media (prefers-reduced-motion: reduce) { .cm { animation: none; } }
 
 /* ---- Activity pill, its pop-over and the footer (js/activity.js) ---- */
-header #job { margin-left: auto; }
+header #job { margin-left: 0; }
 button#job {
   position: relative; display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 14px 0 12px; overflow: hidden; border-radius: 15px;
   background: var(--input); color: var(--muted); border: 1px solid var(--line); box-shadow: none; font-weight: 500; font-size: 12px; white-space: nowrap;
@@ -908,3 +908,29 @@ button.match-card-apply { height: 22px; padding: 0 12px; font-size: 11.5px; bord
 .acct-actions { text-align: right; white-space: nowrap; }
 .acct-actions button { height: 26px; padding: 0 12px; margin-left: 6px; font-size: 12px; }
 @media (max-width: 760px) { .acct-add .acct-fields { grid-template-columns: 1fr; } }
+
+/* ---- Keyboard shortcuts sheet (js/shortcuts.js) ---- */
+button#helpbtn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; margin-left: auto; border-radius: 50%; background: transparent; border: 0; box-shadow: none; color: var(--muted); }
+button#helpbtn:hover:not(:disabled) { background: var(--hover); color: var(--fg); }
+button#helpbtn svg { width: 17px; height: 17px; }
+button#helpbtn + #job { margin-left: 0; }
+.shortcuts { padding: 8px 20px 14px; }
+.sc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 36px; }
+.sc-group h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.sc-row { display: flex; align-items: center; gap: 14px; padding: 6px 0; border-top: 1px solid var(--line); }
+.sc-row:first-of-type { border-top: 0; }
+.sc-keys { flex: none; min-width: 120px; display: inline-flex; align-items: center; gap: 4px; }
+.sc-plus { color: var(--muted); font-size: 11px; }
+.sc-what { color: var(--fg); line-height: 1.35; }
+kbd { display: inline-block; min-width: 22px; padding: 2px 7px; border-radius: calc(6px * var(--rs, 1)); background: var(--btn); box-shadow: 0 1px 0 rgba(0, 0, 0, .5), inset 0 0 0 1px var(--btn-line); font: 600 11.5px/1.4 var(--font); text-align: center; color: var(--fg); }
+@media (max-width: 760px) { .sc-grid { grid-template-columns: 1fr; } }
+
+/* ---- Scrollbars: thin, quiet, brighter on hover ---- */
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--fg) 24%, transparent) transparent; }
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-corner { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--fg) 24%, transparent); border-radius: 5px; border: 2px solid transparent; background-clip: padding-box; }
+  ::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--fg) 42%, transparent); background-clip: padding-box; }
+}

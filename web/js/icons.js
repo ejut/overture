@@ -5,6 +5,7 @@ const PATHS = {
     reset: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/>',
     brush: '<path d="M18.4 2.6a2 2 0 0 1 2.9 2.8L12 14.7 9.3 12z"/><path d="M9 13.5c-2.6 0-4 1.6-4 3.5 0 1.3-.7 2.4-2 3 1 .6 2.4 1 4 1 3 0 5-1.8 5-4.2"/>',
     clipboard: '<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1M9 4h6v3H9z"/>',
+    help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.6 2.6 0 0 1 5 .9c0 1.7-2.5 2.2-2.5 3.8M12 17.2v.1"/>',
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     alert: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.2v.1"/>',
     close: '<path d="M6 6l12 12M18 6L6 18"/>',

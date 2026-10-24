@@ -13,6 +13,7 @@ import { changesView } from "./changes.js";
 import { bucketOf } from "./logic.js";
 import { h } from "./dom.js";
 import { installControls } from "./controls.js";
+import { openShortcuts } from "./shortcuts.js";
 import { toast } from "./toast.js";
 import { attachSuggestions } from "./suggest.js";
 import { carryFilters, filterBar } from "./filterbar.js";
@@ -35,6 +36,9 @@ const main = document.getElementById("main");
 const search = document.getElementById("q");
 const side = document.getElementById("side");
 document.getElementById("searchbox").prepend(icon("search"));
+const helpButton = document.getElementById("helpbtn");
+helpButton.append(icon("help"));
+helpButton.addEventListener("click", openShortcuts);
 const sideToggle = document.getElementById("sidetoggle");
 sideToggle.append(icon("sidebar"));
 sidebarFold(side, sideToggle);
@@ -298,6 +302,9 @@ document.addEventListener("keydown", (e) => {
     } else if (!typing && e.key === "/") {
         e.preventDefault();
         search.focus();
+    } else if (!typing && e.key === "?" && !document.querySelector(".modal-backdrop")) {
+        e.preventDefault();
+        openShortcuts();
     }
 });
 
