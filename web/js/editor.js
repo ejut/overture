@@ -33,6 +33,36 @@ const saveFolded = (on) => {
  */
 export function editorPanel(selection, { onStaged, onApplied, toast }) {
     const el = h("aside");
+    // a handle on the panel's left edge: drag to widen or narrow it (remembered, like the folder tree's)
+    const WIDTH_KEY = "overture.editorWidth";
+    const clamp = (w) => Math.max(260, Math.min(720, Math.round(w)));
+    try {
+        const saved = Number(localStorage.getItem(WIDTH_KEY));
+        if (saved) el.style.setProperty("--aside-w", `${clamp(saved)}px`);
+    } catch {
+        /* the default width */
+    }
+    const grip = h("div", { class: "aside-grip", role: "separator", "aria-orientation": "vertical", title: "Drag to resize" });
+    grip.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        grip.setPointerCapture(e.pointerId);
+        const startX = e.clientX;
+        const startW = el.getBoundingClientRect().width;
+        el.classList.add("resizing");
+        const move = (ev) => el.style.setProperty("--aside-w", `${clamp(startW - (ev.clientX - startX))}px`);
+        const up = () => {
+            grip.removeEventListener("pointermove", move);
+            grip.removeEventListener("pointerup", up);
+            el.classList.remove("resizing");
+            try {
+                localStorage.setItem(WIDTH_KEY, String(clamp(el.getBoundingClientRect().width)));
+            } catch {
+                /* the width just does not stick */
+            }
+        };
+        grip.addEventListener("pointermove", move);
+        grip.addEventListener("pointerup", up);
+    });
     let lastCover = null; // the last cover change made here: {id: changeset, ids: its tracks}
     let folded = readFolded();
     let edits = {};
@@ -51,7 +81,7 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
     function show(...kids) {
         el.classList.toggle("collapsed", folded);
         // folded, the body is only faded out and clipped, so the panel can slide
-        el.replaceChildren(h("div", { class: "aside-inner" }, h("div", { class: "aside-body" }, ...kids)));
+        el.replaceChildren(grip, h("div", { class: "aside-inner" }, h("div", { class: "aside-body" }, ...kids)));
     }
 
     function render() {
