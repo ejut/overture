@@ -14,6 +14,7 @@ import { bucketOf } from "./logic.js";
 import { h } from "./dom.js";
 import { installControls } from "./controls.js";
 import { openEditDialog } from "./editdialog.js";
+import { organizeView } from "./organize.js";
 import { canGoBack, canGoForward, goBack, goForward, onTrail, visit } from "./navtrail.js";
 import { openShortcuts } from "./shortcuts.js";
 import { toast } from "./toast.js";
@@ -88,7 +89,7 @@ async function refreshSelected(ids) {
 const SETTINGS_PAGES = {
     library: { groups: ["Library", "Watching"], title: "Library settings" },
     safety: { groups: ["Safety"], title: "Safety settings" },
-    integrations: { groups: ["MusicBrainz", "Navidrome"], title: "Integrations" },
+    integrations: { groups: ["MusicBrainz", "Discogs", "AcoustID", "Cover art sources", "Navidrome"], title: "Integrations" },
 };
 
 let activePage = "";
@@ -227,6 +228,9 @@ function route() {
         route();
         if (session.canWrite) openMatch(key, { toast });
         return;
+    } else if (name === "organize") {
+        view = organizeView({ toast, selection });
+        main.replaceChildren(view.el);
     } else if (name === "audit") {
         view = auditView(id ?? null, { toast, jobs });
         main.replaceChildren(view.el);

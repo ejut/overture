@@ -1,6 +1,7 @@
 import { api, qs } from "./api.js";
 import { h } from "./dom.js";
 import { filterQuery, isFiltered } from "./filterbar.js";
+import { getCovers } from "./density.js";
 import { grid } from "./grid.js";
 import { trackMenu } from "./menus.js";
 import { loadRoots, relativePath } from "./roots.js";
@@ -14,7 +15,7 @@ function link(text, href, title) {
 
 /** Track table for the whole library, one album, or search results. */
 export function tracksView(
-    { albumKey, q, ids, selectId, folder: inFolder, route = "tracks", layoutKey = "tracks", exclude = [], leading = [], sortable = true, sort = "path", dir = "asc" },
+    { albumKey, q, ids, selectId, folder: inFolder, route = "tracks", layoutKey = "tracks", exclude = [], leading = [], sortable = true, covers = true, sort = "path", dir = "asc" },
     selection,
     toast,
 ) {
@@ -24,6 +25,21 @@ export function tracksView(
     const MAX_SELECT_ALL = 20000;
     const g = grid({
         layoutKey,
+        // album covers in a leftmost column of their own, switched in the list options (not with the column menu)
+        lead: covers
+            ? {
+                  enabled: getCovers,
+                  width: 52,
+                  minHeight: 42,
+                  cell: (t) => {
+                      const none = () => h("span", { class: "thumb art none" }, "♪");
+                      if (!t.tags.cover) return none();
+                      const img = h("img", { class: "thumb art", loading: "lazy", alt: "", src: `/api/albums/art${qs({ album_key: t.album_key, size: 64 })}` });
+                      img.addEventListener("error", () => img.replaceWith(none()));
+                      return img;
+                  },
+              }
+            : undefined,
         footAction: {
             label: "Select all matching",
             onClick: async (grid) => {

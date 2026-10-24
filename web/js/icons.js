@@ -9,6 +9,7 @@ const PATHS = {
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     alert: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.2v.1"/>',
     close: '<path d="M6 6l12 12M18 6L6 18"/>',
+    organize: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
     chevron: '<path d="M9 6l6 6-6 6"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/>',
     filter: '<path d="M3 6h18M6 12h12M9 18h6"/>',

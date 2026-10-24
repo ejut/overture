@@ -10,7 +10,7 @@ const go = (hash) => () => (location.hash = hash);
 const musicBrainz = (path) => () => window.open(`https://musicbrainz.org/${path}`, "_blank", "noopener");
 
 /** Add every track matching `params` (album_key, artist_key, folder…) to the selection, a page at a time. */
-export async function selectTracks(params, selection, toast, what) {
+export async function selectTracks(params, selection, toast) {
     const found = [];
     let cursor = null;
     try {
@@ -22,8 +22,7 @@ export async function selectTracks(params, selection, toast, what) {
     } catch (err) {
         return toast(err.message, true);
     }
-    selection.replace(found.slice(0, MAX_SELECT));
-    toast(`Selected ${found.length.toLocaleString()} song${found.length === 1 ? "" : "s"}${what ? ` from ${what}` : ""}`);
+    selection.replace(found.slice(0, MAX_SELECT)); // the selection itself is the feedback: no toast
 }
 
 const copy = (toast, text, what) => async () => {

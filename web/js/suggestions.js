@@ -1,5 +1,5 @@
 import { api, qs } from "./api.js";
-import { h } from "./dom.js";
+import { fill, h } from "./dom.js";
 import { FIELD_LABELS, openMatch } from "./match.js";
 import { session } from "./session.js";
 
@@ -28,19 +28,14 @@ export function suggestionsView({ toast, jobs }) {
     const chosen = new Set();
     const fields = new Set(savedFields());
     const tools = h("div", { class: "table-tools" });
-    const findButton = h(
-        "button",
-        {
-            class: "primary big",
-            title: "Look for confident MusicBrainz matches for albums without a release id",
-            onclick: () =>
-                guard(async () => {
-                    jobs.track(await api("/enrich/suggest", { method: "POST" }));
-                    toast("Looking for matches in the background. This takes a while (about a second per request); you can keep working.");
-                })(),
-        },
-        "Find matches",
-    );
+    let state = null; // /enrich/state: how far the library is from having release ids
+    const startLookup = (retry) =>
+        guard(async () => {
+            jobs.track(await api(`/enrich/suggest${qs({ retry: retry ? "true" : undefined })}`, { method: "POST" }));
+            toast("Looking for matches in the background. This takes a while (about a second per request); you can keep working.");
+        })();
+    const findButton = h("button", { class: "primary big", onclick: () => startLookup(false) }, "Find matches");
+    const stateBox = h("section", { class: "panel state-panel" });
     const fieldBar = h("section", { class: "panel take-panel" });
     let fieldNames = [];
     let status = "open";
@@ -63,6 +58,119 @@ export function suggestionsView({ toast, jobs }) {
             b.checked = on;
             b.dispatchEvent(new Event("change"));
         });
+
+    const plural = (n, word) => `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
+
+    /** The state of the library: a bar of albums by state, and what can be done about the rest. */
+    function renderState() {
+        updateFind();
+        if (!state) return fill(stateBox);
+        const st = state;
+        const none = st.suggested_open + st.suggested_accepted + st.suggested_rejected + st.tried_not_found + st.tried_unclear + st.too_few + st.untitled + st.to_look_up;
+        const segments = [
+            ["matched", "Matched", st.matched],
+            ["partial", "Some tracks only", st.partial],
+            ["accepted", "Accepted", st.suggested_accepted],
+            ["open", "Suggested", st.suggested_open],
+            ["lookup", "To look up", st.to_look_up],
+            ["tried", "No match found", st.tried_not_found + st.tried_unclear],
+            ["rejected", "Rejected", st.suggested_rejected],
+            ["skipped", "Skipped", st.too_few + st.untitled],
+        ].filter(([, , n]) => n > 0);
+        const pct = st.albums ? Math.round((st.matched / st.albums) * 100) : 0;
+        const action = (title, text, button) => h("div", { class: "state-action" }, h("div", {}, h("strong", {}, title), h("div", { class: "muted" }, text)), button);
+        const actions = [];
+        if (session.canWrite) {
+            actions.push(
+                action(
+                    st.to_look_up ? `Look up ${plural(st.to_look_up, "album")}` : "Nothing new to look up",
+                    st.to_look_up
+                        ? "Albums with a title and at least 3 tracks that have no release id and have not been tried yet."
+                        : "Every album that can be searched has an id, a suggestion or a recorded attempt.",
+                    h("button", { class: "primary", disabled: !st.to_look_up, onclick: () => startLookup(false) }, "Find matches"),
+                ),
+            );
+            if (st.tried_not_found + st.tried_unclear)
+                actions.push(
+                    action(
+                        `${plural(st.tried_not_found + st.tried_unclear, "album")} found no match`,
+                        "They are not searched again until you ask: worth it after fixing their tags, or when MusicBrainz gains releases.",
+                        h("button", { onclick: () => startLookup(true) }, "Search them again"),
+                    ),
+                );
+            if (st.completable)
+                actions.push(
+                    action(
+                        `${plural(st.completable, "album")} with some ids missing`,
+                        `${plural(st.tracks_without_id, "track")} lack the release id their album's other tracks have. No search is needed.`,
+                        h(
+                            "button",
+                            {
+                                onclick: guard(async () => {
+                                    const out = await api("/enrich/complete", { method: "POST" });
+                                    toast(`Staged the missing ids of ${plural(out.albums, "album")} (${plural(out.tracks, "track")}). Review them under Changes → Staged.`);
+                                    location.hash = `#/staged?id=${out.changeset.id}`;
+                                }),
+                            },
+                            "Fill in the ids",
+                        ),
+                    ),
+                );
+        }
+        fill(
+            stateBox,
+            h(
+                "div",
+                { class: "state-head" },
+                h("div", { class: "state-big" }, `${pct}%`, h("span", { class: "muted" }, ` of ${plural(st.albums, "album")} are tied to MusicBrainz`)),
+                h("div", { class: "muted" }, none ? `${plural(none, "album")} have no release id yet.` : st.albums ? "Every album has a release id." : "No albums yet: scan the library first."),
+            ),
+            segments.length
+                ? h(
+                      "div",
+                      { class: "state-bar", role: "img", "aria-label": segments.map(([, label, n]) => `${label}: ${n}`).join(", ") },
+                      ...segments.map(([key, label, n]) => h("span", { class: `seg seg-${key}`, style: `flex:${n}`, title: `${label}: ${n.toLocaleString()}` })),
+                  )
+                : null,
+            h(
+                "div",
+                { class: "state-legend" },
+                ...segments.map(([key, label, n]) => h("span", { class: "legend-item" }, h("i", { class: `seg-${key}` }), `${label} `, h("b", {}, n.toLocaleString()))),
+            ),
+            st.too_few || st.untitled
+                ? h(
+                      "div",
+                      { class: "muted state-note" },
+                      [st.too_few ? `${plural(st.too_few, "album")} have fewer than 3 tracks` : null, st.untitled ? `${plural(st.untitled, "album")} have no album title` : null]
+                          .filter(Boolean)
+                          .join(" and "),
+                      ": they are skipped, because singles and tags that are not there cannot be looked up safely. Match them by hand from the No match tab.",
+                  )
+                : null,
+            ...(actions.length ? [h("div", { class: "state-actions" }, ...actions)] : []),
+        );
+    }
+
+    function updateFind() {
+        const n = state?.to_look_up;
+        findButton.disabled = n === 0;
+        findButton.textContent = n ? `Find matches (${n.toLocaleString()})` : "Find matches";
+        findButton.title =
+            n === 0
+                ? "Every album that can be searched has already been looked up"
+                : n
+                  ? `Search MusicBrainz for ${plural(n, "album")} without a release id`
+                  : "Look for confident MusicBrainz matches for albums without a release id";
+    }
+
+    async function loadState() {
+        try {
+            state = await api("/enrich/state");
+        } catch {
+            state = null;
+        }
+        renderState();
+    }
 
     function renderHeader() {
         tools.replaceChildren(
@@ -240,6 +348,7 @@ export function suggestionsView({ toast, jobs }) {
         setColumns();
         renderHeader();
         renderFields();
+        loadState();
     }
 
     function reset() {
@@ -364,6 +473,7 @@ export function suggestionsView({ toast, jobs }) {
             ),
             session.canWrite ? findButton : null,
         ),
+        stateBox,
         header,
         fieldBar,
         tools,

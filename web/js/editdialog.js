@@ -7,7 +7,8 @@ import { session } from "./session.js";
 
 const COLUMNS_KEY = "overture.editColumns";
 const DEFAULT_COLUMNS = ["title", "artists", "album", "album_artists", "genres", "date", "track_number", "disc_number"];
-const WIDTHS = {
+const WIDTHS_KEY = "overture.editWidths";
+const DEFAULT_WIDTHS = {
     title: 220,
     artists: 160,
     album: 180,
@@ -24,6 +25,15 @@ const WIDTHS = {
     musicbrainz_recordingid: 260,
     musicbrainz_albumid: 260,
 };
+function savedWidths() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(WIDTHS_KEY));
+        if (saved && typeof saved === "object") return saved;
+    } catch {
+        /* the defaults */
+    }
+    return {};
+}
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const plural = (n, word) => `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
 
@@ -48,6 +58,8 @@ export function openEditDialog(selected, { toast }) {
     if (!tracks.length) return toast("Select some songs first.", true);
     const modal = openModal({ title: tracks.length === 1 ? "Edit song" : `Edit ${tracks.length.toLocaleString()} songs`, wide: true, xl: true });
     let columns = savedColumns();
+    const widths = savedWidths();
+    const widthOf = (key) => Math.max(60, widths[key] ?? DEFAULT_WIDTHS[key] ?? 140);
     const edits = new Map(); // track id -> {field key -> text}
     const inputs = new Map(); // "id:key" -> input
     const error = h("div", { class: "err edit-error" });
@@ -103,7 +115,34 @@ export function openEditDialog(selected, { toast }) {
         inputs.clear();
         bulk.length = 0;
         const shown = FIELDS.filter((f) => columns.includes(f.key));
-        const head = h("tr", {}, h("th", { class: "edit-n" }, "#"), ...shown.map((f) => h("th", { style: `min-width:${WIDTHS[f.key] ?? 140}px` }, f.label)));
+        const grip = (f) => {
+            const g = h("span", { class: "grip", title: "Drag to resize" });
+            g.addEventListener("pointerdown", (e) => {
+                e.preventDefault();
+                g.setPointerCapture(e.pointerId);
+                const startX = e.clientX;
+                const start = widthOf(f.key);
+                const move = (ev) => {
+                    widths[f.key] = Math.max(60, Math.round(start + ev.clientX - startX));
+                    cols.get(f.key).style.width = `${widths[f.key]}px`;
+                };
+                const up = () => {
+                    g.removeEventListener("pointermove", move);
+                    g.removeEventListener("pointerup", up);
+                    try {
+                        localStorage.setItem(WIDTHS_KEY, JSON.stringify(widths));
+                    } catch {
+                        /* just not remembered */
+                    }
+                };
+                g.addEventListener("pointermove", move);
+                g.addEventListener("pointerup", up);
+            });
+            return g;
+        };
+        const cols = new Map(shown.map((f) => [f.key, h("col", { style: `width:${widthOf(f.key)}px` })]));
+        const colgroup = h("colgroup", {}, h("col", { style: "width:52px" }), ...cols.values());
+        const head = h("tr", {}, h("th", { class: "edit-n" }, "#"), ...shown.map((f) => h("th", {}, f.label, grip(f))));
         const all = h(
             "tr",
             { class: "edit-all" },
@@ -147,7 +186,7 @@ export function openEditDialog(selected, { toast }) {
                 }),
             ),
         );
-        wrap.replaceChildren(h("table", { class: "edit-table" }, h("thead", {}, head), h("tbody", {}, all, ...rows)));
+        wrap.replaceChildren(h("table", { class: "edit-table" }, colgroup, h("thead", {}, head), h("tbody", {}, all, ...rows)));
         refresh();
     }
 

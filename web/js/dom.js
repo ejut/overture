@@ -22,3 +22,9 @@ export function append(el, kids) {
     }
     return el;
 }
+
+/** Replace an element's children. Unlike the DOM's replaceChildren, null and false entries are skipped (not printed as text). */
+export function fill(el, ...kids) {
+    el.replaceChildren();
+    return append(el, kids);
+}

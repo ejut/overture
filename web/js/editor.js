@@ -5,7 +5,6 @@ import { loadRoots, relativePath } from "./roots.js";
 import { session } from "./session.js";
 import { icon } from "./icons.js";
 import { clearButton } from "./clear.js";
-import { toolsSection } from "./tools.js";
 import { attachValues, suggestsValues } from "./values.js";
 import { FIELDS, commonValue, buildPatches, matchTarget, splitMiddle } from "./logic.js";
 import { openCoverPicker } from "./coverpicker.js";
@@ -34,7 +33,6 @@ const saveFolded = (on) => {
  */
 export function editorPanel(selection, { onStaged, onApplied, toast }) {
     const el = h("aside");
-    let activeTab = "metadata";
     let lastCover = null; // the last cover change made here: {id: changeset, ids: its tracks}
     let folded = readFolded();
     let edits = {};
@@ -50,17 +48,10 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
     window.addEventListener("overture:toggle-editor", () => setFolded(!folded));
 
     // The panel is hidden and shown with the button in the list's bar; hidden, it is gone entirely.
-    function show(tabs, ...kids) {
+    function show(...kids) {
         el.classList.toggle("collapsed", folded);
-        // folded, the tabs and the body are only faded out and clipped, so the panel can slide
-        el.replaceChildren(
-            h(
-                "div",
-                { class: "aside-inner" },
-                h("div", { class: "aside-top" }, tabs ? h("div", { class: "segmented editor-tabs", role: "tablist" }, ...tabs) : null),
-                h("div", { class: "aside-body" }, ...kids),
-            ),
-        );
+        // folded, the body is only faded out and clipped, so the panel can slide
+        el.replaceChildren(h("div", { class: "aside-inner" }, h("div", { class: "aside-body" }, ...kids)));
     }
 
     function render() {
@@ -70,11 +61,11 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
         lastKey = key;
 
         if (!session.canWrite) {
-            show(null, h("div", { class: "muted" }, "Read-only account: ask an administrator for edit access."));
+            show(h("div", { class: "muted" }, "Read-only account: ask an administrator for edit access."));
             return;
         }
         if (!tracks.length) {
-            show(null, h("div", { class: "muted" }, "Select tracks to edit them. Shift-click selects a range, Ctrl/⌘-click adds."));
+            show(h("div", { class: "muted" }, "Select tracks to edit them. Shift-click selects a range, Ctrl/⌘-click adds."));
             return;
         }
 
@@ -224,7 +215,7 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
             const input = h("input", {
                 value: edits[field.key]?.text ?? value,
                 placeholder: same ? "" : "‹mixed›",
-                title: field.list ? "Separate values with ;" : "",
+                title: field.hint ?? (field.list ? "Separate values with ;" : ""),
             });
             const mark = () => {
                 const e = edits[field.key];
@@ -249,28 +240,14 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
             return row;
         });
 
-        const tab = (id, label) =>
-            h(
-                "button",
-                {
-                    role: "tab",
-                    "aria-selected": String(activeTab === id),
-                    class: activeTab === id ? "on" : "",
-                    onclick: () => {
-                        activeTab = id;
-                        render();
-                    },
-                },
-                label,
-            );
         show(
-            [tab("metadata", "Metadata"), tab("tools", "Batch tools")],
-            ...[
-                h("h3", {}, tracks.length === 1 ? "1 track" : `${tracks.length} tracks`),
-                ...(activeTab === "tools"
-                    ? [toolsSection(tracks, { toast })]
-                    : [pathLine(tracks.length === 1 ? tracks[0].path : sharedFolder(tracks)), coverBlock(), ...rows, matchButton(tracks), h("div", { class: "row sticky" }, apply, stage), errorBox]),
-            ].filter(Boolean),
+            h("h3", {}, tracks.length === 1 ? "1 track" : `${tracks.length} tracks`),
+            pathLine(tracks.length === 1 ? tracks[0].path : sharedFolder(tracks)),
+            coverBlock(),
+            ...rows,
+            matchButton(tracks),
+            h("div", { class: "row sticky" }, apply, stage),
+            errorBox,
         );
         refreshStage();
     }

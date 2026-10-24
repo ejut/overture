@@ -1,7 +1,7 @@
 import { api } from "./api.js";
 import { h } from "./dom.js";
 import { clearable } from "./clear.js";
-import { DENSITIES, getDensity, getStripes, setDensity, setStripes } from "./density.js";
+import { DENSITIES, getCovers, getDensity, getStripes, setCovers, setDensity, setStripes } from "./density.js";
 import { editorToggleButton } from "./editortoggle.js";
 import { icon } from "./icons.js";
 
@@ -142,6 +142,12 @@ export function filterBar({ title, onFind, editor = false, filter = true }) {
         viewPanel.replaceChildren(
             h("div", { class: "fp-head" }, h("strong", {}, "List options"), h("span", { class: "muted" }, "Applies to every list")),
             h("div", { class: "fp-block" }, h("div", { class: "fp-label" }, "Row spacing"), spacing),
+            h(
+                "label",
+                { class: "fp-switch" },
+                h("span", { class: "fp-switch-text" }, h("span", {}, "Album covers"), h("span", { class: "muted" }, "A thumbnail at the left of every song")),
+                h("input", { type: "checkbox", class: "switch", checked: getCovers(), onchange: (e) => setCovers(e.target.checked) }),
+            ),
             h(
                 "label",
                 { class: "fp-switch" },

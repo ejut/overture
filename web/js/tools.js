@@ -7,7 +7,7 @@ const TEXT_FIELDS = [
     ["album", "Album"],
     ["album_artists", "Album artist"],
     ["genres", "Genres"],
-    ["date", "Date"],
+    ["date", "Year"],
 ];
 const CASE_FIELDS = TEXT_FIELDS.filter(([k]) => k !== "date");
 
@@ -24,9 +24,11 @@ const labelled = (text, control) => h("label", { class: "tool-field" }, h("span"
 const note = (text) => h("div", { class: "tool-note" }, text);
 const select = (options, value) => h("select", {}, ...options.map(([v, l]) => h("option", { value: v, selected: v === value }, l)));
 
-/** Each operation: a title, a form, and a function turning the form into API params. */
-const OPERATIONS = {
+/** Each operation: a title, a form, and a function turning the form into API params. Used by the Organize page. */
+export const OPERATIONS = {
     find_replace: {
+        group: "Tags",
+        blurb: "Replace text in one tag across many songs, with plain text or a regular expression.",
         title: "Find and replace",
         form() {
             const field = select(TEXT_FIELDS, "title");
@@ -52,6 +54,8 @@ const OPERATIONS = {
         },
     },
     renumber: {
+        group: "Tags",
+        blurb: "Number the songs of each album and disc 1…n, and set the track total.",
         title: "Renumber tracks",
         form() {
             const order = select(
@@ -75,6 +79,8 @@ const OPERATIONS = {
         },
     },
     from_filename: {
+        group: "Tags",
+        blurb: "Read tags out of file names (and folder names) with a pattern like {track} - {title}.",
         title: "Tags from file names",
         form() {
             const pattern = h("input", {
@@ -92,6 +98,8 @@ const OPERATIONS = {
         },
     },
     rename_from_tags: {
+        group: "Files",
+        blurb: "Rename files from their tags, and optionally move them into Artist / Album folders.",
         title: "Rename files from tags",
         form() {
             const template = h("input", {
@@ -143,6 +151,8 @@ const OPERATIONS = {
         },
     },
     change_case: {
+        group: "Tags",
+        blurb: "Title Case, Sentence case, lower or UPPER for the tags you choose.",
         title: "Change case",
         form() {
             const boxes = CASE_FIELDS.map(([k, l]) => ({
@@ -168,41 +178,3 @@ const OPERATIONS = {
         },
     },
 };
-
-/** Batch tools for the selected tracks: each stages a changeset (nothing is written yet). */
-export function toolsSection(tracks, { toast }) {
-    const picker = select([["", "Choose a tool…"], ...Object.entries(OPERATIONS).map(([k, o]) => [k, o.title])], "");
-    const body = h("div", { class: "tool-body" });
-    const error = h("div", { class: "err" });
-    let current = null;
-
-    picker.addEventListener("change", () => {
-        error.textContent = "";
-        current = null;
-        body.replaceChildren();
-        const op = OPERATIONS[picker.value];
-        if (!op) return;
-        const form = op.form();
-        const run = h("button", { class: "primary" }, `Stage for ${tracks.length} track${tracks.length === 1 ? "" : "s"}`);
-        run.addEventListener("click", async () => {
-            error.textContent = "";
-            run.disabled = true;
-            try {
-                const out = await api(`/ops/${picker.value}`, {
-                    method: "POST",
-                    body: { ids: tracks.map((t) => t.id), params: form.params() },
-                });
-                toast(`Staged ${out.patches} tracks${out.skipped ? `, ${out.skipped} skipped` : ""}`);
-                location.hash = `#/staged?id=${out.changeset.id}`;
-            } catch (err) {
-                error.textContent = err.message;
-            } finally {
-                run.disabled = false;
-            }
-        });
-        current = form;
-        body.replaceChildren(...form.els, h("div", { class: "row" }, run));
-    });
-
-    return h("div", { class: "tools" }, picker, body, error);
-}

@@ -103,7 +103,11 @@ export function albumView(albumKey, { toast, selection }) {
     /** The songs of the album as the same table as the song list (resizable, reorderable columns). */
     function trackTable() {
         inner?.destroy();
-        inner = tracksView({ albumKey, layoutKey: "album", route: "album", exclude: ["album", "path", "filename"], leading: ["track"], sortable: false, sort: "track" }, selection, toast);
+        inner = tracksView(
+            { albumKey, layoutKey: "album", route: "album", exclude: ["album", "path", "filename"], leading: ["track"], sortable: false, covers: false, sort: "track" },
+            selection,
+            toast,
+        );
         return h("section", { class: "album-tracks" }, inner.el);
     }
 

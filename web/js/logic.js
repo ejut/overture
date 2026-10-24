@@ -13,7 +13,7 @@ export const FIELDS = [
     { key: "track_total", label: "Track total", int: true },
     { key: "disc_number", label: "Disc #", int: true },
     { key: "disc_total", label: "Disc total", int: true },
-    { key: "date", label: "Date" },
+    { key: "date", label: "Year", hint: "A year, or a full date as YYYY-MM-DD" },
     { key: "musicbrainz_recordingid", label: "MB recording" },
     { key: "musicbrainz_albumid", label: "MB release" },
 ];

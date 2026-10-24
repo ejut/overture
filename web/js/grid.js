@@ -20,6 +20,8 @@ import { moveColumn, resolveLayout, setVisible, setWidth } from "./columns.js";
  *   onContext: (row, index, event) -> menu items | null, shown on right-click (see contextmenu.js)
  *   layoutKey: storage key for this list's column layout (omit to not persist)
  *   rowHeight: px, the same for every row (default 22)
+ *   lead:     {enabled(), width, minHeight, cell(row)} an optional leftmost column that is not part of the layout
+ *             (it cannot be moved, resized or hidden from the header); `enabled()` switches it on and off
  *   footAction: {label, onClick(grid)} shown under the rows while more pages remain
  *   isSelected: (row) -> bool, drives the row highlight; call refreshSelection() on change
  *   sort/onSort: {key, dir} currently applied, and a callback (key, dir) when a header whose
@@ -30,7 +32,7 @@ const PREFETCH = 120; // start loading the next page when this close to the end 
 
 import { rowExtra } from "./density.js";
 
-export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () => false, empty, onError, sort, onSort, rowHeight = 22, footAction, onContext }) {
+export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () => false, empty, onError, sort, onSort, rowHeight = 22, footAction, onContext, lead }) {
     let rows = [];
     let cursor = null;
     let done = false;
@@ -76,16 +78,16 @@ export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () =
             {
                 class: `${c.cls ?? ""} ${sortable ? "sortable" : ""}`,
                 title: sortable ? `Sort by ${c.label}` : undefined,
-                draggable: customizable ? "true" : undefined,
+                draggable: customizable && !c.lead ? "true" : undefined,
             },
             c.label,
             arrow(c),
-            customizable ? grip : null,
+            customizable && !c.lead ? grip : null,
         );
         th.addEventListener("click", () => {
             if (sortable && Date.now() - resizedAt > 300) onSort(c.sort, next);
         });
-        if (!customizable) return th;
+        if (!customizable || c.lead) return th;
         th.addEventListener("dragstart", (e) => {
             dragging = c.id;
             e.dataTransfer.effectAllowed = "move";
@@ -155,7 +157,10 @@ export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () =
     /** Rebuild header and column widths from `layout`, and repaint the rows. */
     function relayout(persist = true) {
         const byId = new Map(columns.map((d) => [d.id, d]));
-        cols = layout.filter((l) => l.visible).map((l) => ({ ...byId.get(l.id), width: l.width }));
+        cols = [
+            ...(lead?.enabled() ? [{ id: "__lead", label: "", cls: "lead", width: lead.width, cell: lead.cell, lead: true }] : []),
+            ...layout.filter((l) => l.visible).map((l) => ({ ...byId.get(l.id), width: l.width })),
+        ];
         colgroup.replaceChildren(
             ...cols.map((c) =>
                 h("col", {
@@ -234,7 +239,7 @@ export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () =
             "tr",
             {
                 class: `${onRow ? "clickable" : ""} ${isSelected(row) ? "sel" : ""}`,
-                style: `height:${rowHeight + rowExtra()}px`,
+                style: `height:${Math.max(rowHeight + rowExtra(), lead?.enabled() ? lead.minHeight : 0)}px`,
             },
             ...cells,
         );
@@ -336,6 +341,7 @@ export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () =
 
     // A new row density: re-measure the rows and draw them again, keeping the place in the list.
     const onDensity = () => {
+        if (lead) relayout(false); // the lead column may have been switched
         if (!rows.length || !rowH) return;
         const topRow = Math.floor(Math.max(0, el.scrollTop - thead.offsetHeight) / rowH);
         measure();

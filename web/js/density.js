@@ -30,6 +30,25 @@ export function setDensity(id) {
     window.dispatchEvent(new Event("overture:density"));
 }
 
+/** Album covers in the leftmost column of the song tables: off by default. Remembered per browser. */
+const COVERS_KEY = "overture.covers";
+let covers = false;
+try {
+    covers = localStorage.getItem(COVERS_KEY) === "1";
+} catch {
+    /* storage unavailable: off */
+}
+export const getCovers = () => covers;
+export function setCovers(on) {
+    covers = on;
+    try {
+        localStorage.setItem(COVERS_KEY, on ? "1" : "0");
+    } catch {
+        /* the choice just does not stick */
+    }
+    window.dispatchEvent(new Event("overture:density")); // the song tables redraw with taller rows
+}
+
 /** Alternating row colours (instead of hairline dividers): off by default. Remembered per browser. */
 const STRIPES_KEY = "overture.stripes";
 let stripes = false;

@@ -1,5 +1,5 @@
 import { api } from "./api.js";
-import { append, h } from "./dom.js";
+import { fill, h } from "./dom.js";
 import { icon } from "./icons.js";
 import { describe } from "./jobs.js";
 import { session } from "./session.js";
@@ -33,9 +33,6 @@ const fmtBytes = (n) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `$
  *  - The footer shows what the library holds on the left and what the last job did on the right.
  * `update(active)` is called by the job tracker on every poll.
  */
-/** Replace an element's children, skipping the null/false entries that DOM replaceChildren would print as text. */
-const fill = (el, ...kids) => (el.replaceChildren(), append(el, kids));
-
 export function activity(pill, footer, { toast }) {
     let active = [];
     let recent = [];
