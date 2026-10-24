@@ -171,6 +171,8 @@ export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () =
             ),
         );
         table.style.width = customizable ? `${tableWidth(null, 0)}px` : "100%";
+        // exactly the sum of the column widths: a wider table would stretch every column (the covers column and its neighbours drift apart, and dragging a header edge jumps)
+        table.style.minWidth = customizable ? "0" : "";
         thead.replaceChildren(h("tr", {}, ...cols.map(headCell)));
         if (persist) save();
         if (rowH) paint(true);
