@@ -79,7 +79,6 @@ table.grid { min-width: 100%; border-collapse: collapse; table-layout: fixed; }
 .grid th .grip:hover::after { background: var(--accent); width: 2px; right: 1px; }
 .grid th.drop-before { box-shadow: inset 2px 0 var(--accent); }
 .grid th.drop-after { box-shadow: inset -2px 0 var(--accent); }
-.grid th .col-menu { position: absolute; right: 8px; top: 0; bottom: 0; padding: 0 4px; border: 0; background: var(--head); color: var(--muted); cursor: pointer; }
 .col-popup {
   position: fixed; z-index: 20; background: var(--pop); border-radius: var(--radius);
   padding: 6px 10px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 2px;
@@ -972,11 +971,11 @@ kbd { display: inline-block; min-width: 22px; padding: 2px 7px; border-radius: c
 button.editor-toggle.on { background: var(--btn-hover); }
 
 /* ---- Back and forward buttons in the header (js/navtrail.js) ---- */
-#navbtns { display: inline-flex; align-items: center; gap: 6px; flex: none; }
-button#backbtn, button#fwdbtn { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; margin: 0; border-radius: 50%; background: var(--btn); border: 1px solid var(--btn-line); box-shadow: var(--btn-shadow); color: var(--fg); flex: none; }
-button#backbtn:hover:not(:disabled), button#fwdbtn:hover:not(:disabled) { background: var(--btn-hover); }
-button#backbtn:disabled, button#fwdbtn:disabled { opacity: .35; box-shadow: none; }
-button#backbtn svg, button#fwdbtn svg { width: 18px; height: 18px; display: block; stroke-width: 2.4; }
+#navbtns { display: inline-flex; align-items: center; gap: 0; flex: none; }
+button#backbtn, button#fwdbtn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 34px; padding: 0; margin: 0; border-radius: 8px; background: transparent; border: 0; box-shadow: none; color: var(--fg); flex: none; }
+button#backbtn:hover:not(:disabled), button#fwdbtn:hover:not(:disabled) { background: var(--hover); }
+button#backbtn:disabled, button#fwdbtn:disabled { opacity: .3; }
+button#backbtn svg, button#fwdbtn svg { width: 20px; height: 20px; display: block; stroke-width: 2.4; }
 button#backbtn svg { transform: scaleX(-1); }
 button#backbtn .ico, button#fwdbtn .ico { display: inline-flex; }
 .brand { line-height: 1; }

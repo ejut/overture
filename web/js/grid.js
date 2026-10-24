@@ -13,7 +13,7 @@ import { moveColumn, resolveLayout, setVisible, setWidth } from "./columns.js";
  *
  *   columns:  [{id, label, name?, width (px), hidden?, cls, sort, cell(row, index) -> string|Node}]
  *             Users can reorder (drag a header), resize (drag its right edge) and show/hide
- *             columns (right-click a header, or the ⋯ button); the layout is kept in
+ *             columns (right-click a header); the layout is kept in
  *             localStorage under `layoutKey`.
  *   fetch:    (cursor) -> Promise<{items, next}>   (next null when exhausted)
  *   onRow:    (row, index, event) -> void, makes rows clickable
@@ -80,20 +80,6 @@ export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () =
             },
             c.label,
             arrow(c),
-            customizable && i === cols.length - 1
-                ? h(
-                      "button",
-                      {
-                          class: "col-menu",
-                          title: "Columns",
-                          onclick: (e) => {
-                              e.stopPropagation();
-                              openMenu(e.clientX, e.clientY);
-                          },
-                      },
-                      "⋯",
-                  )
-                : null,
             customizable ? grip : null,
         );
         th.addEventListener("click", () => {
