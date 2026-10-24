@@ -31,11 +31,9 @@ const copy = (toast, text, what) => async () => {
 };
 
 /** Right-click menu of a song: where it lives, selecting around it, MusicBrainz, copying. */
-export function trackMenu(track, { selection, toast, selectAll }) {
+export function trackMenu(track, { selection, toast }) {
     const many = selection.size > 1 && selection.has(track);
     const mbRelease = track.tags?.musicbrainz_albumid;
-    const mbRecording = track.tags?.musicbrainz_recordingid;
-    const title = track.title || track.path.split("/").pop();
     return [
         many ? { heading: `${selection.size.toLocaleString()} songs selected` } : null,
         session.canWrite ? { label: many ? `Edit ${selection.size.toLocaleString()} songs…` : "Edit…", hint: "E", onclick: () => openEditDialog(many ? selection.tracks : [track], { toast }) } : null,
@@ -47,20 +45,14 @@ export function trackMenu(track, { selection, toast, selectAll }) {
         track.album_key ? { label: "Select album", hint: track.album || "", onclick: () => selectTracks({ album_key: track.album_key }, selection, toast, track.album || "this album") } : null,
         track.artist_key ? { label: "Select artist", hint: track.artist || "", onclick: () => selectTracks({ artist_key: track.artist_key }, selection, toast, track.artist || "this artist") } : null,
         { label: "Select folder", onclick: () => selectTracks({ folder: track.path.split("/").slice(0, -1).join("/") }, selection, toast, "this folder") },
-        selectAll ? { label: "Select all in list", hint: "⌘A", onclick: selectAll } : null,
         many ? { label: "Remove from selection", onclick: () => selection.toggle(track) } : null,
-        selection.size ? { label: "Clear selection", hint: "Esc", onclick: () => selection.clear() } : null,
         "-",
         session.canWrite ? { label: many ? "Identify these songs by sound…" : "Identify by sound…", onclick: () => openIdentify(many ? selection.tracks : [track], { toast }) } : null,
         session.canWrite && track.album_key ? { label: "Match album on MusicBrainz…", onclick: () => openMatch(track.album_key, { toast }) } : null,
-        mbRelease ? { label: "Open release on MusicBrainz", onclick: musicBrainz(`release/${mbRelease}`) } : null,
-        mbRecording ? { label: "Open recording on MusicBrainz", onclick: musicBrainz(`recording/${mbRecording}`) } : null,
         !mbRelease && track.album
             ? { label: "Search MusicBrainz for album", onclick: musicBrainz(`search?type=release&query=${encodeURIComponent(`${track.album} ${track.artist ?? ""}`.trim())}`) }
             : null,
         "-",
-        { label: "Copy title", onclick: copy(toast, title, "title") },
-        track.artist ? { label: "Copy artist – title", onclick: copy(toast, `${track.artist} – ${title}`, "artist and title") } : null,
         { label: "Copy file path", onclick: copy(toast, track.path, "file path") },
     ];
 }

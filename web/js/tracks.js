@@ -91,7 +91,7 @@ export function tracksView(
                 selection.replace([track]);
                 anchor = active = index;
             }
-            return trackMenu(track, { selection, toast, selectAll: () => selection.add(g.rows()) });
+            return trackMenu(track, { selection, toast });
         },
         columns: [
             {
