@@ -115,29 +115,37 @@ export function filterBar({ title, onFind }) {
     function toggleView() {
         if (!viewPanel.hidden) return closeView();
         close();
-        viewPanel.replaceChildren(
-            h("div", { class: "filter-heading" }, "Row spacing"),
+        const spacing = h(
+            "div",
+            { class: "segmented", role: "radiogroup", "aria-label": "Row spacing" },
             ...DENSITIES.map((d) =>
                 h(
-                    "label",
-                    { class: "check filter-item" },
-                    h("input", {
-                        type: "radio",
-                        name: "density",
-                        checked: d.id === getDensity(),
-                        onchange: () => {
+                    "button",
+                    {
+                        type: "button",
+                        role: "radio",
+                        "aria-checked": String(d.id === getDensity()),
+                        class: d.id === getDensity() ? "on" : "",
+                        onclick: () => {
                             setDensity(d.id);
-                            // closeView();
+                            spacing.querySelectorAll("button").forEach((x) => {
+                                x.classList.toggle("on", x === spacing.children[DENSITIES.indexOf(d)]);
+                                x.setAttribute("aria-checked", String(x.classList.contains("on")));
+                            });
                         },
-                    }),
-                    ` ${d.label}`,
+                    },
+                    d.label,
                 ),
             ),
+        );
+        viewPanel.replaceChildren(
+            h("div", { class: "fp-head" }, h("strong", {}, "List options"), h("span", { class: "muted" }, "Applies to every list")),
+            h("div", { class: "fp-block" }, h("div", { class: "fp-label" }, "Row spacing"), spacing),
             h(
                 "label",
-                { class: "check filter-item stripes-option" },
-                h("input", { type: "checkbox", checked: getStripes(), onchange: (e) => setStripes(e.target.checked) }),
-                " Alternating row colors",
+                { class: "fp-switch" },
+                h("span", { class: "fp-switch-text" }, h("span", {}, "Alternating row colors"), h("span", { class: "muted" }, "Stripes instead of divider lines")),
+                h("input", { type: "checkbox", class: "switch", checked: getStripes(), onchange: (e) => setStripes(e.target.checked) }),
             ),
         );
         viewPanel.hidden = false;
@@ -204,28 +212,62 @@ export function filterBar({ title, onFind }) {
     const outside = (e) => !bar.querySelector(".filter-anchor").contains(e.target) && close();
     const escape = (e) => e.key === "Escape" && (e.stopPropagation(), close());
 
-    function section(heading, group, items) {
+    const GROUPS = [
+        { key: "missing", icon: "alert", title: "Missing", note: "Songs without these tags" },
+        { key: "audit", icon: "audit", title: "Audit results", note: "Songs with these problems" },
+    ];
+    const ticked = () => draft.missing.size + draft.audit.size;
+
+    function section(g) {
+        const count = h("span", { class: "fp-n" });
+        const sync = () => {
+            count.textContent = draft[g.key].size ? String(draft[g.key].size) : "";
+            count.hidden = !draft[g.key].size;
+        };
+        sync();
         return h(
-            "div",
-            { class: "filter-section" },
-            h("div", { class: "filter-heading" }, heading),
-            ...items.map((c) =>
-                h(
-                    "label",
-                    { class: "check filter-item" },
-                    h("input", {
-                        type: "checkbox",
-                        checked: draft[group].has(c.id),
-                        onchange: (e) => {
-                            e.target.checked ? draft[group].add(c.id) : draft[group].delete(c.id);
-                            apply();
-                        },
-                    }),
-                    ` ${c.label}`,
-                    c.open != null ? h("span", { class: "muted count" }, c.open.toLocaleString()) : null,
-                ),
+            "section",
+            { class: "fp-group" },
+            h(
+                "header",
+                { class: "fp-group-head" },
+                h("span", { class: "fp-group-icon" }, icon(g.icon)),
+                h("div", {}, h("div", { class: "fp-group-title" }, g.title, count), h("div", { class: "muted fp-group-note" }, g.note)),
+            ),
+            h(
+                "div",
+                { class: "fp-items" },
+                ...(choices[g.key].length
+                    ? choices[g.key].map((c) =>
+                          h(
+                              "label",
+                              { class: `fp-item${draft[g.key].has(c.id) ? " on" : ""}` },
+                              h("input", {
+                                  type: "checkbox",
+                                  checked: draft[g.key].has(c.id),
+                                  onchange: (e) => {
+                                      e.target.checked ? draft[g.key].add(c.id) : draft[g.key].delete(c.id);
+                                      e.target.closest(".fp-item").classList.toggle("on", e.target.checked);
+                                      sync();
+                                      headCount();
+                                      apply();
+                                  },
+                              }),
+                              h("span", { class: "fp-item-label" }, c.label),
+                              c.open != null ? h("span", { class: "fp-count" }, c.open.toLocaleString()) : null,
+                          ),
+                      )
+                    : [h("div", { class: "muted fp-none" }, "Nothing to filter by")]),
             ),
         );
+    }
+
+    let headNote = null;
+    let clearAll = null;
+    function headCount() {
+        const n = ticked();
+        headNote.textContent = n ? `${n} filter${n === 1 ? "" : "s"} on` : "Nothing filtered";
+        clearAll.hidden = !n;
     }
 
     /** Take the ticked items as the filters now: the address, the badge and pills follow, and the list reloads. */
@@ -241,25 +283,26 @@ export function filterBar({ title, onFind }) {
     }
 
     function draw() {
-        panel.replaceChildren(
-            h("div", { class: "filter-cols" }, section("Missing", "missing", choices.missing), section("Audit results", "audit", choices.audit)),
-            h(
-                "div",
-                { class: "filter-actions" },
-                h(
-                    "button",
-                    {
-                        onclick: () => {
-                            draft.missing.clear();
-                            draft.audit.clear();
-                            draw();
-                            apply();
-                        },
-                    },
-                    "Clear",
-                ),
-            ),
+        headNote = h("span", { class: "muted" });
+        clearAll = h(
+            "button",
+            {
+                class: "link",
+                onclick: () => {
+                    draft.missing.clear();
+                    draft.audit.clear();
+                    draw();
+                    apply();
+                },
+            },
+            "Clear all",
         );
+        panel.replaceChildren(
+            h("div", { class: "fp-head" }, h("strong", {}, "Filter songs"), headNote, h("span", { class: "spacer" }), clearAll),
+            h("div", { class: "fp-cols" }, ...GROUPS.map(section)),
+            h("div", { class: "fp-foot muted" }, "A song shows if it matches any ticked item in a group; the two groups narrow each other."),
+        );
+        headCount();
     }
 
     // Active filters are named by their labels once the choices are known.
