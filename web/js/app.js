@@ -13,6 +13,7 @@ import { changesView } from "./changes.js";
 import { bucketOf } from "./logic.js";
 import { h } from "./dom.js";
 import { installControls } from "./controls.js";
+import { selectionBar } from "./selectionbar.js";
 import { toast } from "./toast.js";
 import { attachSuggestions } from "./suggest.js";
 import { carryFilters, filterBar } from "./filterbar.js";
@@ -57,6 +58,7 @@ const editor = editorPanel(selection, {
         location.hash = `#/staged?id=${cs.id}`;
     },
 });
+selectionBar(selection, { main, aside: editor.el, getView: () => view });
 
 async function refreshSelected(ids) {
     for (let i = 0; i < ids.length; i += 500) {
