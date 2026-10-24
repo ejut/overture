@@ -11,7 +11,7 @@ import { FIELDS, commonValue, buildPatches, matchTarget, splitMiddle } from "./l
 import { openMatch } from "./match.js";
 
 const FOLD_KEY = "overture.editorCollapsed";
-const readFolded = () => {
+export const readFolded = () => {
     try {
         return localStorage.getItem(FOLD_KEY) === "1";
     } catch {
@@ -39,22 +39,26 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
     let edits = {};
     let lastKey = "";
 
-    // Every state of the panel gets the fold arrow on top; folded, only the arrow (and a count) remains.
+    /** Fold or unfold the panel; the filter bars' buttons follow through `overture:editor-state`. */
+    function setFolded(on) {
+        folded = on;
+        saveFolded(folded);
+        render();
+        window.dispatchEvent(new CustomEvent("overture:editor-state", { detail: { folded } }));
+    }
+    window.addEventListener("overture:toggle-editor", () => setFolded(!folded));
+
+    // Every state of the panel gets the hide arrow on top; folded, the whole panel is gone and a button in the list's bar brings it back.
     function show(tabs, ...kids) {
         const toggle = h(
             "button",
             {
                 class: "aside-toggle",
-                title: folded ? "Show the edit panel" : "Hide the edit panel",
-                "aria-label": folded ? "Show the edit panel" : "Hide the edit panel",
-                "aria-expanded": String(!folded),
-                onclick: () => {
-                    folded = !folded;
-                    saveFolded(folded);
-                    render();
-                },
+                title: "Hide the edit panel",
+                "aria-label": "Hide the edit panel",
+                onclick: () => setFolded(!folded),
             },
-            folded ? "«" : "»",
+            "»",
         );
         el.classList.toggle("collapsed", folded);
         // the fold arrow sits left of the tabs; folded, the tabs and the body are only faded out and clipped, so the panel can slide

@@ -1,5 +1,6 @@
 import { api, qs } from "./api.js";
 import { h } from "./dom.js";
+import { editorToggleButton } from "./editortoggle.js";
 import { openMatch } from "./match.js";
 import { formatLength, rangeBetween, trackLabel } from "./logic.js";
 import { session } from "./session.js";
@@ -178,6 +179,7 @@ export function albumView(albumKey, { toast, selection }) {
                                 ? h("button", { class: "primary", title: "Select every track to edit them together", onclick: () => selection.replace(tracks) }, "Select all tracks")
                                 : null,
                             session.canWrite ? h("button", { onclick: () => openMatch(a.album_key, { toast }) }, "Match on MusicBrainz…") : null,
+                            editorToggleButton(),
                         ),
                     ),
                 ),

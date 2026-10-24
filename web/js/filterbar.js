@@ -2,6 +2,7 @@ import { api } from "./api.js";
 import { h } from "./dom.js";
 import { clearable } from "./clear.js";
 import { DENSITIES, getDensity, getStripes, setDensity, setStripes } from "./density.js";
+import { editorToggleButton } from "./editortoggle.js";
 import { icon } from "./icons.js";
 
 /** Filters of the browsing lists, kept in the page's hash (`missing=genre,date&audit=whitespace`). */
@@ -72,7 +73,7 @@ export function withFilters(params, filters = readFilters()) {
  * the list as you type: `onFind` reloads it), a Filter button (icon only) and a gear (row spacing) on the right. The drop-down offers tags a track can lack and the audit's checks;
  * Each tick takes effect at once: the choice is written to the hash and the list reloads in place.
  */
-export function filterBar({ title, onFind }) {
+export function filterBar({ title, onFind, editor = false }) {
     let active = readFilters();
     let choices = null;
     let draft = null;
@@ -169,6 +170,7 @@ export function filterBar({ title, onFind }) {
         h("span", { class: "spacer" }),
         h("div", { class: "filter-anchor" }, button, panel),
         h("div", { class: "filter-anchor" }, gear, viewPanel),
+        editor ? editorToggleButton() : null,
     );
 
     function pills() {
