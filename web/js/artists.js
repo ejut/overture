@@ -3,7 +3,6 @@ import { filterBar, filterQuery, isFiltered } from "./filterbar.js";
 import { h } from "./dom.js";
 import { grid } from "./grid.js";
 import { artistMenu } from "./menus.js";
-import { icon } from "./icons.js";
 
 /** Main artists with album and track counts; a row opens that artist's albums. */
 export function artistsView(toast) {
@@ -28,7 +27,6 @@ export function artistsView(toast) {
             },
             { label: "Albums", width: 100, cls: "num", cell: (a) => a.album_count },
             { label: "Tracks", width: 100, cls: "num", cell: (a) => a.track_count },
-            { label: "", name: "Open arrow", width: 48, cls: "chev", cell: () => icon("chevron") },
         ],
     });
     g.reload();

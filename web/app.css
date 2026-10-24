@@ -625,9 +625,6 @@ button.danger-fill:hover:not(:disabled) { background: var(--bad); filter: bright
 .two-line .sub { font-size: 12px; }
 .row-action { height: 26px; padding: 0 14px; font-size: 12px; border-radius: calc(13px * var(--rs, 1)); opacity: 0; transition: opacity .12s; }
 tr:hover .row-action, tr.sel .row-action, .row-action:focus-visible { opacity: 1; }
-.grid td.chev { color: var(--muted); text-align: right; }
-.grid td.chev .ico { display: inline-flex; }
-.grid tr:hover td.chev { color: var(--fg); }
 
 /* Folder tree */
 .tree { padding: 10px 8px; }
