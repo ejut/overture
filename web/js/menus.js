@@ -1,5 +1,6 @@
 import { api, qs } from "./api.js";
 import { copyText } from "./contextmenu.js";
+import { openEditDialog } from "./editdialog.js";
 import { openMatch } from "./match.js";
 import { session } from "./session.js";
 
@@ -37,6 +38,8 @@ export function trackMenu(track, { selection, toast, selectAll }) {
     const title = track.title || track.path.split("/").pop();
     return [
         many ? { heading: `${selection.size.toLocaleString()} songs selected` } : null,
+        session.canWrite ? { label: many ? `Edit ${selection.size.toLocaleString()} songs…` : "Edit…", hint: "E", onclick: () => openEditDialog(many ? selection.tracks : [track], { toast }) } : null,
+        "-",
         track.album_key ? { label: "Go to album", onclick: go(`#/album/${encodeURIComponent(track.album_key)}`) } : null,
         track.artist_key ? { label: "Go to artist", onclick: go(`#/albums?artist=${encodeURIComponent(track.artist_key)}`) } : null,
         { label: "Show in Directories", onclick: go(`#/directories?path=${encodeURIComponent(track.path.split("/").slice(0, -1).join("/"))}`) },

@@ -98,14 +98,13 @@ export function settingsView({ toast, groups: shown, title = "Settings" }) {
     function draw() {
         const groups = shown.filter((g) => items.some((s) => s.group === g));
         el.replaceChildren(
-            h("h1", { class: "page-title" }, title),
+            h("div", { class: "settings-head" }, h("h1", { class: "page-title" }, title), save),
             h(
                 "p",
                 { class: "muted lede" },
                 "Values changed here are saved in Overture's database and win over environment variables and .env. Reset returns a setting to its environment value or default.",
             ),
             ...groups.map((g) => h("section", { class: "panel" }, h("h3", {}, g), ...items.filter((s) => s.group === g).map(field))),
-            h("div", { class: "savebar" }, save),
         );
         save.disabled = Object.keys(edited).length === 0;
     }

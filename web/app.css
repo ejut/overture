@@ -337,8 +337,10 @@ aside.collapsed .aside-body, aside.collapsed .editor-tabs { opacity: 0; visibili
 .setting-control textarea { font: inherit; border: 1px solid var(--line); border-radius: calc(6px * var(--rs, 1)); padding: 6px 8px; color: inherit; resize: vertical; }
 .setting-control .source { font-size: 11.5px; text-align: right; }
 .setting-control button.link { text-decoration: none; }
-.savebar { position: sticky; bottom: 0; display: flex; justify-content: flex-end; padding: 12px 0; margin-top: 4px; background: linear-gradient(transparent, var(--bg) 40%); }
-.savebar button { height: 30px; padding: 0 18px; }
+/* the Save button stays in view at the top of the settings pages */
+.settings-head { position: sticky; top: 0; z-index: 4; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 0 10px; margin-bottom: 4px; background: var(--bg); }
+.settings-head .page-title { margin: 14px 0 4px; }
+.settings-head button { height: 30px; padding: 0 18px; flex: none; }
 @media (max-width: 800px) { .setting { flex-direction: column; gap: 8px; } .setting-control { width: 100%; max-width: none; align-items: stretch; } .panels { grid-template-columns: 1fr; } }
 
 /* iOS-style switch for yes/no settings */
@@ -710,7 +712,7 @@ button.dd-button[aria-expanded="true"] .dd-chevron svg { transform: rotate(-90de
   -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
 }
 .dd-item { display: flex; align-items: center; padding: 5px 10px 5px 26px; border-radius: calc(6px * var(--rs, 1)); cursor: pointer; white-space: nowrap; position: relative; }
-.dd-item.hot { background: var(--hover); }
+.dd-item.hot { background: var(--sel); }
 .dd-item.on { font-weight: 600; }
 .dd-item.on::before { content: ""; position: absolute; left: 9px; width: 9px; height: 5px; border-left: 2px solid var(--accent); border-bottom: 2px solid var(--accent); transform: rotate(-45deg) translateY(-2px); }
 .dd-item.off { opacity: .45; cursor: default; }
@@ -934,3 +936,28 @@ kbd { display: inline-block; min-width: 22px; padding: 2px 7px; border-radius: c
   ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--fg) 24%, transparent); border-radius: 5px; border: 2px solid transparent; background-clip: padding-box; }
   ::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--fg) 42%, transparent); background-clip: padding-box; }
 }
+
+/* ---- Edit dialog (js/editdialog.js): one row per song ---- */
+.modal-body.edit-modal { display: flex; flex-direction: column; padding: 0; overflow: hidden; min-height: 0; }
+.edit-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 4px 18px 10px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+.edit-columns { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.edit-chip { display: inline-flex; align-items: center; gap: 0; padding: 2px 10px; border-radius: 12px; background: var(--input); font-size: 12px; cursor: pointer; user-select: none; }
+.edit-chip input { position: absolute; opacity: 0; pointer-events: none; width: 0; height: 0; margin: 0; }
+.edit-chip.on { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--fg); font-weight: 600; }
+.edit-chip:focus-within { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent); }
+.edit-tools { display: flex; gap: 6px; }
+.edit-tools button { height: 26px; font-size: 12px; padding: 0 12px; }
+.edit-wrap { flex: 1; min-height: 0; overflow: auto; }
+.edit-table { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; }
+.edit-table th { position: sticky; top: 0; z-index: 2; padding: 8px 6px 8px 8px; text-align: left; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); background: var(--pop); border-bottom: 1px solid var(--line); }
+.edit-table td { padding: 2px 3px; border-bottom: 1px solid var(--line); }
+.edit-table td.edit-n, .edit-table th.edit-n { position: sticky; left: 0; z-index: 1; width: 44px; min-width: 44px; padding: 0 6px 0 18px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; background: var(--pop); }
+.edit-table th.edit-n { z-index: 3; }
+.edit-table tr.edit-all td { background: color-mix(in srgb, var(--fg) 5%, var(--pop)); }
+.edit-table tr.edit-all td.edit-n { font-weight: 700; color: var(--fg); }
+.edit-table input { width: 100%; height: 28px; background: transparent; border: 1px solid transparent; border-radius: calc(5px * var(--rs, 1)); padding: 0 6px; }
+.edit-table tbody tr:hover input { border-color: var(--line); }
+.edit-table input:focus { background: var(--bg); border-color: var(--accent); }
+.edit-table input.dirty { background: color-mix(in srgb, var(--accent) 16%, transparent); font-weight: 600; }
+.edit-error { padding: 8px 18px; }
+.edit-error:empty { display: none; }
