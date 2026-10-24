@@ -162,7 +162,9 @@ export function directoriesView({ path, sort, dir }, selection, toast) {
     const shown = () => (nodes.length === 1 && !nodes[0].own ? nodes[0].children : nodes);
 
     function draw() {
+        const top = tree.scrollTop; // redrawing must not send the tree back to the top
         tree.replaceChildren(...shown().flatMap((n) => row(n, 0)));
+        tree.scrollTop = top;
         tree.querySelector(".node.active")?.scrollIntoView({ block: "nearest" });
     }
 
