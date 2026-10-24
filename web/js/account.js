@@ -16,7 +16,6 @@ export function accountView({ toast, onSignOut }) {
                 "div",
                 { class: "acct-head" },
                 h("div", {}, h("div", { class: "acct-name" }, session.user.username), h("div", { class: "muted" }, "Signed in")),
-                h("span", { class: `role-pill r-${session.user.role}` }, session.user.role),
                 h("span", { class: "spacer" }),
                 session.authEnabled ? h("button", { onclick: onSignOut }, "Sign out") : null,
             ),
@@ -74,23 +73,10 @@ export function accountView({ toast, onSignOut }) {
         };
         const rows = users.map((u) => {
             const self = u.username === session.user.username;
-            const role = h(
-                "select",
-                {
-                    onchange: act(() =>
-                        api(`/users/${u.id}`, {
-                            method: "PATCH",
-                            body: { role: role.value },
-                        }),
-                    ),
-                },
-                ...["admin", "viewer"].map((r) => h("option", { value: r, selected: r === u.role }, r)),
-            );
             return h(
                 "tr",
                 {},
                 h("td", {}, h("span", { class: "acct-user" }, u.username, self ? h("span", { class: "you-pill" }, "you") : null)),
-                h("td", {}, role),
                 h(
                     "td",
                     { class: "acct-actions" },
@@ -134,13 +120,12 @@ export function accountView({ toast, onSignOut }) {
 
         const name = h("input", { autocomplete: "off", required: true });
         const pw = h("input", { type: "password", autocomplete: "new-password", required: true, minlength: "8" });
-        const role = h("select", {}, h("option", { value: "viewer" }, "viewer"), h("option", { value: "admin" }, "admin"));
         const err = h("div", { class: "err" });
         const add = h(
             "form",
             { class: "acct-form acct-add" },
             h("h3", {}, "Add a user"),
-            h("div", { class: "acct-fields" }, field("Username", name), field("Password (8+ characters)", pw), field("Role", role), h("button", { type: "submit", class: "primary" }, "Add user")),
+            h("div", { class: "acct-fields" }, field("Username", name), field("Password (8+ characters)", pw), h("button", { type: "submit", class: "primary" }, "Add user")),
             err,
         );
         add.addEventListener("submit", async (e) => {
@@ -149,7 +134,7 @@ export function accountView({ toast, onSignOut }) {
             try {
                 await api("/users", {
                     method: "POST",
-                    body: { username: name.value, password: pw.value, role: role.value },
+                    body: { username: name.value, password: pw.value },
                 });
                 render();
             } catch (ex) {
@@ -161,12 +146,12 @@ export function accountView({ toast, onSignOut }) {
             "section",
             { class: "panel acct" },
             h("h3", {}, "Users"),
-            h("p", { class: "muted acct-lede" }, "Viewers can browse the library. Admins can also edit, scan and manage users."),
+            h("p", { class: "muted acct-lede" }, "Everyone who can sign in can edit the library. Accounts keep other people on the network out."),
             h(
                 "table",
                 { class: "grid acct-table" },
-                h("colgroup", {}, h("col"), h("col", { style: "width:150px" }), h("col", { style: "width:230px" })),
-                h("thead", {}, h("tr", {}, h("th", {}, "User"), h("th", {}, "Role"), h("th", { class: "num" }, ""))),
+                h("colgroup", {}, h("col"), h("col", { style: "width:230px" })),
+                h("thead", {}, h("tr", {}, h("th", {}, "User"), h("th", { class: "num" }, ""))),
                 h("tbody", {}, ...rows),
             ),
             add,

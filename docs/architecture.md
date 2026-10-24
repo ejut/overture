@@ -145,18 +145,18 @@ Migrations: batch mode rebuilds a table and drops its triggers, so `0002` uses p
 ## Authentication
 
 Local accounts, on by default (`OVERTURE_AUTH_ENABLED=false` hands control to a reverse proxy or
-a trusted network; the server then logs a warning and treats everyone as an administrator).
+a trusted network; the server then logs a warning and lets everyone in).
 
 - **Users** (`users` table): case-folded username, scrypt-hashed password (stdlib, no extra
-  dependency; parameters are stored per hash so they can be raised later), role `admin` or `viewer`.
+  dependency; parameters are stored per hash so they can be raised later), every user has full access.
   Passwords: 8 to 256 characters, not equal to the username.
 - **Sessions**: a random 256-bit token in an `HttpOnly`, `SameSite=Lax` cookie (`Secure` over HTTPS);
   only its SHA-256 is stored, so a leaked database cannot be replayed. Expiry slides (30 days by
-  default, `OVERTURE_SESSION_DAYS`). Logout, a password change (other sessions only) and an admin's
+  default, `OVERTURE_SESSION_DAYS`). Logout, a password change (other sessions only) and a
   password reset or user deletion revoke sessions.
-- **Roles**: every `/api` route except `/api/health` and `/api/auth/*` needs a session. Reads work
-  for both roles; anything that writes (stage, apply, undo, discard, scan, cancel, Navidrome calls,
-  user management) needs `admin`. The last administrator cannot be demoted or deleted.
+- **Access**: every `/api` route except `/api/health` and `/api/auth/*` needs a session. There are no
+  roles: a signed-in user can do everything, including user management. The only user cannot be
+  deleted, and nobody can delete themselves.
 - **CSRF**: besides `SameSite=Lax`, state-changing requests must carry an `X-Overture-Client`
   header, which a cross-site page cannot add without a CORS preflight (never granted). This includes
   the public `setup`, `login` and `logout` routes, so another website cannot sign a visitor in or out.
@@ -165,10 +165,10 @@ a trusted network; the server then logs a warning and treats everyone as an admi
   address for the same time; unknown usernames cost the same time as wrong passwords and return the same
   error. The counters are in memory, so they reset on restart.
 - **First run**: with no users, the server prints a one-time *setup code* in its log; the UI's
-  setup screen needs it to create the first administrator, so a stranger reaching a fresh instance
+  setup screen needs it to create the first account, so a stranger reaching a fresh instance
   cannot claim it. Alternatives: `OVERTURE_ADMIN_USER`/`OVERTURE_ADMIN_PASSWORD`, or the CLI.
 - **CLI** (works while the server is down, and is the recovery path for a lost admin password):
-  `overture user list | add NAME [--admin] | passwd NAME | delete NAME` (`--password-stdin` for scripts).
+  `overture user list | add NAME | passwd NAME | delete NAME` (`--password-stdin` for scripts).
 - **Headers**: `Cache-Control: no-store` on API responses (artwork sets its own policy), `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin` and a CSP restricting
   everything to the same origin.
 

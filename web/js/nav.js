@@ -1,7 +1,7 @@
 import { h } from "./dom.js";
 import { icon } from "./icons.js";
 
-/** Sidebar structure: plain links and expandable categories. `admin` items are hidden from viewers. */
+/** Sidebar structure: plain links and expandable categories. `admin` items only show while signed in. */
 export const NAV = [
     { key: "overview", label: "Overview" },
     {

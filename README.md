@@ -29,7 +29,7 @@ any page of any sort order loads in a few milliseconds.
   matches for albums that have no release id yet, for you to accept in bulk.
 - **Stays in sync:** a filesystem watcher keeps the index current when other tools change files;
   moved and renamed files keep their identity (and any staged edits).
-- **Accounts:** local users with admin and viewer roles, first-run setup code, CSRF and brute-force
+- **Accounts:** local users (everyone who can sign in can edit), first-run setup code, CSRF and brute-force
   protection.
 
 Every edit, whatever its source, is reviewed as a changeset before anything is written, and the audit turns
@@ -77,7 +77,7 @@ defaults is in [`src/overture/config.py`](src/overture/config.py) and [`.env.exa
 | `LIBRARY_ROOTS` | `/music` | Comma-separated music directories |
 | `DATA_DIR` | `data` | Database, artwork and thumbnail cache |
 | `READ_ONLY` | `false` | Refuse every write |
-| `ADMIN_USER` / `ADMIN_PASSWORD` | unset | Create this administrator on first start (otherwise the server log prints a one-time setup code) |
+| `ADMIN_USER` / `ADMIN_PASSWORD` | unset | Create this user on first start (otherwise the server log prints a one-time setup code) |
 | `AUTH_ENABLED` | `true` | Turn off only behind a proxy that authenticates |
 | `BACKUP_DIR` / `BACKUP_KEEP_DAYS` | unset / `30` | Keep a copy of each file before it is rewritten |
 | `NAVIDROME_URL`, `_USER`, `_PASSWORD` | unset | Ask Navidrome to rescan after writes |
@@ -90,7 +90,7 @@ defaults is in [`src/overture/config.py`](src/overture/config.py) and [`.env.exa
 ```sh
 overture serve --port 8000          # run the web server (or: uvicorn overture.main:app)
 overture scan [--full]              # index the library (--full re-reads every file)
-overture user add NAME --admin      # also: list, passwd, delete (works while the server is down)
+overture user add NAME              # also: list, passwd, delete (works while the server is down)
 overture backup list|restore|prune  # pre-write backups
 ```
 

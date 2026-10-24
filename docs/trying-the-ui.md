@@ -18,7 +18,7 @@ If `.venv` is missing: `pyenv install -s && python -m venv .venv`, then the two 
 scripts/demo.sh
 ```
 
-Open <http://localhost:8000/> and sign in as **demo** / **demo-password** (an administrator;
+Open <http://localhost:8000/> and sign in as **demo** / **demo-password** (the only account;
 the script creates it through `OVERTURE_ADMIN_USER`/`OVERTURE_ADMIN_PASSWORD`).
 
 The script creates 14 tagged FLAC and MP3 files (Radiohead, Björk, Miles Davis) under
@@ -62,9 +62,8 @@ Pages are in the sidebar on the left: Overview, then the categories Library (Art
 
    Applying now marks that file as a conflict and leaves it untouched. Within a few seconds the
    filesystem watcher also updates the index with the outside edit.
-7. **Accounts:** open Settings → Accounts, add a *viewer*, sign out and sign in as them: they can
-   browse and search but the edit panel, Apply and Undo are gone (and the API refuses
-   them with 403). Changing a password signs that user out everywhere else.
+7. **Accounts:** open Settings → Accounts, add a user, sign out and sign in as them: they can
+   edit like anyone else. Changing a password signs that user out everywhere else.
 8. **Moves:** rename an album folder in Finder, then look at Tracks. The tracks keep their
    identity, and any staged changeset follows them.
 9. **Overview:** the landing page shows totals, formats, decades, top genres and what is missing.
@@ -84,10 +83,10 @@ Pages are in the sidebar on the left: Overview, then the categories Library (Art
     release state, open audit findings about it and its tracks. *Edit tags* opens its tracks in the editor.
 15. **Artists:** the Artists tab lists main artists (album artist, else first track artist) with album and
     track counts; a row opens that artist's albums.
-16. **Status:** (administrators) library folders and counts, the last scan and last full rescan, watcher,
+16. **Status:** library folders and counts, the last scan and last full rescan, watcher,
     safety, MusicBrainz and Navidrome settings. *Scan* and *Full rescan* live here; run a full rescan after
     an upgrade that records new information (it re-reads every file).
-17. **Settings:** (administrators) change library folders, watching, safety (read-only, backups, sign-in
+17. **Settings:** change library folders, watching, safety (read-only, backups, sign-in
     length), MusicBrainz and Navidrome without editing `.env`. Saved values win over the environment;
     *Reset* goes back to it. Settings marked "applies after a restart" are read at startup only.
 18. **Duplicates:** Audit → *Duplicate tracks* → *Compare…* shows the copies side by side (format, size,
@@ -114,9 +113,9 @@ settings (`OVERTURE_NAVIDROME_*`) are optional and not needed for the UI; see
 `navidrome-setup.md`.
 
 Authentication is on. On the first start with no users the server log prints a one-time
-**setup code**; open the UI and use it to create the administrator. Or skip that screen by setting
-`OVERTURE_ADMIN_USER` and `OVERTURE_ADMIN_PASSWORD`, or run `overture user add NAME --admin`.
-See `architecture.md` (Authentication) for roles and the security model.
+**setup code**; open the UI and use it to create your account. Or skip that screen by setting
+`OVERTURE_ADMIN_USER` and `OVERTURE_ADMIN_PASSWORD`, or run `overture user add NAME`.
+See `architecture.md` (Authentication) for the security model.
 
 ## Troubleshooting
 

@@ -19,7 +19,7 @@ that process.
   picked up in 2 s with `OVERTURE_WATCH_POLL_SECONDS=2`). Edits made *through* Overture are unaffected.
   On a Linux host with a local disk this is not needed.
 - Port 8000 busy? Change the left side of `ports:` (for example `"8765:8000"`).
-- Create the administrator with `OVERTURE_ADMIN_USER` / `OVERTURE_ADMIN_PASSWORD` in `.env` (or read the
+- Create your account with `OVERTURE_ADMIN_USER` / `OVERTURE_ADMIN_PASSWORD` in `.env` (or read the
   one-time setup code from `docker compose logs overture` on first start).
 - Give Navidrome and Overture credentials to each other only if you want rescans:
   see [navidrome-setup.md](navidrome-setup.md).
@@ -64,7 +64,7 @@ location / {
 ### Authentication at the proxy
 
 If you already put Authelia, Authentik or similar in front, you can set `OVERTURE_AUTH_ENABLED=false`.
-Everyone who can reach the port is then an administrator, so make sure **only** the proxy can reach it
+Everyone who can reach the port is then trusted with full access, so make sure **only** the proxy can reach it
 (bind to the Docker network, firewall the port). Overture logs a warning at startup in this mode.
 
 ## systemd (without Docker)
