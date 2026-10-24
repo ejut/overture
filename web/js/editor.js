@@ -49,25 +49,15 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
     }
     window.addEventListener("overture:toggle-editor", () => setFolded(!folded));
 
-    // Every state of the panel gets the hide arrow on top; folded, the whole panel is gone and a button in the list's bar brings it back.
+    // The panel is hidden and shown with the button in the list's bar; hidden, it is gone entirely.
     function show(tabs, ...kids) {
-        const toggle = h(
-            "button",
-            {
-                class: "aside-toggle",
-                title: "Hide the edit panel",
-                "aria-label": "Hide the edit panel",
-                onclick: () => setFolded(!folded),
-            },
-            "»",
-        );
         el.classList.toggle("collapsed", folded);
-        // the fold arrow sits left of the tabs; folded, the tabs and the body are only faded out and clipped, so the panel can slide
+        // folded, the tabs and the body are only faded out and clipped, so the panel can slide
         el.replaceChildren(
             h(
                 "div",
                 { class: "aside-inner" },
-                h("div", { class: "aside-top" }, toggle, tabs ? h("div", { class: "segmented editor-tabs", role: "tablist" }, ...tabs) : null),
+                h("div", { class: "aside-top" }, tabs ? h("div", { class: "segmented editor-tabs", role: "tablist" }, ...tabs) : null),
                 h("div", { class: "aside-body" }, ...kids),
             ),
         );

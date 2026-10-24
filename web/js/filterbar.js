@@ -73,7 +73,7 @@ export function withFilters(params, filters = readFilters()) {
  * the list as you type: `onFind` reloads it), a Filter button (icon only) and a gear (row spacing) on the right. The drop-down offers tags a track can lack and the audit's checks;
  * Each tick takes effect at once: the choice is written to the hash and the list reloads in place.
  */
-export function filterBar({ title, onFind, editor = false }) {
+export function filterBar({ title, onFind, editor = false, filter = true }) {
     let active = readFilters();
     let choices = null;
     let draft = null;
@@ -161,14 +161,15 @@ export function filterBar({ title, onFind, editor = false }) {
     const outsideView = (e) => !viewPanel.parentElement.contains(e.target) && closeView();
     const escapeView = (e) => e.key === "Escape" && (e.stopPropagation(), closeView());
 
+    const titleEl = h("strong", {}, title);
     const bar = h(
         "div",
         { class: "filterbar" },
-        h("strong", {}, title),
-        clearable(findBox),
-        pillBox,
+        titleEl,
+        filter ? clearable(findBox) : null,
+        filter ? pillBox : null,
         h("span", { class: "spacer" }),
-        h("div", { class: "filter-anchor" }, button, panel),
+        filter ? h("div", { class: "filter-anchor" }, button, panel) : null,
         h("div", { class: "filter-anchor" }, gear, viewPanel),
         editor ? editorToggleButton() : null,
     );
@@ -319,6 +320,8 @@ export function filterBar({ title, onFind, editor = false }) {
 
     return {
         el: bar,
+        /** Replace the title (text or elements), e.g. once the album it names is known. */
+        setTitle: (next) => titleEl.replaceChildren(...[next].flat()),
         destroy: () => {
             clearTimeout(findTimer);
             close();

@@ -9,6 +9,7 @@ import { loadRoots, relativePath } from "./roots.js";
 
 export function albumsView(toast) {
     const g = grid({
+        layoutKey: "albums",
         rowHeight: 56,
         empty: isFiltered() ? "No albums match the filter." : "No albums yet.",
         onError: (err) => toast(err.message, true),
@@ -23,7 +24,7 @@ export function albumsView(toast) {
         columns: [
             {
                 label: "",
-                width: "64px",
+                width: 64,
                 cell: (a) =>
                     a.cover
                         ? h("img", {
@@ -36,14 +37,14 @@ export function albumsView(toast) {
             },
             {
                 label: "Album",
-                width: "46%",
+                width: 380,
                 cell: (a) => h("div", { class: "two-line" }, h("div", { class: "main" }, a.album || "(no album)"), h("div", { class: "sub muted" }, a.album_artist || "")),
             },
-            { label: "Tracks", width: "72px", cls: "num", cell: (a) => a.track_count },
-            { label: "Folder", cls: "muted", cell: (a) => relativePath(a.folder) },
+            { label: "Tracks", width: 80, cls: "num", cell: (a) => a.track_count },
+            { label: "Folder", width: 340, cls: "muted", cell: (a) => relativePath(a.folder) },
             {
                 label: "",
-                width: "104px",
+                width: 110,
                 cell: (a) =>
                     session.canWrite
                         ? h(

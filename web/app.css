@@ -171,6 +171,10 @@ body.viewer .needs-admin { display: none !important; }
 
 .album { padding: 10px 24px 32px; }
 .album > * { max-width: 1100px; }
+.album > .album-tracks { max-width: none; }
+.album-tracks .list { overflow: visible; flex: none; }
+.bar-trail a { color: var(--muted); text-decoration: none; font-weight: 600; }
+.bar-trail a:hover { color: var(--fg); }
 .crumb { display: inline-block; margin-bottom: 10px; color: var(--accent); text-decoration: none; font-size: 13px; }
 .crumb:hover { text-decoration: underline; }
 .album-hero { display: flex; gap: 24px; align-items: flex-end; margin-bottom: 18px; }

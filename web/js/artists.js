@@ -8,6 +8,7 @@ import { icon } from "./icons.js";
 /** Main artists with album and track counts; a row opens that artist's albums. */
 export function artistsView(toast) {
     const g = grid({
+        layoutKey: "artists",
         rowHeight: 40,
         empty: isFiltered() ? "No artists match the filter." : "No artists yet.",
         onError: (err) => toast(err.message, true),
@@ -22,12 +23,12 @@ export function artistsView(toast) {
         columns: [
             {
                 label: "Artist",
-                width: "60%",
+                width: 420,
                 cell: (a) => h("span", { class: "main" }, a.artist || "(no artist)"),
             },
-            { label: "Albums", width: "90px", cls: "num", cell: (a) => a.album_count },
-            { label: "Tracks", width: "90px", cls: "num", cell: (a) => a.track_count },
-            { label: "", width: "36px", cls: "chev", cell: () => icon("chevron") },
+            { label: "Albums", width: 100, cls: "num", cell: (a) => a.album_count },
+            { label: "Tracks", width: 100, cls: "num", cell: (a) => a.track_count },
+            { label: "", width: 48, cls: "chev", cell: () => icon("chevron") },
         ],
     });
     g.reload();

@@ -1,8 +1,8 @@
 import { api, qs } from "./api.js";
 import { h } from "./dom.js";
-import { editorToggleButton } from "./editortoggle.js";
+import { filterBar } from "./filterbar.js";
 import { openMatch } from "./match.js";
-import { formatLength, rangeBetween, trackLabel } from "./logic.js";
+import { tracksView } from "./tracks.js";
 import { session } from "./session.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -33,25 +33,10 @@ const releaseLink = (id) => (UUID.test(id) ? h("a", { href: `https://musicbrainz
  */
 export function albumView(albumKey, { toast, selection }) {
     const el = h("div", { class: "list album" });
-    let tracks = []; // this album's rows, in track order
-    let anchor = null;
-    const rows = new Map(); // track id -> <tr>
-    const paintSelection = () =>
-        rows.forEach((tr, id) =>
-            tr.classList.toggle(
-                "sel",
-                selection.tracks.some((t) => t.id === id),
-            ),
-        );
-    const off = selection.on(paintSelection);
-
-    function pick(index, e) {
-        const track = tracks[index];
-        if (e.shiftKey && anchor != null) selection.replace(rangeBetween(anchor, index).map((i) => tracks[i]));
-        else if (e.metaKey || e.ctrlKey) selection.toggle(track);
-        else selection.replace([track]);
-        anchor = index;
-    }
+    const bar = filterBar({ title: h("span", { class: "bar-trail" }, h("a", { href: "#/albums" }, "Albums")), filter: false, editor: true });
+    const root = h("div", { class: "pane" }, bar.el, el);
+    let tracks = []; // this album's rows, in track order (for selecting the whole album)
+    let inner = null; // the track table
 
     const section = (title, ...body) => h("section", { class: "panel" }, h("h3", {}, title), ...body);
     const kv = (rows) => h("table", { class: "kv" }, ...rows.filter(Boolean).map(([k, v]) => h("tr", {}, h("th", {}, k), h("td", {}, v))));
@@ -115,38 +100,11 @@ export function albumView(albumKey, { toast, selection }) {
         );
     }
 
-    function trackTable(a) {
-        const showArtist = tracks.some((t) => t.artist !== a.album_artist);
-        return h(
-            "section",
-            { class: "album-tracks" },
-            h(
-                "table",
-                { class: "grid plain" },
-                h(
-                    "thead",
-                    {},
-                    h("tr", {}, h("th", { class: "num" }, "Track"), h("th", {}, "Title"), showArtist ? h("th", {}, "Artist") : null, h("th", { class: "num" }, "Length"), h("th", {}, "File")),
-                ),
-                h(
-                    "tbody",
-                    {},
-                    ...tracks.map((t, i) => {
-                        const tr = h(
-                            "tr",
-                            { class: "clickable", title: "Select to edit (Shift: range, Ctrl/⌘: add)", onclick: (e) => pick(i, e) },
-                            h("td", { class: "num" }, trackLabel(t)),
-                            h("td", {}, t.title || "(no title)"),
-                            showArtist ? h("td", {}, t.artist) : null,
-                            h("td", { class: "num" }, formatLength(t.length_s)),
-                            h("td", { class: "muted" }, t.path.split("/").pop()),
-                        );
-                        rows.set(t.id, tr);
-                        return tr;
-                    }),
-                ),
-            ),
-        );
+    /** The songs of the album as the same table as the song list (resizable, reorderable columns). */
+    function trackTable() {
+        inner?.destroy();
+        inner = tracksView({ albumKey, layoutKey: "album", route: "album", exclude: ["album", "path", "filename"], leading: ["track"], sortable: false, sort: "track" }, selection, toast);
+        return h("section", { class: "album-tracks" }, inner.el);
     }
 
     async function load({ first = false } = {}) {
@@ -154,13 +112,12 @@ export function albumView(albumKey, { toast, selection }) {
         try {
             const [a, fresh] = await Promise.all([api(`/album${qs({ album_key: albumKey })}`), allTracks()]);
             tracks = fresh;
-            rows.clear();
+            bar.setTitle(h("span", { class: "bar-trail" }, h("a", { href: "#/albums" }, "Albums"), " – ", a.album || "(no album)"));
             const cover = a.cover ? h("img", { class: "cover-img big", alt: "", src: `/api/albums/art${qs({ album_key: a.album_key, size: 256 })}` }) : h("div", { class: "cover-img big none" }, "♪");
             const facts = [`${a.track_count} track${a.track_count === 1 ? "" : "s"}`, a.total_length_s ? fmtTotal(a.total_length_s) : null, a.years.join(", ") || null, fmtBytes(a.total_size)]
                 .filter(Boolean)
                 .join(" · ");
             el.replaceChildren(
-                h("a", { class: "crumb", href: "#/albums" }, "‹ Albums"),
                 h(
                     "div",
                     { class: "album-hero" },
@@ -179,11 +136,10 @@ export function albumView(albumKey, { toast, selection }) {
                                 ? h("button", { class: "primary", title: "Select every track to edit them together", onclick: () => selection.replace(tracks) }, "Select all tracks")
                                 : null,
                             session.canWrite ? h("button", { onclick: () => openMatch(a.album_key, { toast }) }, "Match on MusicBrainz…") : null,
-                            editorToggleButton(),
                         ),
                     ),
                 ),
-                trackTable(a),
+                trackTable(),
                 h(
                     "div",
                     { class: "panels album-info" },
@@ -208,16 +164,15 @@ export function albumView(albumKey, { toast, selection }) {
             );
             el.scrollTop = scroll;
             if (first && session.canWrite) selection.replace(tracks); // the editor opens on the whole album
-            paintSelection();
         } catch (err) {
             toast(err.message, true);
-            el.replaceChildren(h("div", { class: "empty" }, err.message), h("button", { onclick: () => (location.hash = "#/albums") }, "← Albums"));
+            el.replaceChildren(h("div", { class: "empty" }, err.message));
         }
     }
 
     load({ first: true });
     return {
-        el,
+        el: root,
         reload: load,
         selectAll: () => selection.replace(tracks), // Cmd/Ctrl+A on the album page (Esc, handled globally, clears it)
         // Edits were written to the files: follow the album if its identity changed, else redraw.
@@ -227,6 +182,9 @@ export function albumView(albumKey, { toast, selection }) {
             if (moved.length === tracks.length && keys.size === 1) location.hash = `#/album/${encodeURIComponent([...keys][0])}`;
             else load();
         },
-        destroy: off,
+        destroy: () => {
+            inner?.destroy();
+            bar.destroy();
+        },
     };
 }

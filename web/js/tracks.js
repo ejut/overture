@@ -13,9 +13,14 @@ function link(text, href, title) {
 }
 
 /** Track table for the whole library, one album, or search results. */
-export function tracksView({ albumKey, q, ids, selectId, folder: inFolder, route = "tracks", layoutKey = "tracks", exclude = [], sort = "path", dir = "asc" }, selection, toast) {
+export function tracksView(
+    { albumKey, q, ids, selectId, folder: inFolder, route = "tracks", layoutKey = "tracks", exclude = [], leading = [], sortable = true, sort = "path", dir = "asc" },
+    selection,
+    toast,
+) {
     let anchor = null;
 
+    const rank = (c) => (leading.includes(c.id) ? leading.indexOf(c.id) : leading.length); // `leading` columns come first
     const MAX_SELECT_ALL = 20000;
     const g = grid({
         layoutKey,
@@ -28,20 +33,21 @@ export function tracksView({ albumKey, q, ids, selectId, folder: inFolder, route
             },
         },
         // Search results are ranked by relevance, so only the plain listing can be re-sorted.
-        sort: q ? undefined : { key: sort, dir },
-        onSort: q
-            ? undefined
-            : (key, d) => {
-                  // Re-sort in place: no page rebuild, so nothing blinks and the scroll position stays.
-                  sort = key;
-                  dir = d;
-                  const params = new URLSearchParams(location.hash.split("?")[1] ?? "");
-                  params.set("sort", key);
-                  params.set("dir", d);
-                  history.replaceState(null, "", `#/${route}?${params}`);
-                  g.setSort({ key, dir: d });
-                  g.reload(true);
-              },
+        sort: q || !sortable ? undefined : { key: sort, dir },
+        onSort:
+            q || !sortable
+                ? undefined
+                : (key, d) => {
+                      // Re-sort in place: no page rebuild, so nothing blinks and the scroll position stays.
+                      sort = key;
+                      dir = d;
+                      const params = new URLSearchParams(location.hash.split("?")[1] ?? "");
+                      params.set("sort", key);
+                      params.set("dir", d);
+                      history.replaceState(null, "", `#/${route}?${params}`);
+                      g.setSort({ key, dir: d });
+                      g.reload(true);
+                  },
         empty: isFiltered() ? "No tracks match the filter." : q ? "No matches." : inFolder ? "No tracks in this folder." : "No tracks yet. Press Scan to index the library.",
         isSelected: (t) => selection.has(t),
         onError: (err) => toast(err.message, true),
@@ -105,7 +111,7 @@ export function tracksView({ albumKey, q, ids, selectId, folder: inFolder, route
             {
                 id: "track",
                 label: "Track",
-                width: 56,
+                width: 68,
                 cls: "num",
                 sort: "track",
                 cell: trackLabel,
@@ -157,7 +163,9 @@ export function tracksView({ albumKey, q, ids, selectId, folder: inFolder, route
                 cls: "muted",
                 cell: (t) => extension(t.path),
             },
-        ].filter((c) => !exclude.includes(c.id)),
+        ]
+            .filter((c) => !exclude.includes(c.id))
+            .sort((a, b) => rank(a) - rank(b)),
     });
 
     // Keyboard: arrows move the selection (Shift extends it), Space toggles the current row.

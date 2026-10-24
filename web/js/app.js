@@ -232,7 +232,7 @@ function route() {
         main.replaceChildren(view.el);
     } else if (name === "album") {
         view = albumView(decodeURIComponent(id ?? ""), { toast, selection });
-        main.replaceChildren(h("div", { class: "pane" }, view.el), editor.el);
+        main.replaceChildren(view.el, editor.el);
     } else if (name === "albums") {
         view = params.get("artist") ? artistView(toast, params.get("artist")) : albumsView(toast);
         main.replaceChildren(view.el);
