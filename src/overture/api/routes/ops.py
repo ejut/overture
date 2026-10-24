@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import Engine
 
-from overture.api.deps import current_user, engine_dep, require_admin, settings_dep
+from overture.api.deps import current_user, engine_dep, settings_dep
 from overture.api.schemas import ChangesetOut
 from overture.changes import engine as changes
 from overture.config import Settings
@@ -32,9 +32,7 @@ def operations() -> dict[str, str]:
     return {name: title for name, (title, _) in ops.OPERATIONS.items()}
 
 
-@router.post(
-    "/{name}", response_model=OpOut, status_code=201, dependencies=[Depends(require_admin)]
-)
+@router.post("/{name}", response_model=OpOut, status_code=201)
 def run(
     name: str,
     body: OpIn,

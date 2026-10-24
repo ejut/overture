@@ -116,7 +116,9 @@ class User(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     username: Mapped[str] = mapped_column(String, unique=True)  # case-folded
     password_hash: Mapped[str] = mapped_column(String)
-    role: Mapped[str] = mapped_column(String, default="viewer")  # admin|viewer
+    role: Mapped[str] = mapped_column(
+        String, default="admin"
+    )  # legacy: no longer used, every user has full access
     created_at: Mapped[datetime] = mapped_column(default=_now)
 
 

@@ -33,9 +33,9 @@ def current_user(
     engine: Engine = Depends(engine_dep),
     settings: Settings = Depends(settings_dep),
 ) -> auth.AuthUser:
-    """The signed-in user, or 401. With authentication disabled everyone is a local admin."""
+    """The signed-in user, or 401. With authentication disabled nobody has to sign in."""
     if not settings.auth_enabled:
-        return auth.LOCAL_ADMIN
+        return auth.LOCAL_USER
     token = request.cookies.get(auth.COOKIE)
     user = auth.user_for_token(engine, token, settings.session_days) if token else None
     if user is None:
@@ -52,12 +52,6 @@ def require_client_header(request: Request) -> None:
     authenticated writes, so another website cannot sign a visitor in or out."""
     if CSRF_HEADER not in request.headers:
         raise HTTPException(403, f"missing {CSRF_HEADER} header")
-
-
-def require_admin(user: auth.AuthUser = Depends(current_user)) -> auth.AuthUser:
-    if not user.is_admin:
-        raise HTTPException(403, "administrator access required")
-    return user
 
 
 def musicbrainz_dep(

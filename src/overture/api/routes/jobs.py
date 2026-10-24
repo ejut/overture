@@ -2,14 +2,14 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from sqlalchemy import Engine
 
-from overture.api.deps import current_user, engine_dep, require_admin
+from overture.api.deps import current_user, engine_dep
 from overture.api.schemas import JobOut
 from overture.jobs import progress, queue
 
 router = APIRouter(prefix="/jobs", tags=["jobs"], dependencies=[Depends(current_user)])
 
 
-@router.post("/scan", dependencies=[Depends(require_admin)], response_model=JobOut, status_code=202)
+@router.post("/scan", response_model=JobOut, status_code=202)
 def start_scan(
     full: bool = Query(False, description="re-read every file, even unchanged ones"),
     engine: Engine = Depends(engine_dep),
@@ -42,7 +42,7 @@ def get_job(job_id: int, engine: Engine = Depends(engine_dep)) -> JobOut:
     return JobOut(**job)
 
 
-@router.post("/{job_id}/cancel", dependencies=[Depends(require_admin)], response_model=JobOut)
+@router.post("/{job_id}/cancel", response_model=JobOut)
 def cancel_job(job_id: int, engine: Engine = Depends(engine_dep)) -> JobOut:
     """Cancel a queued job now, or ask a running one to stop at its next progress report."""
     job = queue.cancel(engine, job_id)

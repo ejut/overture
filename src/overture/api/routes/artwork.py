@@ -6,7 +6,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from overture.api.deps import current_user, require_admin, session_dep
+from overture.api.deps import current_user, session_dep
 from overture.artwork import thumbs
 from overture.artwork.store import MAX_BYTES, ArtworkError, get_store, normalize
 from overture.db.tables import Track
@@ -117,9 +117,7 @@ def artwork(sha: str, size: Size = None) -> Response:
     return _image(sha, data, size, cache="private, max-age=31536000, immutable")
 
 
-@router.post(
-    "/artwork", response_model=UploadOut, status_code=201, dependencies=[Depends(require_admin)]
-)
+@router.post("/artwork", response_model=UploadOut, status_code=201)
 async def upload(
     request: Request,
     max_px: int | None = Query(None, ge=64, le=10000, description="shrink to fit this many pixels"),

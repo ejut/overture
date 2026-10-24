@@ -15,7 +15,6 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 class UserOut(BaseModel):
     id: int
     username: str
-    role: str
 
 
 class AuthStatus(BaseModel):
@@ -39,7 +38,7 @@ class PasswordIn(BaseModel):
 
 
 def _out(user: auth.AuthUser) -> UserOut:
-    return UserOut(id=user.id, username=user.username, role=user.role)
+    return UserOut(id=user.id, username=user.username)
 
 
 def _client(request: Request) -> str:
@@ -72,7 +71,7 @@ def status(
 ) -> AuthStatus:
     """Public: lets the UI decide between setup, login and the app."""
     if not settings.auth_enabled:
-        return AuthStatus(auth_enabled=False, setup_required=False, user=_out(auth.LOCAL_ADMIN))
+        return AuthStatus(auth_enabled=False, setup_required=False, user=_out(auth.LOCAL_USER))
     token = request.cookies.get(auth.COOKIE)
     user = auth.user_for_token(engine, token, settings.session_days) if token else None
     return AuthStatus(
@@ -92,14 +91,14 @@ def setup(
     engine: Engine = Depends(engine_dep),
     settings: Settings = Depends(settings_dep),
 ) -> UserOut:
-    """Create the first administrator. Needs the one-time code printed in the server log."""
+    """Create the first user. Needs the one-time code printed in the server log."""
     code: str | None = getattr(request.app.state, "setup_code", None)
     if not settings.auth_enabled or auth.has_users(engine) or code is None:
         raise HTTPException(409, "setup is already complete")
     if not hmac.compare_digest(body.setup_code.strip(), code):
         raise HTTPException(403, "wrong setup code (see the server log)")
     try:
-        user = auth.create_first_admin(engine, body.username, body.password)
+        user = auth.create_first_user(engine, body.username, body.password)
     except (auth.AuthError, passwords.WeakPasswordError) as exc:
         raise HTTPException(422, str(exc)) from exc
     request.app.state.setup_code = None

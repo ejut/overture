@@ -217,6 +217,7 @@ export function albumView(albumKey, { toast, selection }) {
     return {
         el,
         reload: load,
+        selectAll: () => selection.replace(tracks), // Cmd/Ctrl+A on the album page (Esc, handled globally, clears it)
         // Edits were written to the files: follow the album if its identity changed, else redraw.
         repaint() {
             const moved = tracks.filter((t) => t.album_key !== albumKey);

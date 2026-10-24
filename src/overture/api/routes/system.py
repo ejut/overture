@@ -8,12 +8,12 @@ from pydantic import BaseModel
 from sqlalchemy import Engine, func, select, text
 from sqlalchemy.orm import Session
 
-from overture.api.deps import engine_dep, require_admin, settings_dep
+from overture.api.deps import current_user, engine_dep, settings_dep
 from overture.config import Settings
 from overture.db.tables import Job, Track
 from overture.integrations.navidrome import NavidromeClient
 
-router = APIRouter(tags=["system"], dependencies=[Depends(require_admin)])
+router = APIRouter(tags=["system"], dependencies=[Depends(current_user)])
 
 
 class RootStatus(BaseModel):

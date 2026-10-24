@@ -55,13 +55,13 @@ def _prepare_auth(app: FastAPI) -> None:
         log.warning("authentication is DISABLED: anyone who can reach this port can edit files")
         return
     engine = get_engine()
-    if security_auth.bootstrap_admin(engine, settings):
-        log.warning("created administrator %r from OVERTURE_ADMIN_USER", settings.admin_user)
+    if security_auth.bootstrap_user(engine, settings):
+        log.warning("created user %r from OVERTURE_ADMIN_USER", settings.admin_user)
     if not security_auth.has_users(engine):
         app.state.setup_code = security_auth.make_setup_code()
         log.warning(
-            "no users yet. Open the web UI and create the administrator with setup code: %s "
-            "(or run `overture user add NAME --admin`)",
+            "no users yet. Open the web UI and create your account with setup code: %s "
+            "(or run `overture user add NAME`)",
             app.state.setup_code,
         )
 

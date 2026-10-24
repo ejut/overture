@@ -11,7 +11,6 @@ from overture.api.deps import (
     current_user,
     engine_dep,
     musicbrainz_dep,
-    require_admin,
     session_dep,
     settings_dep,
 )
@@ -146,9 +145,7 @@ def candidates(
     ]
 
 
-@router.post(
-    "/stage", response_model=StageOut, status_code=201, dependencies=[Depends(require_admin)]
-)
+@router.post("/stage", response_model=StageOut, status_code=201)
 def stage(
     body: StageIn,
     engine: Engine = Depends(engine_dep),
@@ -190,7 +187,7 @@ class CoverOut(BaseModel):
 _MBID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 
 
-@router.post("/cover", response_model=CoverOut, dependencies=[Depends(require_admin)])
+@router.post("/cover", response_model=CoverOut)
 def fetch_cover(
     release_id: str,
     max_px: int = Query(1000, ge=64, le=3000),
@@ -345,9 +342,7 @@ class AcceptIn(BaseModel):
     cover: bool = False  # also download each release's front cover and put it on the album
 
 
-@router.post(
-    "/suggest", response_model=JobOut, status_code=202, dependencies=[Depends(require_admin)]
-)
+@router.post("/suggest", response_model=JobOut, status_code=202)
 def suggest(
     engine: Engine = Depends(engine_dep), settings: Settings = Depends(settings_dep)
 ) -> JobOut:
@@ -439,7 +434,7 @@ def unmatched(
     )
 
 
-@router.post("/suggestions/reject", status_code=204, dependencies=[Depends(require_admin)])
+@router.post("/suggestions/reject", status_code=204)
 def reject(body: AcceptIn, engine: Engine = Depends(engine_dep)) -> None:
     """Mark suggestions as rejected; they are not offered again."""
     with engine.begin() as conn:
@@ -450,7 +445,6 @@ def reject(body: AcceptIn, engine: Engine = Depends(engine_dep)) -> None:
     "/suggestions/accept",
     response_model=StageOut,
     status_code=201,
-    dependencies=[Depends(require_admin)],
 )
 def accept(
     body: AcceptIn,

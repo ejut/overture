@@ -27,8 +27,6 @@ def _calls(route: APIRoute) -> set[object]:
 
 def access(route: APIRoute) -> str:
     calls = _calls(route)
-    if deps.require_admin in calls:
-        return "admin"
     if deps.current_user in calls:
         return "user"
     return "public"
@@ -57,8 +55,8 @@ def render() -> str:
         "is stale). Interactive documentation with request and response schemas is served at",
         "`/docs` while the server runs.",
         "",
-        "**Access:** `public` needs no login; `user` needs a session; `admin` needs an",
-        "administrator. Requests that change state must send the header",
+        "**Access:** `public` needs no login; `user` needs a session (every user can do",
+        "everything). Requests that change state must send the header",
         "`X-Overture-Client: 1` (CSRF protection) and, when authentication is on, the session",
         "cookie from `POST /api/auth/login`.",
         "",

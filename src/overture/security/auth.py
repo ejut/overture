@@ -2,7 +2,7 @@
 
 Users live in the database with scrypt-hashed passwords. A login creates a random session
 token; the browser gets it in an HttpOnly cookie and the database keeps only its SHA-256.
-Two roles: `admin` (everything) and `viewer` (read-only).
+Every user can do everything: the sign-in exists to keep strangers out, not to split duties.
 """
 
 import hashlib
@@ -22,7 +22,6 @@ from overture.db.repositories import users as repo
 from overture.security import passwords
 
 COOKIE = "overture_session"
-ROLES = ("admin", "viewer")
 _TOUCH_AFTER = timedelta(hours=1)  # slide the expiry at most this often
 _USERNAME = re.compile(r"^[^\s\x00-\x1f]{1,64}$")
 _create_lock = threading.RLock()
@@ -40,8 +39,8 @@ class NotFoundError(AuthError):
     pass
 
 
-class LastAdminError(AuthError):
-    """The operation would leave Overture without an administrator."""
+class LastUserError(AuthError):
+    """The operation would leave Overture with nobody who can sign in."""
 
 
 class SetupClosedError(AuthError):
@@ -52,15 +51,10 @@ class SetupClosedError(AuthError):
 class AuthUser:
     id: int
     username: str
-    role: str
-
-    @property
-    def is_admin(self) -> bool:
-        return self.role == "admin"
 
 
 # Used when authentication is disabled: whoever can reach the service is trusted.
-LOCAL_ADMIN = AuthUser(0, "local", "admin")
+LOCAL_USER = AuthUser(0, "local")
 
 
 def _utcnow() -> datetime:
@@ -85,21 +79,19 @@ def normalize_throttle_key(username: str) -> str:
 
 
 def _user(row: Any) -> AuthUser:
-    return AuthUser(row.id, row.username, row.role)
+    return AuthUser(row.id, row.username)
 
 
-def create_user(engine: Engine, username: str, password: str, role: str = "viewer") -> AuthUser:
-    if role not in ROLES:
-        raise AuthError(f"role must be one of: {', '.join(ROLES)}")
+def create_user(engine: Engine, username: str, password: str) -> AuthUser:
     name = normalize_username(username)
     passwords.check_strength(password, name)
     digest = passwords.hash_password(password)
     try:
         with _create_lock, engine.begin() as conn:
-            user_id = repo.create_user(conn, name, digest, role)
+            user_id = repo.create_user(conn, name, digest)
     except IntegrityError:
         raise UsernameTakenError(f"user {name!r} already exists") from None
-    return AuthUser(user_id, name, role)
+    return AuthUser(user_id, name)
 
 
 def has_users(engine: Engine) -> bool:
@@ -107,19 +99,19 @@ def has_users(engine: Engine) -> bool:
         return repo.count_users(conn) > 0
 
 
-def create_first_admin(engine: Engine, username: str, password: str) -> AuthUser:
-    """Create the initial administrator; refuses once any user exists."""
+def create_first_user(engine: Engine, username: str, password: str) -> AuthUser:
+    """Create the first user; refuses once any user exists."""
     with _create_lock:
         if has_users(engine):
             raise SetupClosedError("setup is already complete")
-        return create_user(engine, username, password, "admin")
+        return create_user(engine, username, password)
 
 
-def bootstrap_admin(engine: Engine, settings: Settings) -> bool:
-    """Create the admin named by OVERTURE_ADMIN_USER/PASSWORD if there are no users yet."""
+def bootstrap_user(engine: Engine, settings: Settings) -> bool:
+    """Create the user named by OVERTURE_ADMIN_USER/PASSWORD if there are no users yet."""
     if not (settings.admin_user and settings.admin_password) or has_users(engine):
         return False
-    create_first_admin(engine, settings.admin_user, settings.admin_password)
+    create_first_user(engine, settings.admin_user, settings.admin_password)
     return True
 
 
@@ -158,7 +150,7 @@ def user_for_token(engine: Engine, token: str, days: int) -> AuthUser | None:
     if now - row.last_seen > _TOUCH_AFTER:
         with engine.begin() as conn:
             repo.touch_session(conn, digest, now, now + timedelta(days=days))
-    return AuthUser(row.id, row.username, row.role)
+    return AuthUser(row.id, row.username)
 
 
 def end_session(engine: Engine, token: str) -> None:
@@ -200,21 +192,11 @@ def change_own_password(
     return True
 
 
-def set_role(engine: Engine, user_id: int, role: str) -> None:
-    if role not in ROLES:
-        raise AuthError(f"role must be one of: {', '.join(ROLES)}")
-    with _create_lock, engine.begin() as conn:
-        row = _require_user(conn, user_id)
-        if row.role == "admin" and role != "admin" and repo.count_admins(conn) <= 1:
-            raise LastAdminError("cannot demote the last administrator")
-        repo.update_user(conn, user_id, role=role)
-
-
 def delete_user(engine: Engine, user_id: int) -> None:
     with _create_lock, engine.begin() as conn:
-        row = _require_user(conn, user_id)
-        if row.role == "admin" and repo.count_admins(conn) <= 1:
-            raise LastAdminError("cannot delete the last administrator")
+        _require_user(conn, user_id)
+        if repo.count_users(conn) <= 1:
+            raise LastUserError("cannot delete the only user")
         repo.delete_user(conn, user_id)  # sessions go with it (ON DELETE CASCADE)
 
 

@@ -66,11 +66,10 @@ def _user(args: argparse.Namespace) -> int:
     try:
         if args.action == "list":
             for row in auth.list_users(engine):
-                print(f"{row.username}\t{row.role}")
+                print(row.username)
         elif args.action == "add":
-            role = "admin" if args.admin else "viewer"
-            user = auth.create_user(engine, args.username, _read_password(args), role)
-            print(f"created {user.role} {user.username}")
+            user = auth.create_user(engine, args.username, _read_password(args))
+            print(f"created {user.username}")
         elif args.action == "passwd":
             auth.set_password(engine, _find(engine, args.username), _read_password(args))
             print("password changed; the user was signed out everywhere")
@@ -140,7 +139,6 @@ def main(argv: list[str] | None = None) -> int:
     actions.add_parser("list", help="list users")
     add = actions.add_parser("add", help="create a user")
     add.add_argument("username")
-    add.add_argument("--admin", action="store_true", help="make the user an administrator")
     passwd = actions.add_parser("passwd", help="reset a password and sign the user out")
     passwd.add_argument("username")
     delete = actions.add_parser("delete", help="delete a user")

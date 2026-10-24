@@ -5,9 +5,9 @@ from pydantic import BaseModel
 from sqlalchemy import Engine
 
 from overture import runtime_settings as rs
-from overture.api.deps import engine_dep, require_admin
+from overture.api.deps import current_user, engine_dep
 
-router = APIRouter(tags=["settings"], dependencies=[Depends(require_admin)])
+router = APIRouter(tags=["settings"], dependencies=[Depends(current_user)])
 
 
 class SettingOut(BaseModel):

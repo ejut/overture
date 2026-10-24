@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy import Engine, select
 
-from overture.api.deps import current_user, engine_dep, require_admin, settings_dep
+from overture.api.deps import current_user, engine_dep, settings_dep
 from overture.api.schemas import ChangesetOut, JobOut
 from overture.audit.fixes import NoFixError, stage_fixes
 from overture.audit.runner import check_infos
@@ -149,7 +149,7 @@ def summary(engine: Engine = Depends(engine_dep)) -> AuditSummary:
     return AuditSummary(checks=checks, dismissed=dismissed, last_run=last)
 
 
-@router.post("/run", response_model=JobOut, status_code=202, dependencies=[Depends(require_admin)])
+@router.post("/run", response_model=JobOut, status_code=202)
 def run(engine: Engine = Depends(engine_dep)) -> JobOut:
     """Queue an audit of the whole index (read-only; replaces the previous findings)."""
     job, _ = queue.enqueue(engine, "audit")
@@ -184,9 +184,7 @@ def _get(engine: Engine, finding_id: int) -> Any:
     return row
 
 
-@router.post(
-    "/findings/{finding_id}/dismiss", status_code=204, dependencies=[Depends(require_admin)]
-)
+@router.post("/findings/{finding_id}/dismiss", status_code=204)
 def dismiss(finding_id: int, engine: Engine = Depends(engine_dep)) -> None:
     """Hide a finding; it stays hidden across audit runs."""
     row = _get(engine, finding_id)
@@ -194,9 +192,7 @@ def dismiss(finding_id: int, engine: Engine = Depends(engine_dep)) -> None:
         repo.dismiss(conn, row.fingerprint)
 
 
-@router.post(
-    "/findings/{finding_id}/restore", status_code=204, dependencies=[Depends(require_admin)]
-)
+@router.post("/findings/{finding_id}/restore", status_code=204)
 def restore(finding_id: int, engine: Engine = Depends(engine_dep)) -> None:
     """Show a dismissed finding again."""
     row = _get(engine, finding_id)
@@ -208,7 +204,6 @@ def restore(finding_id: int, engine: Engine = Depends(engine_dep)) -> None:
     "/findings/{finding_id}/stage",
     response_model=ChangesetOut,
     status_code=201,
-    dependencies=[Depends(require_admin)],
 )
 def stage_one(
     finding_id: int,
@@ -220,9 +215,7 @@ def stage_one(
     return _stage(engine, settings, [row], f"Fix: {row.message[:60]}")
 
 
-@router.post(
-    "/stage", response_model=ChangesetOut, status_code=201, dependencies=[Depends(require_admin)]
-)
+@router.post("/stage", response_model=ChangesetOut, status_code=201)
 def stage_check(
     body: BulkStage,
     engine: Engine = Depends(engine_dep),

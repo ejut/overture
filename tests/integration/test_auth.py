@@ -54,8 +54,8 @@ def login(c: TestClient, user: str, password: str = PW):  # type: ignore[no-unty
     return c.post("/api/auth/login", json={"username": user, "password": password}, headers=CSRF)
 
 
-def add_user(c: TestClient, name: str, role: str = "viewer") -> int:
-    r = c.post("/api/users", json={"username": name, "password": PW, "role": role}, headers=CSRF)
+def add_user(c: TestClient, name: str) -> int:
+    r = c.post("/api/users", json={"username": name, "password": PW}, headers=CSRF)
     assert r.status_code == 201, r.text
     return int(r.json()["id"])
 
@@ -81,7 +81,7 @@ def test_first_run_setup_needs_the_code_and_works_once(make_client) -> None:  # 
     setup_admin(c)
     me = c.get("/api/auth/status").json()
     assert me["setup_required"] is False and me["user"]["username"] == "admin"
-    assert me["user"]["role"] == "admin"  # signed in by setup, username case-folded
+    assert "role" not in me["user"]  # signed in by setup, username case-folded
     again = c.post(
         "/api/auth/setup",
         json={"username": "x", "password": PW, "setup_code": "any"},
@@ -161,35 +161,23 @@ def test_state_changing_requests_need_the_csrf_header(make_client) -> None:  # t
     assert c.get("/api/jobs").status_code == 200  # reads need no header
 
 
-def test_viewer_can_read_but_not_write(make_client) -> None:  # type: ignore[no-untyped-def]
+def test_every_signed_in_user_can_read_and_write(make_client) -> None:  # type: ignore[no-untyped-def]
     c = make_client()
     setup_admin(c)
-    add_user(c, "vera", "viewer")
+    add_user(c, "vera")
     c.cookies.clear()
     assert login(c, "vera").status_code == 200
     assert c.get("/api/tracks").status_code == 200
-    assert c.get("/api/changesets").status_code == 200
-    stage = {"patches": [{"path": "/x", "set": {"title": "t"}}]}
-    for method, path, body in (
-        ("post", "/api/jobs/scan", None),
-        ("post", "/api/changesets", stage),
-        ("post", "/api/changesets/1/apply", None),
-        ("post", "/api/changesets/1/undo", None),
-        ("delete", "/api/changesets/1", None),
-        ("post", "/api/jobs/1/cancel", None),
-        ("post", "/api/integrations/navidrome/rescan", None),
-        ("get", "/api/users", None),
-        ("get", "/api/system", None),
-        ("get", "/api/settings", None),
-        ("post", "/api/duplicates/resolve-all", None),
-        ("post", "/api/duplicates/1/resolve", {"keep_id": 1}),
-        ("post", "/api/trash/abc/restore", None),
-        ("delete", "/api/trash/abc", None),
-        ("put", "/api/settings", {"values": {}}),
-        ("post", "/api/users", {"username": "x", "password": PW}),
-    ):
-        r = getattr(c, method)(path, headers=CSRF, **({"json": body} if body else {}))
-        assert r.status_code == 403, (method, path, r.status_code)
+    assert c.post("/api/jobs/scan", headers=CSRF).status_code == 202
+    assert c.get("/api/users").status_code == 200
+    assert c.get("/api/settings").status_code == 200
+    assert (
+        c.post("/api/users", headers=CSRF, json={"username": "x", "password": PW}).status_code
+        == 201
+    )
+    c.cookies.clear()
+    assert c.post("/api/jobs/scan", headers=CSRF).status_code == 401
+    assert c.get("/api/users").status_code == 401
 
 
 def test_changing_own_password_signs_out_other_sessions(make_client) -> None:  # type: ignore[no-untyped-def]
@@ -233,23 +221,12 @@ def test_user_management_guards(make_client) -> None:  # type: ignore[no-untyped
         c.post("/api/users", headers=CSRF, json={"username": "x", "password": "short"}).status_code
         == 422
     )
-    assert (
-        c.post(
-            "/api/users", headers=CSRF, json={"username": "x", "password": PW, "role": "root"}
-        ).status_code
-        == 422
-    )
     assert [u["username"] for u in c.get("/api/users").json()] == ["admin", "vera"]
 
     assert c.delete(f"/api/users/{admin_id}", headers=CSRF).status_code == 400  # not yourself
-    assert (
-        c.patch(f"/api/users/{admin_id}", headers=CSRF, json={"role": "viewer"}).status_code == 409
-    )
-    assert c.patch("/api/users/999", headers=CSRF, json={"role": "viewer"}).status_code == 404
-    assert c.patch(f"/api/users/{vera}", headers=CSRF, json={"role": "admin"}).status_code == 204
-    assert (
-        c.patch(f"/api/users/{admin_id}", headers=CSRF, json={"role": "viewer"}).status_code == 204
-    )
+    assert c.patch("/api/users/999", headers=CSRF, json={"password": PW}).status_code == 404
+    assert c.delete(f"/api/users/{vera}", headers=CSRF).status_code == 204
+    assert c.delete(f"/api/users/{admin_id}", headers=CSRF).status_code == 400  # still not yourself
 
 
 def test_deleting_or_resetting_a_user_kills_their_sessions(make_client) -> None:  # type: ignore[no-untyped-def]
@@ -296,7 +273,7 @@ def test_security_headers_are_set(make_client) -> None:  # type: ignore[no-untyp
     assert "frame-ancestors 'none'" in r.headers["content-security-policy"]
 
 
-def test_disabled_auth_means_everyone_is_admin(
+def test_disabled_auth_means_nobody_has_to_sign_in(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("OVERTURE_DATA_DIR", str(tmp_path / "data"))
@@ -307,7 +284,7 @@ def test_disabled_auth_means_everyone_is_admin(
     try:
         with TestClient(create_app()) as c:
             status = c.get("/api/auth/status").json()
-            assert status["auth_enabled"] is False and status["user"]["role"] == "admin"
+            assert status["auth_enabled"] is False and status["user"]["username"] == "local"
             assert c.get("/api/tracks").status_code == 200
             assert c.post("/api/jobs/scan").status_code == 202  # no CSRF header needed either
             assert login(c, "x").status_code == 409
@@ -333,16 +310,16 @@ def test_cli_user_management(
             monkeypatch.setattr("sys.stdin", iomod.StringIO(stdin))
             return main(list(argv))
 
-        assert run("user", "add", "Ella", "--admin", "--password-stdin", stdin=PW + "\n") == 0
+        assert run("user", "add", "Ella", "--password-stdin", stdin=PW + "\n") == 0
         assert run("user", "add", "ella", "--password-stdin", stdin=PW + "\n") == 1  # duplicate
         assert run("user", "add", "bob", "--password-stdin", stdin="short\n") == 1
         assert run("user", "add", "bob", "--password-stdin", stdin=PW + "\n") == 0
         capsys.readouterr()
         assert run("user", "list") == 0
-        assert capsys.readouterr().out.split() == ["bob", "viewer", "ella", "admin"]
+        assert capsys.readouterr().out.split() == ["bob", "ella"]
         assert run("user", "passwd", "bob", "--password-stdin", stdin="another long one\n") == 0
-        assert run("user", "delete", "ella") == 1  # last admin
         assert run("user", "delete", "bob") == 0
+        assert run("user", "delete", "ella") == 1  # the only user
         assert run("user", "delete", "ghost") == 1
         assert re.search("no such user", capsys.readouterr().err)
     finally:

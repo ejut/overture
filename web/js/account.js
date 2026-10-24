@@ -9,32 +9,42 @@ export function accountView({ toast, onSignOut }) {
 
     async function render() {
         const sections = [h("h1", { class: "page-title" }, "Accounts")];
-        const me = h("section", { class: "panel" }, h("h3", {}, `${session.user.username} `, h("span", { class: "badge" }, session.user.role)));
+        const me = h(
+            "section",
+            { class: "panel acct" },
+            h(
+                "div",
+                { class: "acct-head" },
+                h("div", {}, h("div", { class: "acct-name" }, session.user.username), h("div", { class: "muted" }, "Signed in")),
+                h("span", { class: `role-pill r-${session.user.role}` }, session.user.role),
+                h("span", { class: "spacer" }),
+                session.authEnabled ? h("button", { onclick: onSignOut }, "Sign out") : null,
+            ),
+        );
         sections.push(me);
         if (!session.authEnabled) {
             me.append(h("div", { class: "muted" }, "Authentication is disabled: everyone who can reach this server is an administrator."));
         } else {
-            me.append(passwordForm(), h("div", { class: "row" }, h("button", { onclick: onSignOut }, "Sign out")));
+            me.append(passwordForm());
             if (session.canWrite) sections.push(await usersSection());
         }
         el.replaceChildren(...sections);
     }
 
+    const field = (label, input) => h("label", { class: "tool-field acct-field" }, h("span", { class: "tool-label" }, label), input);
+
     function passwordForm() {
-        const cur = h("input", {
-            type: "password",
-            placeholder: "Current password",
-            autocomplete: "current-password",
-            required: true,
-        });
-        const next = h("input", {
-            type: "password",
-            placeholder: "New password (8+ characters)",
-            autocomplete: "new-password",
-            required: true,
-        });
+        const cur = h("input", { type: "password", autocomplete: "current-password", required: true });
+        const next = h("input", { type: "password", autocomplete: "new-password", required: true, minlength: "8" });
         const err = h("div", { class: "err" });
-        const form = h("form", { class: "inline" }, h("strong", {}, "Change password"), cur, next, h("button", { type: "submit" }, "Change"), err);
+        const form = h(
+            "form",
+            { class: "acct-form" },
+            h("h3", {}, "Change password"),
+            h("div", { class: "acct-fields" }, field("Current password", cur), field("New password", next), h("button", { type: "submit", class: "primary" }, "Change password")),
+            h("div", { class: "muted acct-note" }, "At least 8 characters. Your other sessions are signed out."),
+            err,
+        );
         form.addEventListener("submit", async (e) => {
             e.preventDefault();
             err.textContent = "";
@@ -79,11 +89,11 @@ export function accountView({ toast, onSignOut }) {
             return h(
                 "tr",
                 {},
-                h("td", {}, u.username, self ? " (you)" : ""),
+                h("td", {}, h("span", { class: "acct-user" }, u.username, self ? h("span", { class: "you-pill" }, "you") : null)),
                 h("td", {}, role),
                 h(
                     "td",
-                    {},
+                    { class: "acct-actions" },
                     h(
                         "button",
                         {
@@ -105,7 +115,6 @@ export function accountView({ toast, onSignOut }) {
                         },
                         "Reset password",
                     ),
-                    " ",
                     self
                         ? null
                         : h(
@@ -123,20 +132,17 @@ export function accountView({ toast, onSignOut }) {
             );
         });
 
-        const name = h("input", {
-            placeholder: "Username",
-            autocomplete: "off",
-            required: true,
-        });
-        const pw = h("input", {
-            type: "password",
-            placeholder: "Password (8+)",
-            autocomplete: "new-password",
-            required: true,
-        });
+        const name = h("input", { autocomplete: "off", required: true });
+        const pw = h("input", { type: "password", autocomplete: "new-password", required: true, minlength: "8" });
         const role = h("select", {}, h("option", { value: "viewer" }, "viewer"), h("option", { value: "admin" }, "admin"));
         const err = h("div", { class: "err" });
-        const add = h("form", { class: "inline add-user" }, name, pw, role, h("button", { type: "submit" }, "Add user"), err);
+        const add = h(
+            "form",
+            { class: "acct-form acct-add" },
+            h("h3", {}, "Add a user"),
+            h("div", { class: "acct-fields" }, field("Username", name), field("Password (8+ characters)", pw), field("Role", role), h("button", { type: "submit", class: "primary" }, "Add user")),
+            err,
+        );
         add.addEventListener("submit", async (e) => {
             e.preventDefault();
             err.textContent = "";
@@ -153,13 +159,14 @@ export function accountView({ toast, onSignOut }) {
 
         return h(
             "section",
-            { class: "panel" },
-            h("h3", {}, "Users ", h("span", { class: "muted" }, "viewers can browse; admins can also edit and scan")),
+            { class: "panel acct" },
+            h("h3", {}, "Users"),
+            h("p", { class: "muted acct-lede" }, "Viewers can browse the library. Admins can also edit, scan and manage users."),
             h(
                 "table",
-                { class: "grid" },
-                h("colgroup", {}, h("col", { style: "width:40%" }), h("col", { style: "width:20%" }), h("col")),
-                h("thead", {}, h("tr", {}, h("th", {}, "User"), h("th", {}, "Role"), h("th", {}, ""))),
+                { class: "grid acct-table" },
+                h("colgroup", {}, h("col"), h("col", { style: "width:150px" }), h("col", { style: "width:230px" })),
+                h("thead", {}, h("tr", {}, h("th", {}, "User"), h("th", {}, "Role"), h("th", { class: "num" }, ""))),
                 h("tbody", {}, ...rows),
             ),
             add,

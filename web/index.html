@@ -1,19 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="red" data-scheme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Overture</title>
 <link rel="icon" href="data:,">
-<script>
-// apply the saved theme before the page paints (js/theme.js keeps it in sync afterwards)
-try {
-  var r = document.documentElement, m = localStorage.getItem("overture.mode") || "system";
-  var t = localStorage.getItem("overture.theme");
-  r.dataset.theme = ["paper", "terminal", "glass", "everforest", "ember"].indexOf(t) >= 0 ? t : "red";
-  r.dataset.scheme = m === "system" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : m;
-} catch (e) {}
-</script>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>

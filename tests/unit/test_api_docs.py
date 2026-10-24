@@ -19,7 +19,7 @@ def test_api_docs_are_up_to_date() -> None:
     assert (ROOT / "docs" / "api.md").read_text() == load_generator().render()
 
 
-def test_every_state_changing_route_requires_at_least_a_session_and_most_an_admin() -> None:
+def test_every_route_but_a_handful_requires_a_session() -> None:
     rows = [
         line.split("|") for line in load_generator().render().splitlines() if line.startswith("| ")
     ]
@@ -33,8 +33,4 @@ def test_every_state_changing_route_requires_at_least_a_session_and_most_an_admi
         ("POST", "/api/auth/setup"),
     }
     for r in rows[2:]:
-        method, path, access = r[1].strip(), r[2].strip("` "), r[3].strip()
-        if method in {"POST", "PATCH", "DELETE"} and access == "user":
-            assert (
-                path == "/api/auth/password"
-            )  # changing your own password is the one user-level write
+        assert r[3].strip() in {"public", "user"}, r

@@ -6,7 +6,7 @@ from pydantic import BaseModel
 from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 
-from overture.api.deps import current_user, engine_dep, require_admin, session_dep, settings_dep
+from overture.api.deps import current_user, engine_dep, session_dep, settings_dep
 from overture.config import Settings
 from overture.db.repositories import audit as audit_repo
 from overture.db.tables import TrashedFile
@@ -114,7 +114,6 @@ def compare(
 @router.post(
     "/duplicates/resolve-all",
     response_model=ResolveAllOut,
-    dependencies=[Depends(require_admin)],
 )
 def resolve_all(
     request: Request,
@@ -169,7 +168,6 @@ def _trash(
 @router.post(
     "/duplicates/{finding_id}/resolve",
     response_model=TrashResultOut,
-    dependencies=[Depends(require_admin)],
 )
 def resolve(
     finding_id: int,
@@ -226,9 +224,7 @@ def list_trash(engine: Engine = Depends(engine_dep)) -> list[TrashBatchOut]:
     return out
 
 
-@router.post(
-    "/trash/{batch}/restore", response_model=RestoreOut, dependencies=[Depends(require_admin)]
-)
+@router.post("/trash/{batch}/restore", response_model=RestoreOut)
 def restore(
     batch: str,
     request: Request,
@@ -244,7 +240,7 @@ def restore(
     return RestoreOut(restored=len(restored), errors=_errors(errors))
 
 
-@router.delete("/trash/{batch}", dependencies=[Depends(require_admin)])
+@router.delete("/trash/{batch}")
 def empty(batch: str, engine: Engine = Depends(engine_dep)) -> dict[str, int]:
     """Delete a removal's files for good. This cannot be undone."""
     return {"deleted": trash.purge_batch(engine, batch)}

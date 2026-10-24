@@ -8,21 +8,18 @@ from sqlalchemy import Connection, Row, delete, func, insert, select, update
 from overture.db.tables import Session, User
 
 
-def create_user(conn: Connection, username: str, password_hash: str, role: str) -> int:
+def create_user(conn: Connection, username: str, password_hash: str) -> int:
     return int(
         conn.execute(
-            insert(User).values(username=username, password_hash=password_hash, role=role)
+            insert(User).values(
+                username=username, password_hash=password_hash, role="admin"
+            )  # legacy column
         ).inserted_primary_key[0]  # type: ignore[index]
     )
 
 
 def count_users(conn: Connection) -> int:
     return int(conn.execute(select(func.count()).select_from(User)).scalar_one())
-
-
-def count_admins(conn: Connection) -> int:
-    stmt = select(func.count()).select_from(User).where(User.role == "admin")
-    return int(conn.execute(stmt).scalar_one())
 
 
 def get_by_name(conn: Connection, username: str) -> Row[Any] | None:
@@ -61,7 +58,7 @@ def create_session(
 
 def session_with_user(conn: Connection, token_hash: str) -> Row[Any] | None:
     stmt = (
-        select(Session.expires_at, Session.last_seen, User.id, User.username, User.role)
+        select(Session.expires_at, Session.last_seen, User.id, User.username)
         .join(User, User.id == Session.user_id)
         .where(Session.token_hash == token_hash)
     )
