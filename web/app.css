@@ -613,6 +613,11 @@ button.danger-fill:hover:not(:disabled) { background: var(--bad); filter: bright
 
 /* Albums and artists */
 .thumb.art { width: 40px; height: 40px; border-radius: calc(6px * var(--rs, 1)); }
+/* covers in the song and album tables follow the row height (--row-h) */
+.thumb.art.fit { width: calc(var(--row-h, 40px) - 8px); height: calc(var(--row-h, 40px) - 8px); border-radius: calc(4px * var(--rs, 1)); font-size: calc(var(--row-h, 40px) * .4); }
+.grid td.lead { padding-left: 8px; padding-right: 2px; }
+.folder-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
+.folder-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .thumb.art.none { font-size: 18px; }
 .two-line { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
 .two-line > div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

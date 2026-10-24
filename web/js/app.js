@@ -297,7 +297,7 @@ function route() {
                           : null,
                   )
                 : null;
-        const bar = filterBar({ title: "Songs", onFind: () => inner.reload(), editor: true });
+        const bar = filterBar({ title: "Songs", onFind: () => inner.reload(), editor: true, covers: true });
         const inner = view;
         view = { ...inner, destroy: () => (bar.destroy(), inner.destroy()) };
         main.replaceChildren(h("div", { class: "pane" }, bar.el, chip, inner.el), editor.el);

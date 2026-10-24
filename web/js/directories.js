@@ -12,7 +12,7 @@ import { tracksView } from "./tracks.js";
 export function directoriesView({ path, sort, dir }, selection, toast) {
     const tree = h("div", { class: "tree", role: "tree" });
     const right = h("div", { class: "tree-tracks" });
-    const bar = filterBar({ title: "Directories", onFind: () => reload(), editor: true });
+    const bar = filterBar({ title: "Directories", onFind: () => reload(), editor: true, covers: true });
     const folderIcon = h("span", { class: "folder-ico" }, icon("directories"));
     const crumbs = h("div", { class: "crumbs" });
     const treeHead = h(

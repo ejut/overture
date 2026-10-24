@@ -29,12 +29,11 @@ export function tracksView(
         lead: covers
             ? {
                   enabled: getCovers,
-                  width: 52,
-                  minHeight: 42,
+                  width: (rowH) => rowH + 10,
                   cell: (t) => {
-                      const none = () => h("span", { class: "thumb art none" }, "♪");
+                      const none = () => h("span", { class: "thumb art fit none" }, "♪");
                       if (!t.tags.cover) return none();
-                      const img = h("img", { class: "thumb art", loading: "lazy", alt: "", src: `/api/albums/art${qs({ album_key: t.album_key, size: 64 })}` });
+                      const img = h("img", { class: "thumb art fit", loading: "lazy", alt: "", src: `/api/albums/art${qs({ album_key: t.album_key, size: 64 })}` });
                       img.addEventListener("error", () => img.replaceWith(none()));
                       return img;
                   },

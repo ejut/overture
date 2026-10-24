@@ -73,7 +73,7 @@ export function withFilters(params, filters = readFilters()) {
  * the list as you type: `onFind` reloads it), a Filter button (icon only) and a gear (row spacing) on the right. The drop-down offers tags a track can lack and the audit's checks;
  * Each tick takes effect at once: the choice is written to the hash and the list reloads in place.
  */
-export function filterBar({ title, onFind, editor = false, filter = true }) {
+export function filterBar({ title, onFind, editor = false, filter = true, covers = false }) {
     let active = readFilters();
     let choices = null;
     let draft = null;
@@ -142,12 +142,14 @@ export function filterBar({ title, onFind, editor = false, filter = true }) {
         viewPanel.replaceChildren(
             h("div", { class: "fp-head" }, h("strong", {}, "List options"), h("span", { class: "muted" }, "Applies to every list")),
             h("div", { class: "fp-block" }, h("div", { class: "fp-label" }, "Row spacing"), spacing),
-            h(
-                "label",
-                { class: "fp-switch" },
-                h("span", { class: "fp-switch-text" }, h("span", {}, "Album covers"), h("span", { class: "muted" }, "A thumbnail at the left of every song")),
-                h("input", { type: "checkbox", class: "switch", checked: getCovers(), onchange: (e) => setCovers(e.target.checked) }),
-            ),
+            covers
+                ? h(
+                      "label",
+                      { class: "fp-switch" },
+                      h("span", { class: "fp-switch-text" }, h("span", {}, "Album covers"), h("span", { class: "muted" }, "A thumbnail at the left of every song")),
+                      h("input", { type: "checkbox", class: "switch", checked: getCovers(), onchange: (e) => setCovers(e.target.checked) }),
+                  )
+                : null,
             h(
                 "label",
                 { class: "fp-switch" },

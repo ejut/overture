@@ -20,7 +20,8 @@ import { moveColumn, resolveLayout, setVisible, setWidth } from "./columns.js";
  *   onContext: (row, index, event) -> menu items | null, shown on right-click (see contextmenu.js)
  *   layoutKey: storage key for this list's column layout (omit to not persist)
  *   rowHeight: px, the same for every row (default 22)
- *   lead:     {enabled(), width, minHeight, cell(row)} an optional leftmost column that is not part of the layout
+ *   lead:     {enabled(), width, cell(row)} an optional leftmost column that is not part of the layout; `width` is px or
+ *             a function of the row height; rows get a `--row-h` variable so its content can fit the height
  *             (it cannot be moved, resized or hidden from the header); `enabled()` switches it on and off
  *   footAction: {label, onClick(grid)} shown under the rows while more pages remain
  *   isSelected: (row) -> bool, drives the row highlight; call refreshSelection() on change
@@ -44,6 +45,7 @@ export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () =
     let range = { start: 0, end: 0 };
     const rendered = new Map(); // row index -> <tr> currently in the DOM
 
+    const rowPx = () => rowHeight + rowExtra(); // the height of a row, in pixels
     const columns = defs.map((c, i) => ({ id: String(i), ...c }));
     const customizable = Boolean(layoutKey); // other lists keep fixed columns, with no drag/resize/menu
     const storeKey = layoutKey ? `overture.columns.${layoutKey}` : null;
@@ -158,7 +160,7 @@ export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () =
     function relayout(persist = true) {
         const byId = new Map(columns.map((d) => [d.id, d]));
         cols = [
-            ...(lead?.enabled() ? [{ id: "__lead", label: "", cls: "lead", width: lead.width, cell: lead.cell, lead: true }] : []),
+            ...(lead?.enabled() ? [{ id: "__lead", label: "", cls: "lead", width: typeof lead.width === "function" ? lead.width(rowPx()) : lead.width, cell: lead.cell, lead: true }] : []),
             ...layout.filter((l) => l.visible).map((l) => ({ ...byId.get(l.id), width: l.width })),
         ];
         colgroup.replaceChildren(
@@ -239,7 +241,7 @@ export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () =
             "tr",
             {
                 class: `${onRow ? "clickable" : ""} ${isSelected(row) ? "sel" : ""}`,
-                style: `height:${Math.max(rowHeight + rowExtra(), lead?.enabled() ? lead.minHeight : 0)}px`,
+                style: `height:${rowPx()}px;--row-h:${rowPx()}px`,
             },
             ...cells,
         );
