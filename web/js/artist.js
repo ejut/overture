@@ -38,8 +38,11 @@ export function artistView(toast, artistKey) {
     const facts = h("div", { class: "artist-facts muted" }, "Loading artist information…");
     const links = h("div", { class: "artist-links" });
     const tiles = h("div", { class: "tiles" });
+    // the bar reads "Artists – Name", like the album page
+    const trail = (text) => h("span", { class: "bar-trail" }, h("a", { href: "#/artists" }, "Artists"), text ? ` – ${text}` : "");
     const setName = (text) => {
         name.textContent = text;
+        bar.setTitle(trail(text));
     };
 
     async function load() {
@@ -74,7 +77,7 @@ export function artistView(toast, artistKey) {
         }
     }
 
-    const bar = filterBar({ title: "Artist", onFind: load });
+    const bar = filterBar({ title: trail(""), onFind: load });
     const named = (text) => {
         name.dataset.named = "1";
         setName(text);
@@ -84,7 +87,6 @@ export function artistView(toast, artistKey) {
     const page = h(
         "div",
         { class: "list album artist-page" },
-        h("a", { class: "crumb", href: "#/artists" }, "‹ Artists"),
         h("div", { class: "album-hero" }, h("div", { class: "album-meta" }, h("div", { class: "eyebrow" }, "Artist"), name, stats, facts, links)),
         tiles,
     );
