@@ -1011,8 +1011,7 @@ button.toast-x:hover:not(:disabled) { background: var(--hover); color: var(--fg)
 }
 @keyframes cm-in { from { opacity: 0; transform: scale(.98); } }
 .cm-item { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 5px 10px; border-radius: calc(6px * var(--rs, 1)); cursor: default; white-space: nowrap; }
-.cm-item.hot { background: var(--accent); color: var(--accent-fg); }
-.cm-item.hot .cm-hint { color: inherit; opacity: .8; }
+.cm-item.hot { background: var(--sel); }
 .cm-item.off { opacity: .45; }
 .cm-item.danger { color: var(--bad); }
 .cm-label { overflow: hidden; text-overflow: ellipsis; }
