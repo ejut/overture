@@ -1092,3 +1092,10 @@ button.cover-choose:hover { text-decoration: underline; }
 .sec-head.open svg { transform: rotate(90deg); }
 .sec-body { padding: 10px 0 4px; }
 .sec-body[hidden] { display: none; }
+.field .undo-x { display: none; grid-column: 2; grid-row: 1; justify-self: end; align-items: center; justify-content: center; width: 20px; height: 20px; margin-right: 6px; padding: 0; border: 0; background: transparent; box-shadow: none; color: var(--muted); cursor: pointer; }
+.field .undo-x:hover:not(:disabled) { background: transparent; color: var(--accent); }
+.field .undo-x svg { width: 14px; height: 14px; display: block; }
+.field input.dirty ~ .undo-x, .field input.cleared ~ .undo-x { display: flex; }
+.field input.dirty, .field input.cleared { padding-right: 30px; }
+.field input.dirty:focus, .field input.cleared:focus { padding-right: 52px; }
+.field input.dirty:focus ~ .undo-x, .field input.cleared:focus ~ .undo-x { margin-right: 28px; }

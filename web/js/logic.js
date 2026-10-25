@@ -13,7 +13,7 @@ export const FIELDS = [
     { key: "track_total", label: "Track total", int: true },
     { key: "disc_number", label: "Disc #", int: true },
     { key: "disc_total", label: "Disc total", int: true },
-    { key: "date", label: "Year", hint: "A year, or a full date as YYYY-MM-DD" },
+    { key: "date", label: "Year", hint: "A year" },
     { key: "musicbrainz_recordingid", label: "MB recording" },
     { key: "musicbrainz_albumid", label: "MB release" },
 ];
@@ -23,6 +23,7 @@ const LIST_SEP = ";";
 export function formatValue(field, value) {
     if (value == null) return "";
     if (field.bool) return value ? "yes" : "";
+    if (field.key === "date" && /^\d{4}\b/.test(String(value))) return String(value).slice(0, 4); // the year only; a full date in the file is left alone until the field is edited
     return field.list ? value.join(`${LIST_SEP} `) : String(value);
 }
 

@@ -98,8 +98,8 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
         return h("section", { class: "sec" }, head, body);
     };
     const GROUPS = {
-        metadata: ["title", "artists", "album", "album_artists", "genres", "date"],
-        extended: ["composers", "comment", "compilation", "track_number", "track_total", "disc_number", "disc_total"],
+        metadata: ["title", "artists", "album", "album_artists", "genres", "track_number", "date"],
+        extended: ["composers", "comment", "compilation", "track_total", "disc_number", "disc_total"],
         musicbrainz: ["musicbrainz_recordingid", "musicbrainz_albumid"],
     };
     let lastCover = null; // the last cover change made here: {id: changeset, ids: its tracks}
@@ -303,8 +303,16 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
                 mark();
                 refreshStage();
             }, "Remove this tag");
+            // the return arrow: put the field back to what the file has
+            const undoBtn = h("button", { type: "button", class: "undo-x", title: "Undo this edit", "aria-label": "Undo this edit", tabindex: "-1" }, icon("reset"));
+            undoBtn.addEventListener("click", () => {
+                delete edits[field.key];
+                input.value = value;
+                mark();
+                refreshStage();
+            });
             mark();
-            const row = h("div", { class: "field" }, h("label", { title: field.label }, field.label), input, clearBtn);
+            const row = h("div", { class: "field" }, h("label", { title: field.label }, field.label), input, clearBtn, undoBtn);
             if (suggestsValues(field)) attachValues(input, field);
             // Enter writes the pending edits (unless a suggestion list just took the key)
             input.addEventListener("keydown", (e) => {
