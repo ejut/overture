@@ -160,7 +160,38 @@ export function albumsView(toast) {
             ["cards", "cardview", "Cards"],
         ].map(([id, glyph, label]) => h("button", { type: "button", role: "radio", "data-layout": id, title: label, "aria-label": label, onclick: () => show(id) }, icon(glyph))),
     );
-    bar.el.querySelector(".spacer").after(choice);
+    // Card size: how wide each card is, kept in this browser
+    const SIZE_KEY = "overture.cardSize";
+    let size = 168;
+    try {
+        size = Math.min(320, Math.max(100, Number(localStorage.getItem(SIZE_KEY)) || 168));
+    } catch {
+        /* storage unavailable: the default size */
+    }
+    const setSize = (px) => {
+        size = px;
+        cards.el.style.setProperty("--card-w", `${px}px`);
+    };
+    setSize(size);
+    const slider = h("input", {
+        type: "range",
+        class: "card-size",
+        min: "100",
+        max: "320",
+        step: "4",
+        value: String(size),
+        title: "Card size",
+        "aria-label": "Card size",
+        oninput: (e) => {
+            setSize(Number(e.target.value));
+            try {
+                localStorage.setItem(SIZE_KEY, String(size));
+            } catch {
+                /* the size just does not stick */
+            }
+        },
+    });
+    bar.el.querySelector(".spacer").after(slider, choice);
 
     function show(next, remember = true) {
         layout = next;
@@ -176,6 +207,7 @@ export function albumsView(toast) {
             b.classList.toggle("on", on);
             b.setAttribute("aria-checked", String(on));
         }
+        slider.hidden = layout !== "cards";
         pane.replaceChildren(bar.el, current().el);
         loadRoots().then(() => current().reload());
     }
