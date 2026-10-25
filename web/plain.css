@@ -1,5 +1,5 @@
 /* The "Plain" look: light, flat, straight lines, square corners. Only active with <html data-look="plain">. */
-html[data-look="plain"] {
+html[data-look^="plain"] {
   --rs: 0; --r-field: 0; --radius: 0;
   --bg: #fbfaf7; --fg: #26231f; --muted: #6f6a62; --line: #dedad1; --head: #fbfaf7; --side: #f2efe8;
   --hover: #efece4; --row-hover: #f0ede5; --accent: #9b2c2c; --accent-fg: #fff; --stripe: #f5f3ed;
@@ -8,34 +8,47 @@ html[data-look="plain"] {
   --field-line: #bdb7aa; --btn: #fff; --btn-line: #bdb7aa; --btn-hover: #f0ede5; --btn-shadow: none;
   --font: "Avenir Next", "Segoe UI", "Helvetica Neue", system-ui, sans-serif;
 }
-html[data-look="plain"] body { font-size: 14px; }
+html[data-look^="plain"] body { font-size: 14px; }
 
 /* nothing is round except the little status dots and spinners */
-html[data-look="plain"] .pill, html[data-look="plain"] .fit-pill, html[data-look="plain"] .count-pill,
-html[data-look="plain"] .sev-pill, html[data-look="plain"] .status-pill, html[data-look="plain"] .reason-pill,
-html[data-look="plain"] .role-pill, html[data-look="plain"] .you-pill, html[data-look="plain"] .edit-chip,
-html[data-look="plain"] .confirm-icon, html[data-look="plain"] .toast-icon, html[data-look="plain"] .act-check,
-html[data-look="plain"] .act-state, html[data-look="plain"] .ms-mark, html[data-look="plain"] input.switch,
-html[data-look="plain"] input.switch::after, html[data-look="plain"] #job, html[data-look="plain"] .segmented,
-html[data-look="plain"] .segmented button, html[data-look="plain"] #searchbox input { border-radius: 0; }
+html[data-look^="plain"] .pill, html[data-look^="plain"] .fit-pill, html[data-look^="plain"] .count-pill,
+html[data-look^="plain"] .sev-pill, html[data-look^="plain"] .status-pill, html[data-look^="plain"] .reason-pill,
+html[data-look^="plain"] .role-pill, html[data-look^="plain"] .you-pill, html[data-look^="plain"] .edit-chip,
+html[data-look^="plain"] .confirm-icon, html[data-look^="plain"] .toast-icon, html[data-look^="plain"] .act-check,
+html[data-look^="plain"] .act-state, html[data-look^="plain"] .ms-mark, html[data-look^="plain"] input.switch,
+html[data-look^="plain"] input.switch::after, html[data-look^="plain"] #job, html[data-look^="plain"] .segmented,
+html[data-look^="plain"] .segmented button, html[data-look^="plain"] #searchbox input { border-radius: 0; }
 
 /* flat surfaces: hairlines instead of shadows */
-html[data-look="plain"] button { box-shadow: none; }
-html[data-look="plain"] button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
-html[data-look="plain"] .segmented { background: transparent; border: 1px solid var(--field-line); padding: 0; gap: 0; }
-html[data-look="plain"] .segmented button { border: 0; height: 28px; }
-html[data-look="plain"] .segmented button.on { background: var(--fg); color: var(--bg); box-shadow: none; }
-html[data-look="plain"] .panel { border: 1px solid var(--line); box-shadow: none; background: #fff; }
-html[data-look="plain"] input.switch { background: #bdb7aa; }
-html[data-look="plain"] input.switch:checked { background: var(--accent); }
-html[data-look="plain"] input.switch::after { box-shadow: none; }
-html[data-look="plain"] header, html[data-look="plain"] #side, html[data-look="plain"] #status { border-color: var(--line); }
+html[data-look^="plain"] button { box-shadow: none; }
+html[data-look^="plain"] button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+html[data-look^="plain"] .segmented { background: transparent; border: 1px solid var(--field-line); padding: 0; gap: 0; }
+html[data-look^="plain"] .segmented button { border: 0; height: 28px; }
+html[data-look^="plain"] .segmented button.on { background: var(--fg); color: var(--bg); box-shadow: none; }
+html[data-look^="plain"] .panel { border: 1px solid var(--line); box-shadow: none; background: #fff; }
+html[data-look^="plain"] input.switch { background: #bdb7aa; }
+html[data-look^="plain"] input.switch:checked { background: var(--accent); }
+html[data-look^="plain"] input.switch::after { box-shadow: none; }
+html[data-look^="plain"] header, html[data-look^="plain"] #side, html[data-look^="plain"] #status { border-color: var(--line); }
 
 /* tables: quiet grid, readable headings */
-html[data-look="plain"] .grid th, html[data-look="plain"] .edit-table th { color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--field-line); }
-html[data-look="plain"] .grid tbody tr.sel td, html[data-look="plain"] .grid tbody tr.sel { color: var(--fg); }
-html[data-look="plain"] .pane .list .grid tbody tr.sel td { border-bottom-color: color-mix(in srgb, #000 10%, var(--sel)); }
-html[data-look="plain"] .edit-table tr.edit-all td { background: var(--sel) !important; }
+html[data-look^="plain"] .grid th, html[data-look^="plain"] .edit-table th { color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--field-line); }
+html[data-look^="plain"] .grid tbody tr.sel td, html[data-look^="plain"] .grid tbody tr.sel { color: var(--fg); }
+html[data-look^="plain"] .pane .list .grid tbody tr.sel td { border-bottom-color: color-mix(in srgb, #000 10%, var(--sel)); }
+html[data-look^="plain"] .edit-table tr.edit-all td { background: var(--sel) !important; }
+
+/* Plain, dark: the same straight lines on a warm charcoal */
+html[data-look="plain-dark"] {
+  --bg: #1d1c1a; --fg: #ece8e0; --muted: #a09a8f; --line: #343230; --head: #1d1c1a; --side: #242321;
+  --hover: #2c2a27; --row-hover: #2a2825; --accent: #d96a5f; --accent-fg: #1d1c1a; --stripe: #222120;
+  --sel: #5a2a26; --bad: #ee8077; --ok: #8bc79a; --warn: #e0b060; --input: #262523; --pop: #292826;
+  --shadow: 0 6px 22px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .06);
+  --field-line: #55524c; --btn: #2c2a27; --btn-line: #55524c; --btn-hover: #383531;
+}
+html[data-look="plain-dark"] .panel { background: var(--side); }
+html[data-look="plain-dark"] input.switch { background: #55524c; }
+html[data-look="plain-dark"] .pane .list .grid tbody tr.sel td { border-bottom-color: color-mix(in srgb, #fff 14%, var(--sel)); }
+html[data-look="plain-dark"] button.primary { color: #1d1c1a; }
 
 /* the appearance chooser */
 .looks { display: flex; gap: 16px; flex-wrap: wrap; margin: 8px 0 12px; }
@@ -49,3 +62,6 @@ html[data-look="plain"] .edit-table tr.edit-all td { background: var(--sel) !imp
 .look-plain .look-sample { background: #fbfaf7; border: 1px solid #dedad1; border-radius: 0; }
 .look-plain .look-sample i { background: #e6d8d0; border-radius: 0; }
 .look-plain .look-sample i:first-child { background: #9b2c2c; }
+.look-plain-dark .look-sample { background: #1d1c1a; border: 1px solid #343230; border-radius: 0; }
+.look-plain-dark .look-sample i { background: #5a2a26; border-radius: 0; }
+.look-plain-dark .look-sample i:first-child { background: #d96a5f; }

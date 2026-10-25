@@ -4,6 +4,7 @@ import { h } from "./dom.js";
 export const LOOKS = [
     { id: "classic", label: "Classic", blurb: "Dark, with soft corners." },
     { id: "plain", label: "Plain", blurb: "Light and flat, with straight lines and square corners." },
+    { id: "plain-dark", label: "Plain, dark", blurb: "The same straight lines on a dark background." },
 ];
 
 const KEY = "overture.look";
@@ -20,8 +21,8 @@ export function getLook() {
 
 export function applyLook(id = getLook()) {
     const root = document.documentElement;
-    if (id === "plain") root.dataset.look = "plain";
-    else delete root.dataset.look;
+    if (id === "classic") delete root.dataset.look;
+    else root.dataset.look = id;
     root.style.colorScheme = id === "plain" ? "light" : "";
 }
 
