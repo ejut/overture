@@ -63,6 +63,45 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
         grip.addEventListener("pointermove", move);
         grip.addEventListener("pointerup", up);
     });
+    // which sections are folded away: remembered in this browser
+    const SECTIONS_KEY = "overture.editorSections";
+    let shut = new Set();
+    try {
+        shut = new Set(JSON.parse(localStorage.getItem(SECTIONS_KEY) ?? "[]"));
+    } catch {
+        /* all sections open */
+    }
+    const section = (id, title, ...kids) => {
+        const body = h("div", { class: "sec-body", hidden: shut.has(id) }, ...kids);
+        const head = h(
+            "button",
+            {
+                type: "button",
+                class: `sec-head${shut.has(id) ? "" : " open"}`,
+                "aria-expanded": String(!shut.has(id)),
+                onclick: () => {
+                    const open = body.hidden;
+                    body.hidden = !open;
+                    head.classList.toggle("open", open);
+                    head.setAttribute("aria-expanded", String(open));
+                    open ? shut.delete(id) : shut.add(id);
+                    try {
+                        localStorage.setItem(SECTIONS_KEY, JSON.stringify([...shut]));
+                    } catch {
+                        /* the fold just does not stick */
+                    }
+                },
+            },
+            icon("chevron"),
+            title,
+        );
+        return h("section", { class: "sec" }, head, body);
+    };
+    const GROUPS = {
+        metadata: ["title", "artists", "album", "album_artists", "genres", "date"],
+        extended: ["composers", "comment", "compilation", "track_number", "track_total", "disc_number", "disc_total"],
+        musicbrainz: ["musicbrainz_recordingid", "musicbrainz_albumid"],
+    };
     let lastCover = null; // the last cover change made here: {id: changeset, ids: its tracks}
     let folded = readFolded();
     let edits = {};
@@ -267,15 +306,23 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
             mark();
             const row = h("div", { class: "field" }, h("label", { title: field.label }, field.label), input, clearBtn);
             if (suggestsValues(field)) attachValues(input, field);
-            return row;
+            // Enter writes the pending edits (unless a suggestion list just took the key)
+            input.addEventListener("keydown", (e) => {
+                if (e.key !== "Enter" || e.defaultPrevented || e.isComposing || apply.disabled) return;
+                e.preventDefault();
+                apply.click();
+            });
+            return [field.key, row];
         });
+        const group = (id) => rows.filter(([key]) => GROUPS[id].includes(key)).map(([, row]) => row);
 
         show(
             h("h3", {}, tracks.length === 1 ? "1 track" : `${tracks.length} tracks`),
             pathLine(tracks.length === 1 ? tracks[0].path : sharedFolder(tracks)),
-            coverBlock(),
-            ...rows,
-            matchButton(tracks),
+            section("cover", "Cover", coverBlock()),
+            section("metadata", "Metadata", ...group("metadata")),
+            section("extended", "Extended metadata", ...group("extended")),
+            section("musicbrainz", "MusicBrainz", ...group("musicbrainz"), matchButton(tracks)),
             h("div", { class: "row sticky" }, apply, stage),
             errorBox,
         );
