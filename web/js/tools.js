@@ -164,15 +164,48 @@ export const OPERATIONS = {
                 ],
                 "2.3",
             );
+            // splitting at "/" only makes sense for 2.4, which can hold several values
+            const split = checkbox("Also split several artists or genres written as “A/B” into separate values");
+            const boxes = [
+                ["artists", "Artists", true],
+                ["album_artists", "Album artist", true],
+                ["genres", "Genres", false],
+                ["composers", "Composers", false],
+            ].map(([k, l, on]) => ({ k, ...chip(l, on) }));
+            const keep = h("input", { value: "AC/DC", spellcheck: "false", placeholder: "AC/DC, …" });
+            const splitting = h(
+                "div",
+                { class: "move-options" },
+                labelled("Fields", h("div", { class: "tool-chips" }, ...boxes.map((b) => b.el))),
+                labelled("Keep whole", keep),
+                note("Names that contain a “/” themselves, separated by commas. The preview shows every value that would be cut."),
+            );
+            const sync = () => (splitting.hidden = version.value !== "2.4" || !split.input.checked);
+            const syncSplit = () => {
+                split.el.hidden = version.value !== "2.4";
+                sync();
+            };
+            version.addEventListener("change", syncSplit);
+            split.input.addEventListener("change", sync);
+            syncSplit();
             return {
                 els: [
                     labelled("Convert to", version),
                     note(
-                        "Only MP3 tags in the other version are rewritten; other files are skipped. 2.3 works in almost every player: it keeps the year (and day and month when the file has them) and joins several artists or genres with “/”. 2.4 allows a full date and several values per field, but converting back does not split them again.",
+                        "Only MP3 tags in the other version are rewritten; other files are skipped. 2.3 works in almost every player: it keeps the year (and day and month when the file has them) and joins several artists or genres with “/”. 2.4 allows a full date and several values per field.",
                     ),
-                    note("Undo returns the tag to its old version."),
+                    split.el,
+                    splitting,
+                    note("Undo returns the tag to its old version and values."),
                 ],
-                params: () => ({ version: version.value }),
+                params: () => ({
+                    version: version.value,
+                    split: version.value === "2.4" && split.input.checked ? boxes.filter((b) => b.input.checked).map((b) => b.k) : [],
+                    keep: keep.value
+                        .split(",")
+                        .map((x) => x.trim())
+                        .filter(Boolean),
+                }),
             };
         },
     },

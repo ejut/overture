@@ -344,3 +344,31 @@ def test_id3_convert_only_touches_tags_in_the_other_version() -> None:
     assert sets(id3_convert(tracks, version="2.4")) == {"2.mp3": {"id3_version": "2.4"}}
     with pytest.raises(OpError):
         id3_convert(tracks, version="2.2")
+
+
+def test_id3_convert_can_split_on_slash_but_keeps_named_values_whole() -> None:
+    from overture.ops.id3_convert import id3_convert
+
+    tracks = [
+        track(
+            1,
+            path="/m/a/1.mp3",
+            id3_version="2.3",
+            artists=["Ke/Pit", "AC/DC"],
+            genres=["Soul/Jazz"],
+        ),
+        track(2, path="/m/a/2.mp3", id3_version="2.4", artists=["A/B"]),
+        track(3, path="/m/a/3.mp3", id3_version="2.4", artists=["Solo"]),
+    ]
+    out = sets(id3_convert(tracks, version="2.4", split=["artists"], keep=["ac/dc"]))
+    assert out == {
+        "1.mp3": {"artists": ["Ke", "Pit", "AC/DC"], "id3_version": "2.4"},
+        "2.mp3": {"artists": ["A", "B"]},
+    }
+    # nothing is split on the way to 2.3
+    assert sets(id3_convert(tracks, version="2.3", split=["artists"])) == {
+        "2.mp3": {"id3_version": "2.3"},
+        "3.mp3": {"id3_version": "2.3"},
+    }
+    with pytest.raises(OpError):
+        id3_convert(tracks, split=["title"])

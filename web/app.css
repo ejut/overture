@@ -1099,3 +1099,4 @@ button.cover-choose:hover { text-decoration: underline; }
 .field input.dirty, .field input.cleared { padding-right: 30px; }
 .field input.dirty:focus, .field input.cleared:focus { padding-right: 52px; }
 .field input.dirty:focus ~ .undo-x, .field input.cleared:focus ~ .undo-x { margin-right: 28px; }
+.tool-chip input[type=checkbox] { display: none !important; }
