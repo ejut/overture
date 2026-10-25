@@ -118,7 +118,7 @@ export function filterBar({ title, onFind, editor = false, filter = true, covers
         close();
         const spacing = h(
             "div",
-            { class: "segmented", role: "radiogroup", "aria-label": "Row spacing" },
+            { class: "segmented", role: "radiogroup", "aria-label": "Size" },
             ...DENSITIES.map((d) =>
                 h(
                     "button",
@@ -140,8 +140,8 @@ export function filterBar({ title, onFind, editor = false, filter = true, covers
             ),
         );
         viewPanel.replaceChildren(
+            h("div", { class: "fp-block" }, h("div", { class: "fp-label" }, "Size"), spacing),
             h("div", { class: "fp-head" }, h("strong", {}, "List options"), h("span", { class: "muted" }, "Applies to every list")),
-            h("div", { class: "fp-block" }, h("div", { class: "fp-label" }, "Row spacing"), spacing),
             covers
                 ? h(
                       "label",

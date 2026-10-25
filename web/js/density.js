@@ -1,8 +1,8 @@
 /** How much air the list rows get: compact (the default), normal or comfortable. Remembered per browser. */
 export const DENSITIES = [
-    { id: "compact", label: "Compact", extra: 0 },
-    { id: "normal", label: "Normal", extra: 6 },
-    { id: "comfortable", label: "Comfortable", extra: 14 },
+    { id: "compact", label: "Compact", extra: 0, card: 140 },
+    { id: "normal", label: "Normal", extra: 6, card: 170 },
+    { id: "comfortable", label: "Comfortable", extra: 14, card: 215 },
 ];
 
 const KEY = "overture.density";
@@ -18,6 +18,9 @@ export const getDensity = () => current;
 
 /** Extra pixels added to every row's height at the current density. */
 export const rowExtra = () => DENSITIES.find((d) => d.id === current).extra;
+
+/** Width of an album card at the current density. */
+export const cardWidth = () => DENSITIES.find((d) => d.id === current).card;
 
 export function setDensity(id) {
     if (!DENSITIES.some((d) => d.id === id) || id === current) return;
