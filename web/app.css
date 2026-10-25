@@ -554,8 +554,8 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),
   background: transparent; border: 1px solid var(--field-line); border-radius: var(--r-field, 2px);
 }
 input:not([type=checkbox]):not([type=radio]):focus, select:focus, textarea:focus { border-color: var(--accent); }
-.field input.dirty { background: color-mix(in srgb, var(--accent) 16%, transparent); }
-.field input.dirty:focus { background: color-mix(in srgb, var(--accent) 10%, var(--bg)); }
+.field input.dirty:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]) { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.field input.dirty:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):focus { background: color-mix(in srgb, var(--accent) 12%, var(--bg)); }
 button { background: var(--btn); border-color: var(--btn-line); box-shadow: var(--btn-shadow); }
 button:hover:not(:disabled), .panel button:not(.primary):not(.link):hover:not(:disabled) { background: var(--btn-hover); }
 .panel button:not(.primary):not(.link) { background: var(--btn); }
