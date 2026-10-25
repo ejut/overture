@@ -1,5 +1,6 @@
 """Run a batch operation on tracks from the index and stage the result as a changeset."""
 
+import dataclasses
 import inspect
 import os
 from collections.abc import Callable, Sequence
@@ -10,12 +11,18 @@ from typing import Any
 from sqlalchemy import Engine, func, select
 
 from overture.changes import engine as changes
+from overture.db.repositories import tracks as tracks_repo
 from overture.db.tables import Track
+from overture.library.fileinfo import file_info
+from overture.library.scanner import track_row
 from overture.ops import OpContext, OpError, OpResult, OpTrack
 from overture.ops.find_replace import find_replace
+from overture.ops.id3_convert import id3_convert
 from overture.ops.rename import rename_from_tags
 from overture.ops.renumber import renumber
 from overture.ops.templates import change_case, from_filename
+from overture.tagio.base import TagError, UnsupportedFormatError
+from overture.tagio.registry import get_handler, read_tags
 
 MAX_TRACKS = 20_000
 
@@ -25,6 +32,7 @@ OPERATIONS: dict[str, tuple[str, Callable[..., OpResult]]] = {
     "from_filename": ("Tags from file names", from_filename),
     "change_case": ("Change case", change_case),
     "rename_from_tags": ("Rename files from tags", rename_from_tags),
+    "id3_convert": ("Convert ID3 version", id3_convert),
 }
 
 
@@ -80,6 +88,35 @@ def _context(engine: Engine, tracks: Sequence[OpTrack]) -> OpContext:
     return OpContext(counts)
 
 
+def _read_id3_versions(engine: Engine, tracks: list[OpTrack]) -> list[OpTrack]:
+    """Index rows from before tag versions were recorded do not know theirs: read those files now
+    (and record it), so a conversion never works from a guess."""
+    out = []
+    rows = []
+    for t in tracks:
+        if "id3_version" in t.tags or not _has_id3(t.path):
+            out.append(t)
+            continue
+        try:
+            tags = read_tags(Path(t.path))
+            rows.append(track_row(t.path, file_info(os.stat(t.path)), tags))
+        except (OSError, TagError):
+            out.append(t)
+            continue
+        out.append(dataclasses.replace(t, tags=tags.model_dump()))
+    if rows:
+        with engine.begin() as conn:
+            tracks_repo.upsert_many(conn, rows)
+    return out
+
+
+def _has_id3(path: str) -> bool:
+    try:
+        return get_handler(Path(path)).has_id3
+    except UnsupportedFormatError:
+        return False
+
+
 def _run(
     engine: Engine, roots: Sequence[Path], name: str, ids: Sequence[int], params: dict[str, Any]
 ) -> tuple[str, list[OpTrack], OpResult]:
@@ -87,6 +124,8 @@ def _run(
         raise OpError(f"unknown operation {name!r}; choose from {', '.join(OPERATIONS)}")
     title, fn = OPERATIONS[name]
     tracks = load_tracks(engine, ids, roots)
+    if name == "id3_convert":
+        tracks = _read_id3_versions(engine, tracks)
     if "context" in inspect.signature(fn).parameters:
         params = {**params, "context": _context(engine, tracks)}
     try:

@@ -27,6 +27,7 @@ from mutagen.id3 import (
 from mutagen.trueaudio import TrueAudio
 from mutagen.wave import WAVE
 
+from overture import config
 from overture.artwork.store import sha1
 from overture.domain.models import TrackTags
 from overture.tagio._util import parse_pair
@@ -64,13 +65,15 @@ def _texts(frame: Any) -> list[str]:
 
 
 class ID3Handler(BaseHandler):
-    """Writes ID3v2.4, or v2.3 if that is what the file already has.
+    """Writes the ID3 version chosen in the settings: by default (keep) ID3v2.4 for new tags and
+    whatever version a file already has for existing ones.
 
     v2.3 has no multi-value separator, so multiple artists/genres are joined with "/"
     on save and read back as one string; that is a limitation of the format.
     """
 
     extensions: ClassVar[tuple[str, ...]] = (".mp3", ".mp2")
+    has_id3 = True
 
     # -- container hooks: MP3 keeps ID3 at the start of the file; WAV and AIFF wrap it in a chunk
     def _tags(self, path: Path) -> ID3:
@@ -118,16 +121,21 @@ class ID3Handler(BaseHandler):
         if album_id is not None:
             data["musicbrainz_albumid"] = next(iter(_texts(album_id)), None)
 
+        if len(tags) and tags.version[1] in (2, 3, 4):
+            data["id3_version"] = f"2.{tags.version[1]}"
+
         return TrackTags(**data)
 
     def _apply(self, path: Path, changes: dict[str, Any]) -> None:
         tags = self._tags(path)
-        # New tags get 2.4 (UTF-8, real multi-value); existing 2.3 files stay 2.3.
-        version = 3 if tags.version[1] == 3 else 4
+        # The version comes from a conversion asked for, else the setting; "keep" leaves an existing
+        # 2.3 tag at 2.3 and gives new tags 2.4 (UTF-8, real multi-value).
+        wanted = changes.get("id3_version") or config.get_settings().id3_version
+        version = {"2.3": 3, "2.4": 4}.get(wanted) or (3 if tags.version[1] == 3 else 4)
         encoding = 1 if version == 3 else 3  # v2.3 has no UTF-8; use UTF-16
 
         for field, value in changes.items():
-            if field in BaseHandler.NUMBER_FIELDS:
+            if field in BaseHandler.NUMBER_FIELDS or field == "id3_version":
                 continue
             if field == "cover":
                 current = _cover_frame(tags)
@@ -174,10 +182,22 @@ class ID3Handler(BaseHandler):
                         label += f"/{numbers[total]}"
                     tags.add(frame_cls(encoding=encoding, text=[label]))
 
+        # Frames are converted to the version being written (TDRC <-> TYER+TDAT+TIME, the separators
+        # of multi-value text): mutagen would otherwise write a 2.4 frame into a 2.3 tag.
+        tags.update_to_v23() if version == 3 else tags.update_to_v24()
         self._save(path, tags, version)
 
     def _matches(self, path: Path, field: str, expected: Any, actual: Any) -> bool:
         if super()._matches(path, field, expected, actual):
+            return True
+        # v2.3 keeps a date as year plus day and month: a month alone (1995-08) comes back as 1995.
+        if (
+            field == "date"
+            and isinstance(expected, str)
+            and isinstance(actual, str)
+            and expected.startswith(actual)
+            and self._tags(path).version[1] == 3
+        ):
             return True
         # v2.3 joins multiple values with "/" on save.
         if (

@@ -1,5 +1,6 @@
 import { api } from "./api.js";
 import { h } from "./dom.js";
+import { loadPrefs } from "./prefsload.js";
 
 const SOURCE = {
     saved: "changed here",
@@ -23,6 +24,9 @@ export function settingsView({ toast, groups: shown, title = "Settings" }) {
         };
         if (s.kind === "bool") {
             return h("input", { type: "checkbox", class: "switch", checked: Boolean(s.value), onchange: (e) => change(e.target.checked) });
+        }
+        if (s.kind === "choice") {
+            return h("select", { onchange: (e) => change(e.target.value) }, ...s.choices.map(([v, l]) => h("option", { value: v, selected: v === s.value }, l)));
         }
         if (s.kind === "lines") {
             return h("textarea", { rows: Math.max(2, (s.value ?? []).length), spellcheck: "false", oninput: (e) => change(e.target.value) }, display(s));
@@ -84,6 +88,7 @@ export function settingsView({ toast, groups: shown, title = "Settings" }) {
             errors = {};
             toast(items.some((s) => s.pending_restart) ? "Saved. Some changes apply after a restart." : "Saved");
             draw();
+            loadPrefs();
         } catch (err) {
             if (err.status === 422 && err.detail && typeof err.detail === "object" && !Array.isArray(err.detail)) {
                 errors = err.detail;

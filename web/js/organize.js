@@ -263,7 +263,7 @@ export function organizeView({ toast, selection }) {
         return h(
             "div",
             { class: "org-change" },
-            h("span", { class: "diff-field" }, `${c.field}: `),
+            h("span", { class: "diff-field" }, `${c.field === "id3_version" ? "ID3 version" : c.field}: `),
             h("span", { class: "old" }, describeValue(c.old)),
             " → ",
             h("span", { class: "new" }, describeValue(c.new)),

@@ -65,3 +65,68 @@ def test_total_without_number_rejected(mp3_file: Path) -> None:
     with pytest.raises(TagWriteError):
         write_tags(mp3_file, TagPatch(path=mp3_file, set={"track_total": 9}))
     assert mp3_file.read_bytes() == before
+
+
+def _raw(path: Path) -> tuple[tuple[int, ...], dict[str, list[str]]]:
+    tags = ID3(path, translate=False)
+    return tags.version[:2], {k: [str(t) for t in v.text] for k, v in tags.items() if k[0] == "T"}
+
+
+def test_convert_to_v23_and_back(mp3_file: Path) -> None:
+    write_tags(
+        mp3_file,
+        TagPatch(path=mp3_file, set={"title": "T", "date": "1995-08-01", "artists": ["A", "B"]}),
+    )
+    assert read_tags(mp3_file).id3_version == "2.4"
+
+    write_tags(mp3_file, TagPatch(path=mp3_file, set={"id3_version": "2.3"}))
+    version, frames = _raw(mp3_file)
+    assert version == (2, 3)
+    assert frames["TYER"] == ["1995"] and frames["TDAT"] == ["0108"] and "TDRC" not in frames
+    tags = read_tags(mp3_file)
+    assert tags.id3_version == "2.3" and tags.date == "1995-08-01" and tags.artists == ["A/B"]
+
+    write_tags(mp3_file, TagPatch(path=mp3_file, set={"id3_version": "2.4"}))
+    version, frames = _raw(mp3_file)
+    assert version == (2, 4) and frames["TDRC"] == ["1995-08-01"] and "TYER" not in frames
+
+
+def test_setting_decides_the_version_written(mp3_file: Path) -> None:
+    from overture import config
+
+    write_tags(mp3_file, TagPatch(path=mp3_file, set={"title": "T"}))
+    config.set_overrides({"id3_version": "2.3"})
+    try:
+        write_tags(mp3_file, TagPatch(path=mp3_file, set={"date": "2001"}))
+        assert ID3(mp3_file).version[:2] == (2, 3)
+        config.set_overrides({"id3_version": "keep"})
+        write_tags(mp3_file, TagPatch(path=mp3_file, set={"title": "U"}))
+        assert ID3(mp3_file).version[:2] == (2, 3)  # keep: an existing 2.3 tag stays 2.3
+        config.set_overrides({"id3_version": "2.4"})
+        write_tags(mp3_file, TagPatch(path=mp3_file, set={"title": "V"}))
+        assert ID3(mp3_file).version[:2] == (2, 4)
+    finally:
+        config.set_overrides({})
+
+
+def test_month_only_date_in_v23_keeps_the_year(mp3_file: Path) -> None:
+    write_tags(mp3_file, TagPatch(path=mp3_file, set={"title": "T", "id3_version": "2.3"}))
+    write_tags(mp3_file, TagPatch(path=mp3_file, set={"date": "1996-03"}))
+    assert read_tags(mp3_file).date == "1996"
+
+
+def test_id3_version_is_refused_for_other_formats(tmp_path: Path) -> None:
+    import shutil
+
+    import pytest
+
+    from overture.tagio.base import TagWriteError
+
+    src = Path(__file__).parents[1] / "fixtures"
+    flac = next(src.glob("*.flac"), None)
+    if flac is None:
+        pytest.skip("no flac fixture")
+    copy = tmp_path / flac.name
+    shutil.copy(flac, copy)
+    with pytest.raises(TagWriteError):
+        write_tags(copy, TagPatch(path=copy, set={"id3_version": "2.3"}))

@@ -11,6 +11,7 @@ LIST_FIELDS = frozenset(n for n, f in TrackTags.model_fields.items() if f.annota
 INT_FIELDS = frozenset({"track_number", "track_total", "disc_number", "disc_total"})
 MBID_FIELDS = frozenset({"musicbrainz_recordingid", "musicbrainz_albumid"})
 
+ID3_VERSIONS = ("2.3", "2.4")
 _DATE_RE = re.compile(r"^\d{4}(-\d{2}(-\d{2})?)?$")
 _SHA1_RE = re.compile(r"^[0-9a-f]{40}$")
 
@@ -58,6 +59,8 @@ def _coerce_value(field: str, value: Any) -> Any:
         return None
     if field == "date" and not _DATE_RE.match(text):
         raise PatchError(f"date: expected YYYY, YYYY-MM or YYYY-MM-DD, got {text!r}")
+    if field == "id3_version" and text not in ID3_VERSIONS:
+        raise PatchError("id3_version: expected 2.3 or 2.4")
     if field == "cover":
         text = text.lower()
         if not _SHA1_RE.match(text):

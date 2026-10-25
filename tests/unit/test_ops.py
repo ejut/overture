@@ -330,3 +330,17 @@ def test_rename_targets_always_stay_inside_the_library_whatever_the_tags_say() -
             dest.encode("utf-8")  # always representable
             if not move:
                 assert dest.count("/") == 3  # /lib/old/<name>: never leaves the file's folder
+
+
+def test_id3_convert_only_touches_tags_in_the_other_version() -> None:
+    from overture.ops.id3_convert import id3_convert
+
+    tracks = [
+        track(1, path="/m/a/1.mp3", id3_version="2.4"),
+        track(2, path="/m/a/2.mp3", id3_version="2.3"),
+        track(3, path="/m/a/3.flac", id3_version=None),
+    ]
+    assert sets(id3_convert(tracks, version="2.3")) == {"1.mp3": {"id3_version": "2.3"}}
+    assert sets(id3_convert(tracks, version="2.4")) == {"2.mp3": {"id3_version": "2.4"}}
+    with pytest.raises(OpError):
+        id3_convert(tracks, version="2.2")

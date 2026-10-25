@@ -15,7 +15,7 @@ class SettingOut(BaseModel):
     group: str
     label: str
     help: str
-    kind: str  # text | secret | number | bool | lines
+    kind: str  # text | secret | number | bool | lines | choice
     value: Any  # the current value; null for a password (see `is_set`)
     is_set: bool
     source: str  # saved | environment | default
@@ -24,6 +24,7 @@ class SettingOut(BaseModel):
     pending_restart: bool  # saved, but the running server still uses the old value
     minimum: float | None
     optional: bool
+    choices: list[tuple[str, str]]  # kind "choice": (value, label)
 
 
 class SettingsIn(BaseModel):
@@ -46,6 +47,7 @@ def _out() -> list[SettingOut]:
             pending_restart=v.pending_restart,
             minimum=v.spec.minimum,
             optional=v.spec.optional,
+            choices=list(v.spec.choices),
         )
         for v in rs.describe()
     ]

@@ -1,6 +1,7 @@
 import { api, qs } from "./api.js";
 import { h } from "./dom.js";
 import { filterQuery, isFiltered } from "./filterbar.js";
+import { dateLabel, prefs } from "./prefs.js";
 import { getCovers } from "./density.js";
 import { grid } from "./grid.js";
 import { trackMenu } from "./menus.js";
@@ -141,9 +142,9 @@ export function tracksView(
             {
                 id: "year",
                 edit: "date",
-                label: "Year",
-                width: 56,
-                cell: (t) => (t.tags.date ?? "").slice(0, 4),
+                label: dateLabel(),
+                width: prefs.id3 === "2.3" ? 56 : 90,
+                cell: (t) => (prefs.id3 === "2.3" ? (t.tags.date ?? "").slice(0, 4) : (t.tags.date ?? "")),
             },
             {
                 id: "genre",

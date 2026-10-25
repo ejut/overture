@@ -1,6 +1,6 @@
 from functools import lru_cache
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     # Hard-link (or copy) each file here just before it is rewritten; see changes/backup.py.
     backup_dir: Path | None = None
     backup_keep_days: int = 30  # 0 keeps backups forever
+    # The ID3 version written to MP3 files: "keep" leaves a tag in the version it has (new tags get
+    # 2.4); "2.3" or "2.4" rewrites every tag Overture edits in that version.
+    id3_version: Literal["keep", "2.3", "2.4"] = "keep"
 
     # Where removed duplicates go until the trash is emptied. Default: <data_dir>/trash.
     trash_dir: Path | None = None

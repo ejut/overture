@@ -1,5 +1,7 @@
 // Pure helpers (no DOM), unit-tested with `node --test web/test`.
 
+import { dateLabel, prefs } from "./prefs.js";
+
 export const FIELDS = [
     { key: "title", label: "Title" },
     { key: "artists", label: "Artists", list: true },
@@ -13,7 +15,15 @@ export const FIELDS = [
     { key: "track_total", label: "Track total", int: true },
     { key: "disc_number", label: "Disc #", int: true },
     { key: "disc_total", label: "Disc total", int: true },
-    { key: "date", label: "Year", hint: "A year" },
+    {
+        key: "date",
+        get label() {
+            return dateLabel();
+        },
+        get hint() {
+            return prefs.id3 === "2.3" ? "A year" : "A year, or a full date as YYYY-MM-DD";
+        },
+    },
     { key: "musicbrainz_recordingid", label: "MB recording" },
     { key: "musicbrainz_albumid", label: "MB release" },
 ];
@@ -23,7 +33,7 @@ const LIST_SEP = ";";
 export function formatValue(field, value) {
     if (value == null) return "";
     if (field.bool) return value ? "yes" : "";
-    if (field.key === "date" && /^\d{4}\b/.test(String(value))) return String(value).slice(0, 4); // the year only; a full date in the file is left alone until the field is edited
+    if (field.key === "date" && prefs.id3 === "2.3" && /^\d{4}\b/.test(String(value))) return String(value).slice(0, 4); // with ID3v2.3 the year only; a full date in the file is left alone until the field is edited
     return field.list ? value.join(`${LIST_SEP} `) : String(value);
 }
 

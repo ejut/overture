@@ -30,6 +30,7 @@ class BaseHandler(ABC):
     """Shared write workflow: validate, copy, edit the copy, verify, atomically replace."""
 
     extensions: ClassVar[tuple[str, ...]]
+    has_id3: ClassVar[bool] = False  # ID3 tags: `id3_version` can be read and changed
 
     @abstractmethod
     def read(self, path: Path) -> TrackTags: ...
@@ -69,6 +70,8 @@ class BaseHandler(ABC):
         changes = coerce_patch(patch)
         if not changes:
             return
+        if "id3_version" in changes and (not self.has_id3 or changes["id3_version"] is None):
+            raise TagWriteError(f"{path}: only an ID3 tag has a version, and it cannot be removed")
         if "cover" in changes:
             # Keep the image being replaced or removed, so the edit can be undone.
             old = self.read_cover(path)

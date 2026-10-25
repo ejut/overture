@@ -43,15 +43,20 @@ def test_untagged_file_reads_empty(audio: Path) -> None:
     assert read_tags(audio) == TrackTags()
 
 
+def read_content(path: Path) -> TrackTags:
+    """The tags without the ID3 version, which only ID3 files have."""
+    return read_tags(path).model_copy(update={"id3_version": None})
+
+
 def test_full_round_trip(audio: Path) -> None:
     write(audio, **FULL)
-    assert read_tags(audio) == TrackTags(**FULL)
+    assert read_content(audio) == TrackTags(**FULL)
 
 
 def test_patch_only_touches_named_fields(audio: Path) -> None:
     write(audio, **FULL)
     write(audio, title="New Title")
-    assert read_tags(audio) == TrackTags(**{**FULL, "title": "New Title"})
+    assert read_content(audio) == TrackTags(**{**FULL, "title": "New Title"})
 
 
 def test_clear_removes_fields(audio: Path) -> None:

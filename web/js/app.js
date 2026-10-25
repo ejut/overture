@@ -1,6 +1,7 @@
 import { clearable } from "./clear.js";
 import { api, qs } from "./api.js";
 import { accountView } from "./account.js";
+import { loadPrefs } from "./prefsload.js";
 import { appearanceView, applyLook } from "./appearance.js";
 import { albumView } from "./album.js";
 import { albumsView } from "./albums.js";
@@ -88,7 +89,7 @@ async function refreshSelected(ids) {
 }
 
 const SETTINGS_PAGES = {
-    library: { groups: ["Library", "Watching"], title: "Library settings" },
+    library: { groups: ["Library", "Watching", "Tags"], title: "Library settings" },
     safety: { groups: ["Safety"], title: "Safety settings" },
     integrations: { groups: ["MusicBrainz", "Discogs", "AcoustID", "Cover art sources", "Navidrome"], title: "Integrations" },
 };
@@ -111,6 +112,11 @@ async function refreshBadges() {
 }
 
 window.addEventListener("overture:badges", refreshBadges);
+// the ID3 setting changed: Year/Date wording in the panel and the tables
+window.addEventListener("overture:prefs", () => {
+    editor.rerender?.();
+    if (document.body.dataset.mode === "app" && /^#\/(tracks|search|album|artist|directories)/.test(location.hash)) route();
+});
 // files were rewritten from a dialog: redraw the page behind it
 window.addEventListener("overture:changed", () => {
     refreshSelected(selection.tracks.map((t) => t.id)).catch(() => {});
@@ -154,6 +160,7 @@ function signedIn(user) {
     document.body.dataset.mode = "app";
     selection.clear();
     editor.rerender?.();
+    loadPrefs();
     jobs.start();
     activityBar.start();
     if (!started) {

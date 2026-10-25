@@ -1,5 +1,6 @@
 import { api } from "./api.js";
 import { h } from "./dom.js";
+import { dateLabel } from "./prefs.js";
 
 const TEXT_FIELDS = [
     ["title", "Title"],
@@ -7,7 +8,7 @@ const TEXT_FIELDS = [
     ["album", "Album"],
     ["album_artists", "Album artist"],
     ["genres", "Genres"],
-    ["date", "Year"],
+    ["date", "Date"],
 ];
 const CASE_FIELDS = TEXT_FIELDS.filter(([k]) => k !== "date");
 
@@ -22,6 +23,7 @@ const chip = (label, checked = false) => {
 };
 const labelled = (text, control) => h("label", { class: "tool-field" }, h("span", { class: "tool-label" }, text), control);
 const note = (text) => h("div", { class: "tool-note" }, text);
+const dateField = () => TEXT_FIELDS.map(([k, l]) => [k, k === "date" ? dateLabel() : l]);
 const select = (options, value) => h("select", {}, ...options.map(([v, l]) => h("option", { value: v, selected: v === value }, l)));
 
 /** Each operation: a title, a form, and a function turning the form into API params. Used by the Organize page. */
@@ -31,7 +33,7 @@ export const OPERATIONS = {
         blurb: "Replace text in one tag across many songs, with plain text or a regular expression.",
         title: "Find and replace",
         form() {
-            const field = select(TEXT_FIELDS, "title");
+            const field = select(dateField(), "title");
             const find = h("input", { placeholder: "Find", spellcheck: "false" });
             const replace = h("input", {
                 placeholder: "Replace with",
@@ -147,6 +149,30 @@ export const OPERATIONS = {
                     folder: move.input.checked ? folder.value : "",
                     companions: companions.input.checked,
                 }),
+            };
+        },
+    },
+    id3_convert: {
+        group: "Files",
+        blurb: "Convert the ID3 tags of MP3 files between version 2.3 and 2.4.",
+        title: "Convert ID3 version",
+        form() {
+            const version = select(
+                [
+                    ["2.3", "ID3v2.3"],
+                    ["2.4", "ID3v2.4"],
+                ],
+                "2.3",
+            );
+            return {
+                els: [
+                    labelled("Convert to", version),
+                    note(
+                        "Only MP3 tags in the other version are rewritten; other files are skipped. 2.3 works in almost every player: it keeps the year (and day and month when the file has them) and joins several artists or genres with “/”. 2.4 allows a full date and several values per field, but converting back does not split them again.",
+                    ),
+                    note("Undo returns the tag to its old version."),
+                ],
+                params: () => ({ version: version.value }),
             };
         },
     },

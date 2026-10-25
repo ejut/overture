@@ -24,6 +24,9 @@ class TrackTags(BaseModel):
     date: str | None = None  # ISO 8601 partial: YYYY, YYYY-MM or YYYY-MM-DD
     musicbrainz_recordingid: str | None = None
     musicbrainz_albumid: str | None = None
+    # ID3 files only: the version of the tag in the file, "2.3" or "2.4" (None for other formats).
+    # Setting it converts the tag to that version.
+    id3_version: str | None = None
     # SHA-1 of the front cover image bytes (the image itself lives in the file and, once
     # touched by Overture, in the artwork blob store).
     cover: str | None = None

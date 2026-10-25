@@ -23,10 +23,11 @@ class Spec:
     group: str
     label: str
     help: str
-    kind: str  # text | secret | number | bool | lines
+    kind: str  # text | secret | number | bool | lines | choice
     restart: bool = False
     minimum: float | None = None
     optional: bool = False  # an empty value means "not set" (stored as null)
+    choices: tuple[tuple[str, str], ...] = ()  # kind "choice": (value, label) pairs
 
 
 SPECS: tuple[Spec, ...] = (
@@ -96,6 +97,20 @@ SPECS: tuple[Spec, ...] = (
         "number",
         restart=True,
         minimum=1,
+    ),
+    Spec(
+        "id3_version",
+        "Tags",
+        "ID3 version for MP3 files",
+        "2.3 works in almost every player and keeps a year (more or less); 2.4 allows a full date "
+        "and several values per field. Keep leaves each file's tag as it is. Convert files you "
+        "already have in Organize.",
+        "choice",
+        choices=(
+            ("keep", "Keep each file's version"),
+            ("2.4", "ID3v2.4"),
+            ("2.3", "ID3v2.3"),
+        ),
     ),
     Spec("read_only", "Safety", "Read-only mode", "Refuse every write to your files.", "bool"),
     Spec(
