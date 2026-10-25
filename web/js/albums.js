@@ -1,12 +1,92 @@
 import { api, qs } from "./api.js";
 import { h } from "./dom.js";
+import { icon } from "./icons.js";
 import { openMatch } from "./match.js";
 import { session } from "./session.js";
 import { filterBar, filterQuery, isFiltered } from "./filterbar.js";
 import { getCovers } from "./density.js";
 import { grid } from "./grid.js";
+import { showContextMenu } from "./contextmenu.js";
 import { albumMenu } from "./menus.js";
 import { loadRoots, relativePath } from "./roots.js";
+
+const LAYOUT_KEY = "overture.albumsLayout";
+const readLayout = () => {
+    try {
+        return localStorage.getItem(LAYOUT_KEY) === "cards" ? "cards" : "list";
+    } catch {
+        return "list";
+    }
+};
+
+/** The albums as a wall of cards: cover, title, artist. Pages load as you scroll. */
+function cardsView(toast) {
+    const el = h("div", { class: "list" });
+    const wall = h("div", { class: "album-cards" });
+    const foot = h("div", { class: "foot" });
+    el.append(wall, foot);
+    let cursor = null;
+    let done = false;
+    let busy = false;
+    let epoch = 0;
+
+    const card = (a) => {
+        const art = a.cover ? h("img", { class: "card-art", loading: "lazy", alt: "", src: `/api/albums/art${qs({ album_key: a.album_key, size: 256 })}` }) : h("div", { class: "card-art none" }, "♪");
+        const c = h(
+            "a",
+            { class: "album-card", href: `#/album/${encodeURIComponent(a.album_key)}`, title: a.album || "" },
+            art,
+            h("div", { class: "card-title" }, a.album || "(no album)"),
+            h("div", { class: "card-sub muted" }, a.album_artist || ""),
+            h("div", { class: "card-sub muted" }, `${a.track_count} ${a.track_count === 1 ? "song" : "songs"}`),
+        );
+        c.addEventListener("contextmenu", (e) => {
+            const items = albumMenu(a, { toast });
+            if (!items?.length) return;
+            e.preventDefault();
+            showContextMenu(e.clientX, e.clientY, items);
+        });
+        return c;
+    };
+
+    async function more() {
+        if (busy || done) return;
+        busy = true;
+        const mine = epoch;
+        try {
+            const page = await api(`/albums${qs({ cursor, limit: 100, ...filterQuery() })}`);
+            if (mine !== epoch) return;
+            wall.append(...page.items.map(card));
+            cursor = page.next_cursor;
+            done = !cursor;
+            foot.textContent = done ? (wall.children.length ? `${wall.children.length} shown` : isFiltered() ? "No albums match the filter." : "No albums yet.") : "";
+        } catch (err) {
+            toast(err.message, true);
+            done = true;
+        } finally {
+            busy = false;
+        }
+        fill();
+    }
+    // keep loading while the wall does not yet fill the screen
+    const fill = () => {
+        if (!done && !busy && el.scrollHeight - el.scrollTop - el.clientHeight < 400) more();
+    };
+    el.addEventListener("scroll", fill, { passive: true });
+    const resize = new ResizeObserver(fill);
+    resize.observe(el);
+
+    const reload = () => {
+        epoch++;
+        cursor = null;
+        done = false;
+        busy = false;
+        wall.replaceChildren();
+        foot.textContent = "";
+        more();
+    };
+    return { el, reload, destroy: () => resize.disconnect() };
+}
 
 export function albumsView(toast) {
     const g = grid({
@@ -65,14 +145,49 @@ export function albumsView(toast) {
             },
         ],
     });
-    loadRoots().then(() => g.reload());
-    const bar = filterBar({ title: "Albums", onFind: () => g.reload(), covers: true });
+    const cards = cardsView(toast);
+    let layout = readLayout();
+    const current = () => (layout === "cards" ? cards : g);
+    const pane = h("div", { class: "pane" });
+    const bar = filterBar({ title: "Albums", onFind: () => current().reload(), covers: true });
+
+    // List or cards, remembered in this browser
+    const choice = h(
+        "div",
+        { class: "segmented layout-switch", role: "radiogroup", "aria-label": "Layout" },
+        ...[
+            ["list", "listview", "List"],
+            ["cards", "cardview", "Cards"],
+        ].map(([id, glyph, label]) => h("button", { type: "button", role: "radio", "data-layout": id, title: label, "aria-label": label, onclick: () => show(id) }, icon(glyph))),
+    );
+    bar.el.querySelector(".spacer").after(choice);
+
+    function show(next, remember = true) {
+        layout = next;
+        if (remember) {
+            try {
+                localStorage.setItem(LAYOUT_KEY, next);
+            } catch {
+                /* the choice just does not stick */
+            }
+        }
+        for (const b of choice.children) {
+            const on = b.dataset.layout === layout;
+            b.classList.toggle("on", on);
+            b.setAttribute("aria-checked", String(on));
+        }
+        pane.replaceChildren(bar.el, current().el);
+        loadRoots().then(() => current().reload());
+    }
+    show(layout, false);
     return {
-        el: h("div", { class: "pane" }, bar.el, g.el),
-        reload: () => g.reload(),
+        el: pane,
+        reload: () => current().reload(),
+        repaint: () => g.repaint?.(),
         destroy: () => {
             bar.destroy();
             g.destroy();
+            cards.destroy();
         },
     };
 }
