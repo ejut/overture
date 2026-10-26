@@ -1,10 +1,16 @@
+from pathlib import Path
+from typing import Any
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import ColumnElement
 from sqlalchemy.orm import Session
 
 from overture.api.deps import current_user, session_dep, track_filters
 from overture.api.schemas import TrackPageOut
+from overture.db.tables import Track
 from overture.library import queries
+from overture.tagio import registry
+from overture.tagio.base import TagError
 
 router = APIRouter(tags=["tracks"], dependencies=[Depends(current_user)])
 
@@ -60,4 +66,19 @@ def search(
     try:
         return queries.search_page(session, q, cursor=cursor, limit=limit, where=where)
     except ValueError as exc:  # a misused filter, or a cursor from another query
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.get("/tracks/{track_id}/info")
+def track_info(track_id: int, session: Session = Depends(session_dep)) -> dict[str, Any]:
+    """Facts read from the file itself: codec, bitrate, sample rate, channels, bit depth, tag
+    formats and size. Nothing here is indexed; it is read when asked for."""
+    path = session.get(Track, track_id)
+    if path is None:
+        raise HTTPException(404, "no such track")
+    try:
+        return registry.audio_info(Path(path.path))
+    except FileNotFoundError as exc:
+        raise HTTPException(404, "the file is gone") from exc
+    except (TagError, OSError) as exc:
         raise HTTPException(422, str(exc)) from exc

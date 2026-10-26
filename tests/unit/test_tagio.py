@@ -131,3 +131,13 @@ def test_verification_failure_aborts_replace(audio: Path, monkeypatch: pytest.Mo
     with pytest.raises(TagWriteError):
         write(audio, title="x")
     assert audio.read_bytes() == before
+
+
+def test_audio_info_for_every_format(audio: Path) -> None:
+    from overture.tagio.registry import audio_info
+
+    write(audio, title="T")
+    info = audio_info(audio)
+    assert info["size"] == audio.stat().st_size
+    assert info["kind"]
+    assert info["tag_formats"], "the tag format the file carries is named"

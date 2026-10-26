@@ -9,6 +9,7 @@ import { attachValues, suggestsValues } from "./values.js";
 import { FIELDS, commonValue, buildPatches, matchTarget, splitMiddle } from "./logic.js";
 import { openCoverPicker } from "./coverpicker.js";
 import { openMatch } from "./match.js";
+import { infoBody } from "./editorinfo.js";
 
 const FOLD_KEY = "overture.editorCollapsed";
 export const readFolded = () => {
@@ -331,6 +332,7 @@ export function editorPanel(selection, { onStaged, onApplied, toast }) {
             section("metadata", "Metadata", ...group("metadata")),
             section("extended", "Extended metadata", ...group("extended")),
             section("musicbrainz", "MusicBrainz", ...group("musicbrainz"), matchButton(tracks)),
+            section("info", "Info", infoBody(tracks)),
             h("div", { class: "row sticky" }, apply, stage),
             errorBox,
         );

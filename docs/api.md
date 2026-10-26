@@ -82,6 +82,7 @@ cookie from `POST /api/auth/login`.
 | GET | `/api/system` | user | Configuration and health of this installation (administrators only). Never includes passwords. |
 | GET | `/api/tracks` | user | Tracks, keyset-paginated; filter by album, artist, folder or ids, sort by path, title, artist, album, album artist or track. |
 | GET | `/api/tracks/{track_id}/art` | user | The embedded cover of one track (optionally as a thumbnail). |
+| GET | `/api/tracks/{track_id}/info` | user | Facts read from the file itself: codec, bitrate, sample rate, channels, bit depth, tag formats and size. Nothing here is indexed; it is read when asked for. |
 | GET | `/api/trash` | user | Removals whose files are still in the trash, newest first. |
 | DELETE | `/api/trash/{batch}` | user | Delete a removal's files for good. This cannot be undone. |
 | POST | `/api/trash/{batch}/restore` | user | Move a removal's files back where they were; the library re-indexes them. |

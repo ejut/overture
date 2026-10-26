@@ -1100,3 +1100,9 @@ button.cover-choose:hover { text-decoration: underline; }
 .field input.dirty:focus, .field input.cleared:focus { padding-right: 52px; }
 .field input.dirty:focus ~ .undo-x, .field input.cleared:focus ~ .undo-x { margin-right: 28px; }
 .tool-chip input[type=checkbox] { display: none !important; }
+
+/* Edit panel: Info section */
+.info { display: grid; gap: 4px; font-size: 12.5px; }
+.info-row { display: grid; grid-template-columns: 78px 1fr; gap: 4px; align-items: baseline; }
+.info-k { color: var(--muted); }
+.info-v { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: text; }
