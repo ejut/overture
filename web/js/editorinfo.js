@@ -3,7 +3,7 @@ import { h } from "./dom.js";
 import { extension, formatAdded, formatLength } from "./logic.js";
 
 const cache = new Map(); // track id -> what the file said; dropped when files change
-window.addEventListener("overture:changed", () => cache.clear());
+let listening = false;
 
 const CHANNELS = { 1: "mono", 2: "stereo", 6: "5.1", 8: "7.1" };
 
@@ -50,6 +50,10 @@ const row = (label, value) => (value ? h("div", { class: "info-row" }, h("span",
 
 /** Facts about the selected song(s): the file's format and quality, its tag version, size, dates. */
 export function infoBody(tracks) {
+    if (!listening) {
+        listening = true;
+        window.addEventListener("overture:changed", () => cache.clear());
+    }
     const body = h("div", { class: "info" });
     if (tracks.length === 1) {
         const t = tracks[0];
