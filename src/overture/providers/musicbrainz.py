@@ -14,7 +14,19 @@ from overture.providers.ratelimit import MUSICBRAINZ, RateLimiter
 
 _UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 _MAX_RETRY_WAIT = 30.0
-_ATTEMPTS = 4  # waits of 2, 4 and 8 s (or what Retry-After says) in between
+_ATTEMPTS = 4  # a limit on us: waits of 2, 4 and 8 s (or what Retry-After says) in between
+_BUSY_BUDGET = 45.0  # seconds one request may spend waiting out a busy server
+_BUSY_WHO = {"global", "search-shed"}
+
+
+def _server_busy(response: httpx.Response) -> bool:
+    """MusicBrainz turning away part of everyone's requests (load shedding, marked by its
+    X-RateLimit-Who header) rather than limiting this client. Such a refusal says nothing about our
+    pace, so it is retried after the second it asks for, without slowing the other requests."""
+    who = response.headers.get("x-ratelimit-who", "")
+    return response.status_code == 503 and (who in _BUSY_WHO or who.endswith("-shed"))
+
+
 _LUCENE_SPECIAL = re.compile(r'([+\-&|!(){}\[\]^"~*?:\\/])')
 
 
@@ -78,6 +90,11 @@ class MusicBrainzClient:
         if self._cache and (hit := self._cache.get(key)) is not None:
             return hit
         response = self._request(path, params)
+        if _server_busy(response):
+            raise ProviderError(
+                "MusicBrainz is too busy right now (it is turning away requests from everyone); "
+                "try again in a little while"
+            )
         if response.status_code in (429, 503):
             raise ProviderError("MusicBrainz is rate limiting us; try again in a minute")
         if response.status_code == 404:
@@ -93,9 +110,12 @@ class MusicBrainzClient:
         return body
 
     def _request(self, path: str, params: Mapping[str, str]) -> httpx.Response:
-        """One request; when MusicBrainz asks us to slow down, wait, space later requests further
-        apart, and try again a few times."""
-        for attempt in range(1, _ATTEMPTS + 1):
+        """One request. When MusicBrainz limits us, wait, space later requests further apart and
+        try again a few times; when it is shedding load for everyone, keep retrying after the
+        pause it asks for, for up to `_BUSY_BUDGET` seconds."""
+        throttles = 0
+        waited = 0.0
+        while True:
             self._limiter.wait()
             try:
                 response = self._http.get(path, params={**params, "fmt": "json"})
@@ -104,14 +124,20 @@ class MusicBrainzClient:
             if response.status_code not in (429, 503):
                 self._limiter.accepted()
                 return response
-            self._limiter.throttled()
-            if attempt == _ATTEMPTS:
-                return response
             retry_after = response.headers.get("retry-after", "")
-            backoff = 2.0 * 2 ** (attempt - 1)
             asked = float(retry_after) if retry_after.isdigit() else 0.0
-            self._sleep(min(max(asked, backoff), _MAX_RETRY_WAIT))
-        raise AssertionError("unreachable")  # pragma: no cover
+            if _server_busy(response):
+                pause = max(asked, 1.0)
+            else:
+                throttles += 1
+                self._limiter.throttled()
+                if throttles >= _ATTEMPTS:
+                    return response
+                pause = min(max(asked, 2.0 * 2 ** (throttles - 1)), _MAX_RETRY_WAIT)
+            if waited + pause > _BUSY_BUDGET:
+                return response
+            self._sleep(pause)
+            waited += pause
 
     def search_releases(
         self, artist: str, album: str, *, limit: int = 25, year: str | None = None

@@ -74,6 +74,7 @@ def client(t: httpx.MockTransport, cache: ResponseCache | None = None) -> MusicB
         cache=cache,
         limiter=RateLimiter(0),
         transport=t,
+        sleep=lambda _s: None,
     )
 
 
@@ -149,6 +150,43 @@ def test_a_throttled_request_is_retried_with_growing_waits_then_gives_up() -> No
     with pytest.raises(ProviderError, match="rate"):
         c2.get_release(RID)
     assert len(calls) == 4 and sleeps[-3:] == [2.0, 4.0, 8.0]
+
+
+BUSY = {"retry-after": "1", "x-ratelimit-who": "global", "x-ratelimit-zone": "global"}
+
+
+def test_a_busy_server_is_retried_after_its_pause_without_slowing_us_down() -> None:
+    calls: list[int] = []
+    sleeps: list[float] = []
+    limiter = RateLimiter(1.0)
+
+    def shedding(request: httpx.Request) -> httpx.Response:
+        calls.append(1)
+        if len(calls) <= 5:  # five refusals in a row: more than a limit on us would get
+            return httpx.Response(503, headers=BUSY)
+        return httpx.Response(200, json=RELEASE)
+
+    c = MusicBrainzClient(
+        "UA (t@example.org)",
+        limiter=limiter,
+        transport=httpx.MockTransport(shedding),
+        sleep=sleeps.append,
+    )
+    limiter.wait = lambda: None  # type: ignore[method-assign]
+    assert c.get_release(RID).title == "OK Computer"
+    assert len(calls) == 6 and sleeps == [1.0] * 5
+    assert limiter.interval == 1.0  # load shedding is not about our pace
+
+
+def test_a_server_busy_for_too_long_says_so() -> None:
+    sleeps: list[float] = []
+    always = httpx.MockTransport(lambda r: httpx.Response(503, headers=BUSY))
+    c = MusicBrainzClient(
+        "UA (t@example.org)", limiter=RateLimiter(0), transport=always, sleep=sleeps.append
+    )
+    with pytest.raises(ProviderError, match="too busy"):
+        c.get_release(RID)
+    assert sum(sleeps) <= 45
 
 
 def test_network_and_json_failures_do_not_leak_details() -> None:
@@ -380,3 +418,21 @@ def test_throttling_slows_the_limiter_and_success_eases_it_back() -> None:
     for _ in range(60):
         limiter.accepted()
     assert limiter.interval == 1.0
+
+
+@pytest.mark.parametrize(
+    "album,expected",
+    [
+        ("30 Greatest Hits [Disc 1]", "30 Greatest Hits"),
+        ("The Wall (CD 2)", "The Wall"),
+        ("Sign o' the Times - Disc 2", "Sign o' the Times"),
+        ("Mellon Collie CD1", "Mellon Collie"),
+        ("Disc 1", "Disc 1"),  # nothing else left: keep it
+        ("1984", "1984"),
+        ("Discovery", "Discovery"),
+    ],
+)
+def test_disc_markers_are_left_out_of_the_search(album: str, expected: str) -> None:
+    from overture.providers.enrich import without_disc
+
+    assert without_disc(album) == expected

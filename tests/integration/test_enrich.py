@@ -148,6 +148,28 @@ def test_candidates_are_ranked_by_how_well_the_tracks_match(
     assert big["matched"] == 0 and good["fit"] > big["fit"]
 
 
+def test_a_release_musicbrainz_will_not_send_is_still_listed_unchecked(
+    client: TestClient, lib: Library
+) -> None:
+    busy = {"retry-after": "1", "x-ratelimit-who": "global"}
+
+    def shedding(request: httpx.Request) -> httpx.Response:
+        if BIG in request.url.path:  # this one never comes back
+            return httpx.Response(503, headers=busy)
+        return handler(request)
+
+    client.app.dependency_overrides[musicbrainz_dep] = lambda: MusicBrainzClient(  # type: ignore[attr-defined]
+        "Overture-test/0.1 (me@example.org)",
+        base_url="https://mb.test/ws/2",
+        limiter=RateLimiter(0),
+        transport=httpx.MockTransport(shedding),
+        sleep=lambda _s: None,
+    )
+    found = client.get("/api/enrich/candidates", params={"album_key": album_key(client)}).json()
+    by_id = {c["id"]: c for c in found}
+    assert by_id[GOOD]["checked"] is True and by_id[BIG]["checked"] is False
+
+
 def test_stage_ids_only_then_apply(client: TestClient, lib: Library) -> None:
     r = client.post("/api/enrich/stage", json={"album_key": album_key(client), "release_id": GOOD})
     assert r.status_code == 201, r.text

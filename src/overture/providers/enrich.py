@@ -86,6 +86,18 @@ _NOISE = re.compile(
 
 
 _YEAR = re.compile(r"\b((?:19|20)\d{2})\b")
+# "Album [Disc 1]", "Album (CD 2)", "Album - Disc 2", "Album CD1": the disc is not part of the
+# release title MusicBrainz knows, and a quoted search with it finds nothing.
+_DISC_MARK = re.compile(
+    r"\s*(?:[\[(]\s*(?:disc|disk|cd)\s*\d+[^\])]*[\])]|[-–:,]?\s*\b(?:disc|disk|cd)\s*\d+)\s*$",
+    re.IGNORECASE,
+)
+
+
+def without_disc(album: str) -> str:
+    """The album title without a trailing disc marker ("[Disc 1]", "CD2", "- Disc 2")."""
+    stripped = _DISC_MARK.sub("", album).strip()
+    return stripped or album
 
 
 def parse_folder_name(name: str) -> tuple[str | None, str, str | None]:
@@ -132,7 +144,7 @@ def guess_search(rows: Sequence[Any], roots: Sequence[Path] = ()) -> tuple[str, 
         (r.tags.get("date") or "")[:4] for r in rows if (r.tags.get("date") or "")[:4].isdigit()
     )
     year = years.most_common(1)[0][0] if years else (folder_year or "")
-    album = albums.most_common(1)[0][0] if albums else folder_album
+    album = without_disc(albums.most_common(1)[0][0] if albums else folder_album)
     if artists:
         artist = artists.most_common(1)[0][0]
     elif folder_artist:
@@ -177,11 +189,14 @@ def find_candidates(
     candidates = client.search_releases(artist, album)
     if year:
         known = {c.id for c in candidates}
-        candidates += [
-            c
-            for c in client.search_releases(artist, album, limit=10, year=year)
-            if c.id not in known
-        ]
+        try:
+            candidates += [
+                c
+                for c in client.search_releases(artist, album, limit=10, year=year)
+                if c.id not in known
+            ]
+        except ProviderError:
+            pass  # the year only sharpens the ranking: the plain search is enough to go on
 
     def year_bonus(c: Candidate) -> float:
         return YEAR_BONUS if year and (c.date or "").startswith(year) else 0.0
@@ -191,10 +206,14 @@ def find_candidates(
     out: list[ScoredCandidate] = []
     for i, cand in enumerate(ranked):
         if i < detail:
-            cand.release = client.get_release(cand.id)
-            cand.track_count = cand.track_count or len(
-                cand.release.tracks
-            )  # Discogs: unknown until fetched
+            try:
+                cand.release = client.get_release(cand.id)
+            except ProviderError:
+                cand.release = None  # still listed, as an unchecked estimate (MusicBrainz busy)
+            else:
+                cand.track_count = cand.track_count or len(
+                    cand.release.tracks
+                )  # Discogs: unknown until fetched
         a = assess(local, cand, cand.release)
         out.append(
             ScoredCandidate(
