@@ -1,7 +1,6 @@
 import { api, qs } from "./api.js";
 import { copyText } from "./contextmenu.js";
 import { openCoverPicker } from "./coverpicker.js";
-import { openEditDialog } from "./editdialog.js";
 import { openIdentify } from "./identify.js";
 import { finished } from "./jobs.js";
 import { openMatch } from "./match.js";
@@ -66,7 +65,6 @@ export function trackMenu(track, { selection, toast }) {
     const many = selection.size > 1 && selection.has(track);
     return [
         many ? { heading: `${selection.size.toLocaleString()} songs selected` } : null,
-        session.canWrite ? { label: many ? `Edit ${selection.size.toLocaleString()} songs…` : "Edit…", hint: "E", onclick: () => openEditDialog(many ? selection.tracks : [track], { toast }) } : null,
         "-",
         track.album_key ? { label: "Go to album", onclick: go(`#/album/${encodeURIComponent(track.album_key)}`) } : null,
         track.artist_key ? { label: "Go to artist", onclick: go(`#/albums?artist=${encodeURIComponent(track.artist_key)}`) } : null,

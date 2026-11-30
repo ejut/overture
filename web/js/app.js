@@ -15,7 +15,6 @@ import { changesView } from "./changes.js";
 import { bucketOf } from "./logic.js";
 import { h } from "./dom.js";
 import { installControls } from "./controls.js";
-import { openEditDialog } from "./editdialog.js";
 import { organizeView } from "./organize.js";
 import { canGoBack, canGoForward, goBack, goForward, onTrail, visit } from "./navtrail.js";
 import { openShortcuts } from "./shortcuts.js";
@@ -339,10 +338,6 @@ document.addEventListener("keydown", (e) => {
     } else if (!typing && e.key === "/") {
         e.preventDefault();
         search.focus();
-    } else if (!typing && !e.metaKey && !e.ctrlKey && !e.altKey && (e.key === "e" || e.key === "E") && !document.querySelector(".modal-backdrop")) {
-        e.preventDefault();
-        if (selection.size) openEditDialog(selection.tracks, { toast });
-        else toast("Select one or more songs, then press E to edit them.", true);
     } else if (!typing && e.key === "?" && !document.querySelector(".modal-backdrop")) {
         e.preventDefault();
         openShortcuts();

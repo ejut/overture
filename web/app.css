@@ -944,33 +944,15 @@ kbd { display: inline-block; min-width: 22px; padding: 2px 7px; border-radius: c
 
 }
 
-/* ---- Edit dialog (js/editdialog.js): one row per song ---- */
-.modal-body.edit-modal { display: flex; flex-direction: column; padding: 0; overflow: hidden; min-height: 0; }
+/* ---- Table dialogs (js/identify.js): a strip on top, a scrolling table ---- */
 .edit-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 4px 18px 10px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
 .edit-columns { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
-.edit-chip { display: inline-flex; align-items: center; gap: 0; padding: 2px 10px; border-radius: 12px; background: var(--input); font-size: 12px; cursor: pointer; user-select: none; }
-.edit-chip input { position: absolute; opacity: 0; pointer-events: none; width: 0; height: 0; margin: 0; }
-.edit-chip.on { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--fg); font-weight: 600; }
-.edit-chip:focus-within { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent); }
-.edit-tools { display: flex; gap: 6px; }
-.edit-tools button { height: 26px; font-size: 12px; padding: 0 12px; }
 .edit-wrap { flex: 1; min-height: 0; overflow: auto; }
 .edit-table { border-collapse: collapse; table-layout: fixed; width: max-content; min-width: 100%; }
 .edit-table th { position: sticky; top: 0; z-index: 2; padding: 4px 8px; text-align: left; font-size: 11.5px; font-weight: 500; color: var(--muted); background: var(--head); border-bottom: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.edit-table th .grip { position: absolute; top: 0; right: 0; bottom: 0; width: 6px; cursor: col-resize; }
-.edit-table th .grip::after { content: ""; position: absolute; right: 2px; top: 22%; bottom: 22%; width: 1px; background: color-mix(in srgb, var(--fg) 20%, transparent); transition: background .12s; }
-.edit-table th .grip:hover::after { background: var(--accent); width: 2px; right: 1px; }
 .edit-table td { padding: 0; border-bottom: 1px solid transparent; overflow: hidden; white-space: nowrap; }
-.edit-table td.edit-n, .edit-table th.edit-n { position: sticky; left: 0; z-index: 1; padding: 2px 8px 2px 16px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; background: var(--bg); }
-.edit-table th.edit-n { z-index: 3; background: var(--head); }
 html.striped .edit-table tbody tr:nth-child(even) td { background: var(--stripe); }
 .edit-table tbody tr:hover td { background: var(--row-hover); }
-.edit-table tr.edit-all td { background: var(--sel) !important; }
-.edit-table tr.edit-all td.edit-n { font-weight: 700; color: var(--fg); }
-.edit-table td input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]) { width: 100%; height: 22px; font: inherit; background: transparent; border: 0; border-radius: 0; padding: 0 8px; box-shadow: none; outline: none; }
-.edit-table td input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):focus { background: var(--bg); box-shadow: inset 0 0 0 1px var(--accent); }
-.edit-table td input.dirty:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]) { background: color-mix(in srgb, var(--accent) 16%, transparent); font-weight: 600; }
-.edit-table td input.dirty:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):focus { background: var(--bg); }
 .edit-error { padding: 8px 18px; }
 .edit-error:empty { display: none; }
 

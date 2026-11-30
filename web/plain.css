@@ -13,7 +13,7 @@ html[data-look^="plain"] body { font-size: 14px; }
 /* nothing is round except the little status dots and spinners */
 html[data-look^="plain"] .pill, html[data-look^="plain"] .fit-pill, html[data-look^="plain"] .count-pill,
 html[data-look^="plain"] .sev-pill, html[data-look^="plain"] .status-pill, html[data-look^="plain"] .reason-pill,
-html[data-look^="plain"] .role-pill, html[data-look^="plain"] .you-pill, html[data-look^="plain"] .edit-chip,
+html[data-look^="plain"] .role-pill, html[data-look^="plain"] .you-pill,
 html[data-look^="plain"] .confirm-icon, html[data-look^="plain"] .toast-icon, html[data-look^="plain"] .act-check,
 html[data-look^="plain"] .act-state, html[data-look^="plain"] .ms-mark, html[data-look^="plain"] input.switch,
 html[data-look^="plain"] input.switch::after, html[data-look^="plain"] #job, html[data-look^="plain"] .segmented,
@@ -35,7 +35,6 @@ html[data-look^="plain"] header, html[data-look^="plain"] #side, html[data-look^
 html[data-look^="plain"] .grid th, html[data-look^="plain"] .edit-table th { color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--field-line); }
 html[data-look^="plain"] .grid tbody tr.sel td, html[data-look^="plain"] .grid tbody tr.sel { color: var(--fg); }
 html[data-look^="plain"] .pane .list .grid tbody tr.sel td { border-bottom-color: color-mix(in srgb, #000 10%, var(--sel)); }
-html[data-look^="plain"] .edit-table tr.edit-all td { background: var(--sel) !important; }
 
 /* Plain, dark: the same straight lines on a warm charcoal */
 html[data-look="plain-dark"] {

@@ -24,7 +24,6 @@ const GROUPS = [
             [["Space"], "Add or remove the current song"],
             [[MOD, "A"], "Select every song in the list (also on album pages)"],
             [["Esc"], "Clear the selection"],
-            [["E"], "Edit the selected songs in a table"],
         ],
     },
     {
