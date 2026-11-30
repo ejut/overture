@@ -8,6 +8,10 @@ server's database.
 Built for big libraries: a 50 000-track library scans in about 5 s, rescans in half a second, and
 any page of any sort order loads in a few milliseconds.
 
+**Try it: [overture-demo.onrender.com](https://overture-demo.onrender.com/)**, a live demo with a
+made-up library that resets every hour (the first visit after a quiet spell takes about a minute to
+wake up).
+
 <table>
   <tr>
     <td><a href="docs/img/songs.jpg"><img src="docs/img/songs.jpg" width="280" alt="The song list with several songs selected and the edit panel"></a></td>
