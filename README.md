@@ -136,7 +136,7 @@ ruff check src tests scripts && ruff format --check src tests scripts
 mypy src
 pytest                    # pytest -m perf -s for the large-library benchmark
 npx prettier --check "web/**/*.{js,mjs,json}"   # JS formatting (.prettierrc.json)
-node --test web/test      # UI logic tests (no npm install needed)
+node --test "web/test/*.test.js"      # UI logic tests (no npm install needed)
 (cd web/e2e && npm install) && node web/e2e/run.mjs   # drives the UI in Chrome (set CHROME_PATH)
 ```
 

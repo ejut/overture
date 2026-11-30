@@ -127,6 +127,6 @@ See `architecture.md` (Authentication) for the security model.
 
 ```sh
 pytest                  # Python tests (about 6 s)
-node --test web/test    # UI logic tests, no npm install needed
+node --test "web/test/*.test.js"    # UI logic tests, no npm install needed
 pytest -m perf -s       # large-library benchmark (optional)
 ```

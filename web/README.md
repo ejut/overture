@@ -23,7 +23,7 @@ repo root is all you need; the Docker image copies it as is.
 | `js/jobs-view.js` | Jobs tab: recent jobs, results, errors, unreadable files, cancel |
 | `js/suggestions.js` | Matches tab: review and accept bulk MusicBrainz suggestions |
 | `js/jobs.js` | Polls active jobs; progress in the header, result in the status bar |
-| `js/logic.js` | Pure helpers, unit-tested: `node --test web/test` |
+| `js/logic.js` | Pure helpers, unit-tested: `node --test "web/test/*.test.js"` |
 
 Tag values come from files, so every value is inserted as text (`js/dom.js`), never as HTML.
 

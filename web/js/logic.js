@@ -1,4 +1,4 @@
-// Pure helpers (no DOM), unit-tested with `node --test web/test`.
+// Pure helpers (no DOM), unit-tested with `node --test "web/test/*.test.js"`.
 
 import { dateLabel, prefs } from "./prefs.js";
 
