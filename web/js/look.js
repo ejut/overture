@@ -1,11 +1,15 @@
-// Runs before the stylesheet paints (a plain script in <head>, not a module) so a saved "plain" look does not
-// flash the default dark theme first. Kept out of index.html because the Content-Security-Policy forbids inline scripts.
-try {
-    var look = localStorage.getItem("overture.look");
-    if (look === "plain" || look === "plain-dark") {
-        document.documentElement.dataset.look = look;
-        if (look === "plain") document.documentElement.style.colorScheme = "light";
+// Runs before the stylesheet paints (a plain script in <head>, not a module) so the page does not flash the wrong
+// look first. Kept out of index.html because the Content-Security-Policy forbids inline scripts. Mirrors getLook()
+// in appearance.js: a saved "plain" or "plain-dark", the old "classic" as dark, else the system's setting.
+(function () {
+    var look = null;
+    try {
+        look = localStorage.getItem("overture.look");
+    } catch (e) {
+        /* storage unavailable */
     }
-} catch (e) {
-    /* storage unavailable: the default look */
-}
+    if (look === "classic") look = "plain-dark";
+    if (look !== "plain" && look !== "plain-dark") look = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "plain-dark" : "plain";
+    document.documentElement.dataset.look = look;
+    document.documentElement.style.colorScheme = look === "plain" ? "light" : "dark";
+})();

@@ -1,5 +1,6 @@
 import { h } from "./dom.js";
 import { icon } from "./icons.js";
+import { getLook, toggleLook } from "./appearance.js";
 
 /** Sidebar structure: plain links and expandable categories. `admin` items only show while signed in. */
 export const NAV = [
@@ -48,7 +49,7 @@ export const NAV = [
             { key: "settings/library", label: "Library", admin: true },
             { key: "settings/safety", label: "Safety", admin: true },
             { key: "settings/integrations", label: "Integrations", admin: true },
-            { key: "settings/appearance", label: "Appearance" },
+            { key: "appearance", label: "Appearance", toggle: true }, // not a page: switches light and dark
             { key: "settings/accounts", label: "Accounts" },
         ],
     },
@@ -79,14 +80,33 @@ const iconName = (item) => item.icon ?? item.key.split("/").pop();
 
 /** Fill the sidebar element: Overview, then a header per category with its pages beneath. */
 export function renderSidebar(el, canWrite, active, badges = {}) {
+    const lookToggle = (i) => {
+        const state = h("span", { class: "nav-state" });
+        const btn = h("a", { href: "#", role: "button", class: "nav-toggle", "data-label": i.label }, icon(iconName(i)), h("span", { class: "label" }, i.label), state);
+        const draw = () => {
+            const dark = getLook() === "plain-dark";
+            state.textContent = dark ? "Dark" : "Light";
+            btn.title = dark ? "Switch to the light look" : "Switch to the dark look";
+            btn.setAttribute("aria-pressed", String(dark));
+        };
+        btn.addEventListener("click", (e) => {
+            e.preventDefault();
+            toggleLook();
+            draw();
+        });
+        draw();
+        return btn;
+    };
     const link = (i) =>
-        h(
-            "a",
-            { href: `#/${i.key}`, class: i.key === active ? "active" : "", "data-label": i.label },
-            icon(iconName(i)),
-            h("span", { class: "label" }, i.label),
-            badges[i.badge] > 0 ? h("span", { class: "count-badge" }, String(badges[i.badge])) : null,
-        );
+        i.toggle
+            ? lookToggle(i)
+            : h(
+                  "a",
+                  { href: `#/${i.key}`, class: i.key === active ? "active" : "", "data-label": i.label },
+                  icon(iconName(i)),
+                  h("span", { class: "label" }, i.label),
+                  badges[i.badge] > 0 ? h("span", { class: "count-badge" }, String(badges[i.badge])) : null,
+              );
     el.replaceChildren(
         ...el.querySelectorAll("#sidetoggle"), // the fold button stays at the top
         ...visibleNav(canWrite).map((entry) => {

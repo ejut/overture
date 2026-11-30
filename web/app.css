@@ -42,6 +42,8 @@ button.danger { color: var(--bad); }
 #side a { display: flex; align-items: center; color: inherit; text-decoration: none; padding: 4px 8px; border-radius: calc(6px * var(--rs, 1)); }
 #side a:hover { background: var(--hover); }
 #side a.active { background: color-mix(in srgb, var(--fg) 9%, transparent); font-weight: 600; }
+#side .nav-state { margin-left: auto; padding-left: 8px; color: var(--muted); font-size: 12px; }
+#side.folded .nav-state { display: none; }
 #side .group { margin-top: 6px; }
 #side .group-head { padding: 2px 8px 0px; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .02em; }
 #side .ico { display: inline-flex; width: 16px; margin-right: 8px; flex: none; color: var(--accent); }

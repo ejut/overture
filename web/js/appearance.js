@@ -1,29 +1,29 @@
-import { h } from "./dom.js";
-
-/** The look of the app: "classic" (dark, the default) or "plain" (light, flat, square). Remembered per browser. */
-export const LOOKS = [
-    { id: "classic", label: "Classic", blurb: "Dark, with soft corners." },
-    { id: "plain", label: "Plain", blurb: "Light and flat, with straight lines and square corners." },
-    { id: "plain-dark", label: "Plain, dark", blurb: "The same straight lines on a dark background." },
-];
+/**
+ * The look of the app: "plain" (light) or "plain-dark", switched from the sidebar. Remembered per browser; with
+ * nothing saved it follows the system's light or dark setting. js/look.js applies the same choice before the page
+ * paints, so keep the two in step.
+ */
+export const LOOKS = ["plain", "plain-dark"];
 
 const KEY = "overture.look";
+
+const systemLook = () => (globalThis.matchMedia?.("(prefers-color-scheme: dark)").matches ? "plain-dark" : "plain");
 
 export function getLook() {
     try {
         const saved = localStorage.getItem(KEY);
-        if (LOOKS.some((l) => l.id === saved)) return saved;
+        if (LOOKS.includes(saved)) return saved;
+        if (saved === "classic") return "plain-dark"; // the old dark look
     } catch {
-        /* storage unavailable: classic */
+        /* storage unavailable: the system's choice */
     }
-    return "classic";
+    return systemLook();
 }
 
 export function applyLook(id = getLook()) {
     const root = document.documentElement;
-    if (id === "classic") delete root.dataset.look;
-    else root.dataset.look = id;
-    root.style.colorScheme = id === "plain" ? "light" : "";
+    root.dataset.look = id;
+    root.style.colorScheme = id === "plain" ? "light" : "dark";
 }
 
 export function setLook(id) {
@@ -35,43 +35,9 @@ export function setLook(id) {
     applyLook(id);
 }
 
-/** Settings → Appearance. */
-export function appearanceView() {
-    const el = h("div", { class: "list page" });
-    const draw = () => {
-        const now = getLook();
-        el.replaceChildren(
-            h("h1", { class: "page-title" }, "Appearance"),
-            h(
-                "section",
-                { class: "panel" },
-                h("h3", {}, "Look"),
-                h(
-                    "div",
-                    { class: "looks", role: "radiogroup", "aria-label": "Look" },
-                    ...LOOKS.map((l) =>
-                        h(
-                            "button",
-                            {
-                                type: "button",
-                                role: "radio",
-                                "aria-checked": String(l.id === now),
-                                class: `look look-${l.id} ${l.id === now ? "on" : ""}`,
-                                onclick: () => {
-                                    setLook(l.id);
-                                    draw();
-                                },
-                            },
-                            h("span", { class: "look-sample" }, h("i"), h("i"), h("i")),
-                            h("strong", {}, l.label),
-                            h("span", { class: "muted" }, l.blurb),
-                        ),
-                    ),
-                ),
-                h("p", { class: "muted" }, "Kept in this browser only."),
-            ),
-        );
-    };
-    draw();
-    return { el, reload: () => {}, destroy() {} };
+/** Switch between light and dark; returns the new look. */
+export function toggleLook() {
+    const next = getLook() === "plain" ? "plain-dark" : "plain";
+    setLook(next);
+    return next;
 }

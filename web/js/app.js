@@ -2,7 +2,7 @@ import { clearable } from "./clear.js";
 import { api, qs } from "./api.js";
 import { accountView } from "./account.js";
 import { loadPrefs } from "./prefsload.js";
-import { appearanceView, applyLook } from "./appearance.js";
+import { applyLook } from "./appearance.js";
 import { albumView } from "./album.js";
 import { albumsView } from "./albums.js";
 import { artistView } from "./artist.js";
@@ -266,9 +266,6 @@ function route() {
         main.replaceChildren(view.el);
     } else if (name === "trash" && session.canWrite) {
         view = trashView({ toast });
-        main.replaceChildren(view.el);
-    } else if (name === "settings" && id === "appearance") {
-        view = appearanceView();
         main.replaceChildren(view.el);
     } else if (name === "settings" && id !== "accounts" && session.canWrite) {
         view = settingsView({ toast, ...(SETTINGS_PAGES[id] ?? SETTINGS_PAGES.library) });
