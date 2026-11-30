@@ -8,7 +8,18 @@ server's database.
 Built for big libraries: a 50 000-track library scans in about 5 s, rescans in half a second, and
 any page of any sort order loads in a few milliseconds.
 
-![The track list with several tracks selected and the edit panel](docs/img/tracks.png)
+<table>
+  <tr>
+    <td><a href="docs/img/songs.png"><img src="docs/img/songs.png" width="280" alt="The song list with several songs selected and the edit panel"></a></td>
+    <td><a href="docs/img/albums.png"><img src="docs/img/albums.png" width="280" alt="Albums as a wall of covers"></a></td>
+    <td><a href="docs/img/directories.png"><img src="docs/img/directories.png" width="280" alt="The folder tree with the songs of one folder"></a></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Songs, with the edit panel</sub></td>
+    <td align="center"><sub>Albums</sub></td>
+    <td align="center"><sub>Directories</sub></td>
+  </tr>
+</table>
 
 ## What it does
 
@@ -33,12 +44,36 @@ any page of any sort order loads in a few milliseconds.
 - **Accounts:** local users (everyone who can sign in can edit), first-run setup code, CSRF and brute-force
   protection.
 
-Every edit, whatever its source, is reviewed as a changeset before anything is written, and the audit turns
-library problems into one-click staged fixes:
+Each album gets a cover from several sources and a MusicBrainz match that shows, track by track, what
+would change:
 
-![A staged changeset showing old and new values per file](docs/img/changeset.png)
+<table>
+  <tr>
+    <td><a href="docs/img/album-cover.png"><img src="docs/img/album-cover.png" width="420" alt="Picking a cover for an album from several sources"></a></td>
+    <td><a href="docs/img/album-matching.png"><img src="docs/img/album-matching.png" width="420" alt="Matching an album on MusicBrainz, with what each track would get"></a></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Find a cover</sub></td>
+    <td align="center"><sub>Match an album on MusicBrainz</sub></td>
+  </tr>
+</table>
 
-![The audit: inconsistent artist names with a suggested fix](docs/img/audit.png)
+Every edit, whatever its source, is reviewed as a changeset before anything is written. The audit turns
+library problems into staged fixes, Matches finds MusicBrainz releases for many albums at once, and Organize
+runs batch tools with a preview:
+
+<table>
+  <tr>
+    <td><a href="docs/img/audit.png"><img src="docs/img/audit.png" width="280" alt="The audit: checks with their findings"></a></td>
+    <td><a href="docs/img/matching-page.png"><img src="docs/img/matching-page.png" width="280" alt="Matches: albums MusicBrainz knows with high confidence, to accept in bulk"></a></td>
+    <td><a href="docs/img/organize.png"><img src="docs/img/organize.png" width="280" alt="Organize: a batch tool with its preview"></a></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Audit</sub></td>
+    <td align="center"><sub>Matches</sub></td>
+    <td align="center"><sub>Organize</sub></td>
+  </tr>
+</table>
 
 ## Install
 
