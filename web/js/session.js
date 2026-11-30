@@ -2,6 +2,7 @@
 export const session = {
     user: null,
     authEnabled: true,
+    demo: false, // the public demo (set from /auth/status)
     get canWrite() {
         return Boolean(this.user);
     },

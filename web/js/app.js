@@ -152,6 +152,7 @@ async function boot() {
     try {
         const status = await api("/auth/status");
         session.authEnabled = status.auth_enabled;
+        session.demo = Boolean(status.demo);
         if (status.demo) showDemoBanner();
         if (status.setup_required || !status.user) return showAuth(status);
         signedIn(status.user);

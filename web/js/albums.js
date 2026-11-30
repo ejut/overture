@@ -11,11 +11,14 @@ import { albumMenu } from "./menus.js";
 import { loadRoots, relativePath } from "./roots.js";
 
 const LAYOUT_KEY = "overture.albumsLayout";
+/** The layout chosen in this browser; until one is chosen, a list (the demo starts with the covers). */
 const readLayout = () => {
+    const fallback = session.demo ? "cards" : "list";
     try {
-        return localStorage.getItem(LAYOUT_KEY) === "cards" ? "cards" : "list";
+        const saved = localStorage.getItem(LAYOUT_KEY);
+        return saved === "cards" || saved === "list" ? saved : fallback;
     } catch {
-        return "list";
+        return fallback;
     }
 };
 
