@@ -174,6 +174,7 @@ body.viewer .needs-admin { display: none !important; }
 
 
 .album { padding: 10px 24px 32px; }
+.album .grid th { top: -10px; } /* stick to the edge of the scroll area, not below its padding */
 .album > * { max-width: 1100px; }
 .album > .album-tracks { max-width: none; margin-left: -24px; margin-right: -24px; } /* the table runs to the edges of the page */
 .album-tracks .list { overflow: visible; flex: none; }
@@ -688,7 +689,7 @@ header { position: relative; z-index: 30; } /* above the lists' frozen bars, so 
 .dir-head { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--line); flex: none; min-width: 0; }
 .dir-head .folder-ico { display: inline-flex; color: var(--accent); }
 .dir-head .folder-ico svg { width: 16px; height: 16px; }
-.crumbs { display: flex; align-items: center; gap: 2px; min-width: 0; overflow: hidden; white-space: nowrap; font-size: 14px; }
+.crumbs { display: flex; align-items: center; gap: 2px; min-width: 0; min-height: 24px; overflow: hidden; white-space: nowrap; font-size: 14px; }
 .crumbs strong { overflow: hidden; text-overflow: ellipsis; }
 .crumb-link { height: 24px; padding: 0 8px; background: transparent; box-shadow: none; color: var(--muted); border-radius: calc(12px * var(--rs, 1)); font-weight: 500; }
 .crumb-link:hover:not(:disabled) { background: var(--hover); color: var(--fg); }
@@ -920,7 +921,8 @@ button.match-card-apply { height: 22px; padding: 0 12px; font-size: 11.5px; bord
 /* ---- Keyboard shortcuts sheet (js/shortcuts.js) ---- */
 button#helpbtn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; margin-left: auto; border-radius: 50%; background: transparent; border: 0; box-shadow: none; color: var(--muted); }
 button#helpbtn:hover:not(:disabled) { background: var(--hover); color: var(--fg); }
-button#helpbtn svg { width: 17px; height: 17px; }
+button#helpbtn .ico { display: inline-flex; }
+button#helpbtn svg { display: block; width: 17px; height: 17px; }
 button#helpbtn + #job { margin-left: 0; }
 .shortcuts { padding: 8px 20px 14px; }
 .sc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 36px; }
