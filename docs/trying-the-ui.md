@@ -84,10 +84,10 @@ Pages are in the sidebar on the left: Overview, then the categories Library (Art
 15. **Artists:** the Artists tab lists main artists (album artist, else first track artist) with album and
     track counts; a row opens that artist's albums.
 16. **Status:** library folders and counts, the last scan and last full rescan, watcher,
-    safety, MusicBrainz and Navidrome settings. *Scan* and *Full rescan* live here; run a full rescan after
+    safety and MusicBrainz settings. *Scan* and *Full rescan* live here; run a full rescan after
     an upgrade that records new information (it re-reads every file).
 17. **Settings:** change library folders, watching, safety (read-only, backups, sign-in
-    length), MusicBrainz and Navidrome without editing `.env`. Saved values win over the environment;
+    length), MusicBrainz and the other match sources without editing `.env`. Saved values win over the environment;
     *Reset* goes back to it. Settings marked "applies after a restart" are read at startup only.
 18. **Duplicates:** Audit → *Duplicate tracks* → *Compare…* shows the copies side by side (format, size,
     bitrate, tags, cover) with a suggested keeper. *Keep selected* moves the other copies to the **Trash**
@@ -108,9 +108,7 @@ uvicorn overture.main:app --port 8000
 ```
 
 Use a **copy** while experimenting: Apply rewrites tags in the files. Supported formats are
-in `tag-schema.md` (FLAC, MP3, Ogg, Opus, M4A, WAV, AIFF, WavPack, WMA and more). Set `OVERTURE_READ_ONLY=true` to make every write fail safely. Navidrome
-settings (`OVERTURE_NAVIDROME_*`) are optional and not needed for the UI; see
-`navidrome-setup.md`.
+in `tag-schema.md` (FLAC, MP3, Ogg, Opus, M4A, WAV, AIFF, WavPack, WMA and more). Set `OVERTURE_READ_ONLY=true` to make every write fail safely.
 
 Authentication is on. On the first start with no users the server log prints a one-time
 **setup code**; open the UI and use it to create your account. Or skip that screen by setting

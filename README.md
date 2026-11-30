@@ -1,8 +1,9 @@
 # Overture
 
-A web app for organizing and editing the metadata of a self-hosted music library. It runs next to
-[Navidrome](https://www.navidrome.org/) (or any server that reads tags from files): Overture edits
-the tags in the files, then asks Navidrome to rescan. It never touches Navidrome's database.
+A web app for organizing and editing the metadata of a self-hosted music library. It runs next to a
+music server that reads tags from files, such as [Navidrome](https://www.navidrome.org/): Overture
+edits the tags in the files, and the server picks the changes up at its next scan. It never touches the
+server's database.
 
 Built for big libraries: a 50 000-track library scans in about 5 s, rescans in half a second, and
 any page of any sort order loads in a few milliseconds.
@@ -48,7 +49,7 @@ cp .env.example .env        # set OVERTURE_ADMIN_USER / OVERTURE_ADMIN_PASSWORD,
 docker compose up -d --build
 ```
 
-Edit `docker-compose.yml` so `/music` is the same directory Navidrome serves, with write access for
+Edit `docker-compose.yml` so `/music` is the same directory your music server serves, with write access for
 Overture (`user:` should match the owner of the files). Open <http://localhost:8000/>.
 Put it behind a reverse proxy with HTTPS if it is reachable beyond your LAN.
 
@@ -80,7 +81,6 @@ defaults is in [`src/overture/config.py`](src/overture/config.py) and [`.env.exa
 | `ADMIN_USER` / `ADMIN_PASSWORD` | unset | Create this user on first start (otherwise the server log prints a one-time setup code) |
 | `AUTH_ENABLED` | `true` | Turn off only behind a proxy that authenticates |
 | `BACKUP_DIR` / `BACKUP_KEEP_DAYS` | unset / `30` | Keep a copy of each file before it is rewritten |
-| `NAVIDROME_URL`, `_USER`, `_PASSWORD` | unset | Ask Navidrome to rescan after writes |
 | `MUSICBRAINZ_USER_AGENT` | `Overture/0.1` | Must contain contact details before matching works |
 | `WATCH_ENABLED`, `WATCH_FORCE_POLLING` | `true`, `false` | Filesystem watcher; use polling on NFS/SMB |
 | `SCAN_ON_STARTUP`, `FULL_SCAN_INTERVAL_MINUTES` | `true`, `0` | Catch-up scan, periodic safety-net scan |
@@ -111,7 +111,7 @@ on save picks the same rules up, provided it does not pass its own width (see `.
 
 Schema changes need an Alembic migration (`alembic revision --autogenerate -m "..."`); see the notes in
 [docs/architecture.md](docs/architecture.md), which also covers every module, the security model and
-the design decisions. Other docs: [deploying](docs/deploying.md), [HTTP API](docs/api.md), [tag schema](docs/tag-schema.md), [Navidrome setup](docs/navidrome-setup.md).
+the design decisions. Other docs: [deploying](docs/deploying.md), [HTTP API](docs/api.md), [tag schema](docs/tag-schema.md).
 
 ## Status
 

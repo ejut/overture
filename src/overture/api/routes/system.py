@@ -11,7 +11,6 @@ from sqlalchemy.orm import Session
 from overture.api.deps import current_user, engine_dep, settings_dep
 from overture.config import Settings
 from overture.db.tables import Job, Track
-from overture.integrations.navidrome import NavidromeClient
 
 router = APIRouter(tags=["system"], dependencies=[Depends(current_user)])
 
@@ -54,8 +53,6 @@ class SystemStatus(BaseModel):
     backup_keep_days: int | None
     musicbrainz_configured: bool
     musicbrainz_user_agent: str
-    navidrome_url: str | None
-    navidrome_configured: bool
 
 
 def _version() -> str:
@@ -129,6 +126,4 @@ def system_status(
         backup_keep_days=settings.backup_keep_days if settings.backup_dir else None,
         musicbrainz_configured=("@" in ua or "http" in ua) and "you@example.com" not in ua,
         musicbrainz_user_agent=ua,
-        navidrome_url=settings.navidrome_url,
-        navidrome_configured=NavidromeClient.from_settings(settings) is not None,
     )

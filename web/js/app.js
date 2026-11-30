@@ -91,7 +91,7 @@ async function refreshSelected(ids) {
 const SETTINGS_PAGES = {
     library: { groups: ["Library", "Watching", "Tags"], title: "Library settings" },
     safety: { groups: ["Safety"], title: "Safety settings" },
-    integrations: { groups: ["MusicBrainz", "Discogs", "AcoustID", "Cover art sources", "Navidrome"], title: "Integrations" },
+    integrations: { groups: ["MusicBrainz", "Discogs", "AcoustID", "Cover art sources"], title: "Integrations" },
 };
 
 let activePage = "";

@@ -45,15 +45,6 @@ export function statusView({ toast, jobs }) {
         }
     }
 
-    async function navidrome(path, done) {
-        try {
-            const out = await api(`/integrations/navidrome${path}`, { method: "POST" });
-            toast(done(out));
-        } catch (err) {
-            toast(err.message, true);
-        }
-    }
-
     async function load() {
         try {
             const s = await api("/system");
@@ -112,19 +103,6 @@ export function statusView({ toast, jobs }) {
                             ["Status", s.musicbrainz_configured ? ok("ready") : h("span", {}, warn("not set up"), " set OVERTURE_MUSICBRAINZ_USER_AGENT with contact details")],
                             ["Identifies as", s.musicbrainz_user_agent],
                         ]),
-                        section(
-                            "Navidrome",
-                            [
-                                ["Status", s.navidrome_configured ? ok("configured") : "not configured (optional)"],
-                                ["Address", s.navidrome_url ?? ""],
-                            ],
-                            s.navidrome_configured
-                                ? [
-                                      h("button", { onclick: () => navidrome("/test", () => "Navidrome answered") }, "Test connection"),
-                                      h("button", { onclick: () => navidrome("/rescan", () => "Navidrome rescan requested") }, "Rescan now"),
-                                  ]
-                                : [],
-                        ),
                         section("Software", [
                             ["Version", s.version],
                             ["Database", `${s.database_path} (${fmtBytes(s.database_bytes)})`],

@@ -119,9 +119,7 @@ def test_system_status_reports_roots_scans_and_hides_secrets(
     for i in range(2):
         lib.add(f"A/{i}.flac", title=f"S{i}")
     monkeypatch.setenv("OVERTURE_LIBRARY_ROOTS", str(lib.root))
-    monkeypatch.setenv("OVERTURE_NAVIDROME_URL", "http://nd.example")
-    monkeypatch.setenv("OVERTURE_NAVIDROME_USER", "u")
-    monkeypatch.setenv("OVERTURE_NAVIDROME_PASSWORD", "hunter2-secret")
+    monkeypatch.setenv("OVERTURE_DISCOGS_TOKEN", "hunter2-secret")
     get_settings.cache_clear()
 
     before = client.get("/api/system").json()
@@ -140,7 +138,7 @@ def test_system_status_reports_roots_scans_and_hides_secrets(
         status["last_scan"]["full"] is True
         and status["last_full_scan"]["job_id"] == status["last_scan"]["job_id"]
     )
-    assert status["navidrome_configured"] is True and status["musicbrainz_configured"] is False
+    assert status["musicbrainz_configured"] is False
     assert status["database_bytes"] > 0
 
 
@@ -210,23 +208,6 @@ def test_album_page_data(client: TestClient, tmp_path: Path) -> None:
     assert mine["album_total"] == 1 and mine["files"] == ["1.flac"]
     elsewhere = next(f for f in listed if f["message"] == "elsewhere")
     assert elsewhere["albums"] == [] and elsewhere["album_total"] == 0
-
-
-def test_navidrome_endpoints(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
-    status = client.get("/api/integrations/navidrome").json()
-    assert status == {"configured": False, "rescan_pending": False, "last_rescan": None}
-    assert client.post("/api/integrations/navidrome/rescan").status_code == 409
-    assert client.post("/api/integrations/navidrome/test").status_code == 409
-
-    monkeypatch.setenv("OVERTURE_NAVIDROME_URL", "http://127.0.0.1:1")  # nothing listens
-    monkeypatch.setenv("OVERTURE_NAVIDROME_USER", "u")
-    monkeypatch.setenv("OVERTURE_NAVIDROME_PASSWORD", "p")
-    get_settings.cache_clear()
-    assert client.get("/api/integrations/navidrome").json()["configured"] is True
-    assert client.post("/api/integrations/navidrome/test").status_code == 502
-    r = client.post("/api/integrations/navidrome/rescan")
-    assert r.status_code == 502 and "t=" not in r.json()["detail"]
-    assert client.get("/api/integrations/navidrome").json()["last_rescan"]["ok"] is False
 
 
 def test_web_ui_is_served_without_shadowing_the_api(

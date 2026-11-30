@@ -3,7 +3,7 @@
 Events become background jobs (never index writes from the watcher thread itself):
 a handful of paths queue a `reconcile` job, a flood queues a full `scan`. Overture's own
 writes also trigger events, but they find the index already current and cost one stat each.
-This does not notify Navidrome; it watches the library itself.
+It watches the library itself, whoever changed the files.
 """
 
 import logging

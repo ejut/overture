@@ -35,7 +35,6 @@ class JobContext:
     engine: Engine
     settings: Settings
     job_id: int
-    files_changed: Callable[[], None] = lambda: None
     _last: float = 0.0
 
     def progress(self, done: int, total: int) -> None:
@@ -60,13 +59,11 @@ class Worker:
         handlers: dict[str, Handler],
         *,
         poll_seconds: float = 1.0,
-        on_files_changed: Callable[[], None] = lambda: None,
     ) -> None:
         self._engine = engine
         self._settings = settings
         self._handlers = handlers
         self._poll = poll_seconds
-        self._on_files_changed = on_files_changed
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._loop, name="overture-jobs", daemon=True)
 
@@ -104,9 +101,7 @@ class Worker:
         try:
             if handler is None:
                 raise LookupError(f"unknown job kind: {kind}")
-            result = handler(
-                JobContext(self._engine, self._settings(), job_id, self._on_files_changed), params
-            )
+            result = handler(JobContext(self._engine, self._settings(), job_id), params)
         except JobCancelled:
             status = "cancelled"
         except Exception as exc:

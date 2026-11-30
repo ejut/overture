@@ -137,7 +137,7 @@ export const OPERATIONS = {
                     move.el,
                     folders,
                     companions.el,
-                    note("Existing files are never overwritten. Navidrome may treat renamed files as new tracks (play counts, ratings and playlists can be lost)."),
+                    note("Existing files are never overwritten. Your music server (Navidrome, Jellyfin, …) may treat renamed files as new tracks (play counts, ratings and playlists can be lost)."),
                 ],
                 params: () => ({
                     template: template.value,

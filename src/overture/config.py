@@ -23,10 +23,6 @@ class Settings(BaseSettings):
     # Where removed duplicates go until the trash is emptied. Default: <data_dir>/trash.
     trash_dir: Path | None = None
 
-    navidrome_url: str | None = None
-    navidrome_user: str | None = None
-    navidrome_password: str | None = None
-
     # Authentication. Disable only behind a reverse proxy or on a trusted network.
     auth_enabled: bool = True
     session_days: int = 30
@@ -53,7 +49,6 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
 
     scan_workers: int = 4
-    rescan_debounce_seconds: float = 5.0  # Navidrome rescan after Overture writes
 
     # Filesystem watcher (picks up edits made outside Overture)
     watch_enabled: bool = True

@@ -8,7 +8,7 @@ that process.
 
 `docker-compose.yml` in the repository root is the starting point. Things to get right:
 
-- **Mount the same music directory as Navidrome**, writable for Overture, and run the container as the user
+- **Mount the same music directory as your music server**, writable for Overture, and run the container as the user
   that owns the files (`user: "1000:1000"`). A tag write replaces the file with a new one, which the
   container user then owns; mode bits are copied, but ownership cannot be (unless root).
 - **Put `OVERTURE_BACKUP_DIR` on the same filesystem as the music** if you want backups: they are hard links
@@ -21,8 +21,6 @@ that process.
 - Port 8000 busy? Change the left side of `ports:` (for example `"8765:8000"`).
 - Create your account with `OVERTURE_ADMIN_USER` / `OVERTURE_ADMIN_PASSWORD` in `.env` (or read the
   one-time setup code from `docker compose logs overture` on first start).
-- Give Navidrome and Overture credentials to each other only if you want rescans:
-  see [navidrome-setup.md](navidrome-setup.md).
 
 ## HTTPS and reverse proxies
 

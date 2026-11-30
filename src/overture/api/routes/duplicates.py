@@ -1,7 +1,7 @@
 from dataclasses import asdict
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
@@ -91,10 +91,6 @@ def _finding(engine: Engine, finding_id: int) -> object:
     return row
 
 
-def _notify(request: Request) -> None:
-    request.app.state.navidrome.request()
-
-
 @router.get("/duplicates/{finding_id}", response_model=CompareOut)
 def compare(
     finding_id: int, engine: Engine = Depends(engine_dep), session: Session = Depends(session_dep)
@@ -116,7 +112,6 @@ def compare(
     response_model=ResolveAllOut,
 )
 def resolve_all(
-    request: Request,
     engine: Engine = Depends(engine_dep),
     settings: Settings = Depends(settings_dep),
 ) -> ResolveAllOut:
@@ -135,11 +130,10 @@ def resolve_all(
             keep = dup.suggest_keep(copies)
             doomed += [c.id for c in copies if c.id != keep]
             handled.append(row.id)
-    return _trash(request, engine, settings, doomed, handled, "Duplicates: kept the suggested copy")
+    return _trash(engine, settings, doomed, handled, "Duplicates: kept the suggested copy")
 
 
 def _trash(
-    request: Request,
     engine: Engine,
     settings: Settings,
     track_ids: list[int],
@@ -156,7 +150,6 @@ def _trash(
         if not result.errors:
             with engine.begin() as conn:
                 audit_repo.delete_findings(conn, finding_ids)
-        _notify(request)
     return ResolveAllOut(
         batch=result.batch,
         moved=len(result.moved),
@@ -172,7 +165,6 @@ def _trash(
 def resolve(
     finding_id: int,
     body: ResolveIn,
-    request: Request,
     engine: Engine = Depends(engine_dep),
     settings: Settings = Depends(settings_dep),
 ) -> TrashResultOut:
@@ -183,7 +175,6 @@ def resolve(
     if body.keep_id not in ids:
         raise HTTPException(422, "keep_id is not one of the copies")
     out = _trash(
-        request,
         engine,
         settings,
         [i for i in ids if i != body.keep_id],
@@ -227,7 +218,6 @@ def list_trash(engine: Engine = Depends(engine_dep)) -> list[TrashBatchOut]:
 @router.post("/trash/{batch}/restore", response_model=RestoreOut)
 def restore(
     batch: str,
-    request: Request,
     engine: Engine = Depends(engine_dep),
     settings: Settings = Depends(settings_dep),
 ) -> RestoreOut:
@@ -236,7 +226,6 @@ def restore(
     restored, errors = trash.restore_batch(engine, batch, settings.library_roots)
     if restored:
         queue.enqueue(engine, "reconcile", {"paths": restored})
-        _notify(request)
     return RestoreOut(restored=len(restored), errors=_errors(errors))
 
 

@@ -102,7 +102,6 @@ def test_api_requires_login_but_health_is_public(make_client) -> None:  # type: 
         "/api/changesets",
         "/api/jobs",
         "/api/users",
-        "/api/integrations/navidrome",
         "/api/auth/me",
     ):
         assert c.get(path).status_code == 401, path

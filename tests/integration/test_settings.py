@@ -53,20 +53,12 @@ def test_restart_only_settings_are_flagged_until_restart(client: TestClient) -> 
 
 
 def test_password_is_never_returned_and_blank_keeps_it(client: TestClient) -> None:
-    r = put(
-        client,
-        navidrome_url="http://nd.example",
-        navidrome_user="u",
-        navidrome_password="hunter2-secret",
-    )
+    r = put(client, discogs_token="hunter2-secret")
     assert "hunter2-secret" not in r.text
-    row = {s["key"]: s for s in r.json()}["navidrome_password"]
+    row = {s["key"]: s for s in r.json()}["discogs_token"]
     assert row["value"] is None and row["is_set"] is True
-    put(client, navidrome_password="")
-    assert get_settings().navidrome_password == "hunter2-secret"
-    assert client.get("/api/integrations/navidrome").json()["configured"] is True
-    put(client, navidrome_url="")  # empty = not set
-    assert client.get("/api/integrations/navidrome").json()["configured"] is False
+    put(client, discogs_token="")
+    assert get_settings().discogs_token == "hunter2-secret"
 
 
 def test_saved_values_survive_a_restart(client: TestClient) -> None:

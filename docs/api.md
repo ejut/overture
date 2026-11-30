@@ -61,9 +61,6 @@ cookie from `POST /api/auth/login`.
 | GET | `/api/filters` | user | What the list filters (`missing=`, `audit=` on /tracks, /albums, /artists) accept: the tags a track can lack, and the audit checks with how many findings each has open. |
 | GET | `/api/folders` | user | The library roots and every folder that holds tracks, for the directory browser. List a folder's tracks with `/tracks?folder=…&recursive=true`. |
 | GET | `/api/health` | public | Liveness check (also reports read-only mode). |
-| GET | `/api/integrations/navidrome` | user | Whether Navidrome is configured, a pending rescan, and the last rescan result. |
-| POST | `/api/integrations/navidrome/rescan` | user | Ask Navidrome to rescan right now, skipping the debounce. |
-| POST | `/api/integrations/navidrome/test` | user | Check the URL and credentials with a Subsonic `ping`. |
 | GET | `/api/jobs` | user | Background jobs, newest first (`active=true` for queued and running ones). |
 | POST | `/api/jobs/scan` | user | Queue a scan (incremental, or `full=true` to re-read everything). |
 | GET | `/api/jobs/{job_id}` | user | One job with its progress, result and error. |

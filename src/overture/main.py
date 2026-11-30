@@ -14,7 +14,6 @@ from overture.api.routes import (
     duplicates,
     enrich,
     health,
-    integrations,
     jobs,
     library,
     ops,
@@ -27,7 +26,6 @@ from overture.api.routes import (
 from overture.changes.backup import BackupStore
 from overture.config import get_settings
 from overture.db.engine import get_engine
-from overture.integrations.navidrome import RescanNotifier
 from overture.jobs.tasks import HANDLERS
 from overture.jobs.workers import Worker
 from overture.library.watcher import start_watching
@@ -69,12 +67,10 @@ def _prepare_auth(app: FastAPI) -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     _prepare_auth(app)  # get_engine() also creates the database
-    notifier = RescanNotifier(get_settings)
-    app.state.navidrome = notifier
     backups = BackupStore.from_settings(get_settings())
     if backups:
         backups.prune()
-    worker = Worker(get_engine(), get_settings, HANDLERS, on_files_changed=notifier.request)
+    worker = Worker(get_engine(), get_settings, HANDLERS)
     worker.start()
     watcher = start_watching(get_engine(), get_settings())
     try:
@@ -83,7 +79,6 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         if watcher:
             watcher.stop()
         worker.stop()
-        notifier.stop()
 
 
 def configure_logging(level: str) -> None:
@@ -144,7 +139,6 @@ def create_app() -> FastAPI:
         library.router,
         changesets.router,
         jobs.router,
-        integrations.router,
     ):
         app.include_router(router, prefix="/api")
     web = get_settings().web_dir

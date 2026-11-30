@@ -29,7 +29,7 @@ const PLANNED = [
             "Layout presets (Artist/Album, Artist/Year - Album, compilations and soundtracks apart) and your own templates",
             "A tree preview of the whole library: what moves where, which folders appear and disappear",
             "Conflict list: two files wanting one name, files outside the library roots, long or illegal names",
-            "Apply as one changeset, undoable; Navidrome rescan afterwards",
+            "Apply as one changeset, undoable",
         ],
     },
     {

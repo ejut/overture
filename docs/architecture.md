@@ -13,13 +13,12 @@ Module map (see `src/overture/`):
 | `providers` | MusicBrainz client, track matcher, bulk suggestions, rate limiting, cache |
 | `artwork` | Content-addressed image store, normalization, thumbnails |
 | `audit` | Library health checks and fixes |
-| `integrations` | Navidrome client |
 | `jobs` | Persistent queue, workers, progress |
 | `security` | Auth, path sandboxing |
 | `api` | Thin REST layer |
 
 Flow: edit / batch rule / enrichment -> TagPatch -> Changeset (staged) -> preview -> apply job
--> atomic tag write (pre-image kept on the item) -> re-index touched paths -> debounced Navidrome rescan (see navidrome-setup.md).
+-> atomic tag write (pre-image kept on the item) -> re-index touched paths. The music server sees the new tags at its next scan.
 
 ## Library index
 
@@ -173,8 +172,7 @@ a trusted network; the server then logs a warning and lets everyone in).
   everything to the same origin.
 
 Not included: HTTPS (terminate TLS in a reverse proxy; set `--proxy-headers`/`--forwarded-allow-ips`
-on uvicorn if it is not on localhost), password-reset email, 2FA, OIDC/SSO, per-user audit trail,
-Navidrome-delegated login. Each session is identified only by its cookie, so anyone who can read
+on uvicorn if it is not on localhost), password-reset email, 2FA, OIDC/SSO, per-user audit trail. Each session is identified only by its cookie, so anyone who can read
 the cookie (for example over plain HTTP on an untrusted network) can act as that user.
 
 ## Audit
@@ -323,7 +321,7 @@ same filesystem as the music if you can.
   Folders that contain subfolders, partial moves and folders shared by several albums are left alone;
   `companions=false` turns this off. Companions are staged as items without an index row (they are
   moved, backed up and undone like tracks, but never read or tagged).
-- **Navidrome** may identify files by path and treat a renamed file as a new track, losing play counts,
+- **Music servers** such as Navidrome may identify files by path and treat a renamed file as a new track, losing play counts,
   ratings and playlist entries. Rename before you start listening, or accept the loss.
 
 ## Overview
@@ -370,12 +368,12 @@ cancellable) and retries the album, up to three times before it stops with an er
 `config.Settings` still reads the environment and `.env`. A whitelist of settings (`runtime_settings.SPECS`)
 can also be changed from the UI: values are validated by constructing `Settings` with them, stored in the
 `app_settings` table, loaded into `config.set_overrides` when the engine is created, and layered over the
-environment by `get_settings()` (so everything that calls it, including the running worker and the Navidrome
-notifier, sees a change at once). Settings read only at startup (library folders, watcher, scan schedule) are
+environment by `get_settings()` (so everything that calls it, including the running worker, sees a change at
+once). Settings read only at startup (library folders, watcher, scan schedule) are
 flagged `restart` and reported as `pending_restart` until the server has restarted with the saved value.
 Not editable on purpose: the data folder, `auth_enabled` (would allow locking yourself out) and the bootstrap
-admin credentials. The Navidrome password is stored in the database in clear text (the same trust level as
-`.env`) and is never returned by the API.
+admin credentials. Secret values (API keys and tokens) are stored in the database in clear text (the same
+trust level as `.env`) and are never returned by the API.
 
 ## Duplicate resolution and the trash
 

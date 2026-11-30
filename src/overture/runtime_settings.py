@@ -192,38 +192,6 @@ SPECS: tuple[Spec, ...] = (
         "Offer covers from Deezer when picking a cover (no key needed).",
         "bool",
     ),
-    Spec(
-        "navidrome_url",
-        "Navidrome",
-        "Address",
-        "e.g. http://navidrome:4533. Empty turns the integration off.",
-        "text",
-        optional=True,
-    ),
-    Spec(
-        "navidrome_user",
-        "Navidrome",
-        "User",
-        "An administrator is needed to start a scan.",
-        "text",
-        optional=True,
-    ),
-    Spec(
-        "navidrome_password",
-        "Navidrome",
-        "Password",
-        "Stored in the database; never shown again. Leave blank to keep the current one.",
-        "secret",
-        optional=True,
-    ),
-    Spec(
-        "rescan_debounce_seconds",
-        "Navidrome",
-        "Wait before asking for a rescan (seconds)",
-        "Several edits in a row cause one rescan.",
-        "number",
-        minimum=0,
-    ),
 )
 BY_KEY = {s.key: s for s in SPECS}
 

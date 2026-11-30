@@ -29,7 +29,7 @@ def test_upgrade_is_idempotent_and_versioned(tmp_path: Path) -> None:
     init_db(engine)
     init_db(engine)
     with engine.connect() as conn:
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0014"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0015"
         assert "tracks_fts" in inspect(conn).get_table_names()
 
 
@@ -98,7 +98,7 @@ def test_adopts_database_created_before_migrations(tmp_path: Path) -> None:
         conn.execute(text("DROP TABLE alembic_version"))
     init_db(engine)
     with engine.connect() as conn:
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0014"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0015"
 
 
 def test_outdated_unversioned_database_is_refused(tmp_path: Path) -> None:
@@ -107,3 +107,18 @@ def test_outdated_unversioned_database_is_refused(tmp_path: Path) -> None:
         conn.execute(text("CREATE TABLE tracks (id INTEGER PRIMARY KEY, path TEXT)"))
     with pytest.raises(migrate.MigrationError, match="delete it"):
         init_db(engine)
+
+
+def test_saved_navidrome_settings_are_forgotten(tmp_path: Path) -> None:
+    engine = fresh(tmp_path)
+    migrate.upgrade(engine, "0014")
+    with engine.begin() as conn:
+        for key, value in [("navidrome_password", '"s3cret"'), ("discogs_token", '"keep"')]:
+            conn.execute(
+                text("INSERT INTO app_settings (key, value) VALUES (:k, :v)"),
+                {"k": key, "v": value},
+            )
+    migrate.upgrade(engine)
+    with engine.connect() as conn:
+        keys = conn.execute(text("SELECT key FROM app_settings")).scalars().all()
+    assert keys == ["discogs_token"]
