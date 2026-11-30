@@ -69,7 +69,7 @@ try {
 
     // ---- sign in -----------------------------------------------------------------------------
     await page.goto(base, { waitUntil: "networkidle0" });
-    check((await text(".auth-box h3")).startsWith("Sign in"), "login screen is shown first");
+    check((await text(".auth-box h1")).startsWith("Sign in"), "login screen is shown first");
     await page.type("input[name=username]", "demo");
     await page.type("input[name=password]", "wrong-wrong");
     await page.click("button[type=submit]");
@@ -79,8 +79,8 @@ try {
     await page.type("input[name=password]", "demo-password");
     await page.click("button[type=submit]");
     await wait(1200);
-    check((await text("#user")).startsWith("demo"), "signed in");
-    check((await text(".card")).startsWith("14"), "overview shows 14 tracks");
+    check((await page.evaluate(() => document.body.dataset.mode)) === "app", "signed in");
+    check((await text(".stat")).startsWith("14"), "overview shows 14 tracks");
 
     // ---- browse, sort, search ----------------------------------------------------------------
     await page.goto(`${base}/#/tracks`, { waitUntil: "networkidle0" });
@@ -88,68 +88,68 @@ try {
     check((await rows()) === 14, "track list shows 14 rows");
     await click("Title", "th.sortable");
     await wait(600);
-    const firstTitle = await page.$eval("tbody tr:not(.spacer) td:nth-child(3)", (e) => e.textContent);
+    const firstTitle = await page.$eval("tbody tr:not(.spacer) td:nth-child(1)", (e) => e.textContent);
     check(firstTitle === "Airbag", `sorting by title puts Airbag first (got ${firstTitle})`);
     await page.goto(`${base}/#/tracks?q=${encodeURIComponent("artist:miles year:1959")}`, { waitUntil: "networkidle0" });
     await wait(600);
     check((await rows()) === 5, "the search language finds the 5 Miles Davis tracks");
 
-    // ---- edit: select, stage, review, apply, undo --------------------------------------------
-    await page.goto(`${base}/#/tracks?q=${encodeURIComponent("artist:bjork")}`, {
-        waitUntil: "networkidle0",
-    });
+    // ---- edit in the side panel: select, stage, apply, undo ----------------------------------
+    await page.goto(`${base}/#/tracks?q=${encodeURIComponent("artist:bjork")}`, { waitUntil: "networkidle0" });
     await wait(500);
     const trs = await page.$$("tbody tr:not(.spacer)");
     await trs[0].click();
     await page.keyboard.down("Shift");
     await trs[3].click();
     await page.keyboard.up("Shift");
+    await wait(200);
     check((await text("aside h3")) === "4 tracks", "shift-click selects a range");
-    await page.type(".field:nth-of-type(4) input", " (Remaster)");
-    check((await text("aside .row button.primary")).startsWith("Stage 1 field"), "editing a field enables Stage");
-    await page.click("aside .row button.primary");
-    await wait(900);
-    check((await page.evaluate(() => location.hash)).startsWith("#/changes/"), "staging opens the changeset");
-    check((await rows()) === 4, "the diff lists the 4 files");
-    await click("Apply");
+    check((await text(".foot-sel")).startsWith("4 selected"), "the footer shows the selection");
+    const albumInput = await page.evaluateHandle(() => [...document.querySelectorAll("aside .field")].find((f) => f.textContent.trim() === "Album").querySelector("input"));
+    await albumInput.type(" (Remaster)");
+    await click("Stage", "aside button");
+    await wait(1200);
+    check((await page.evaluate(() => location.hash)).startsWith("#/staged"), "staging opens the changeset");
+    check((await text(".count-pill")) === "4 pending", "the changeset lists the 4 files");
+    await click("Apply", "main button");
     await wait(2500);
-    check((await text(".detail .badge")) === "applied", "apply succeeds in the background");
-    await click("Undo");
+    check((await text(".count-pill")) === "4 applied", "apply succeeds in the background");
+    await click("Undo", "main button");
     await wait(2500);
-    check((await text(".detail .badge")) === "undone", "undo restores the files");
+    check((await text(".count-pill")) === "4 undone", "undo restores the files");
 
-    // ---- batch tool: rename files from tags, then undo ---------------------------------------
-    await page.goto(`${base}/#/tracks?q=${encodeURIComponent("artist:miles")}`, {
-        waitUntil: "networkidle0",
-    });
+    // ---- Organize: rename files from tags, then undo -----------------------------------------
+    await page.goto(`${base}/#/tracks?q=${encodeURIComponent("artist:miles")}`, { waitUntil: "networkidle0" });
     await wait(500);
     await (await page.$("tbody tr:not(.spacer)")).click();
-    await page.evaluate(() => (document.querySelector("details.tools").open = true));
-    await page.select("details.tools select", "rename_from_tags");
-    await wait(200);
-    await page.evaluate(() => [...document.querySelectorAll(".tool-body button")].find((b) => b.textContent.startsWith("Stage")).click());
-    await wait(1200);
-    check((await text(".detail tbody")).includes("→"), "rename staged with a before/after diff");
-    await click("Apply");
+    await page.goto(`${base}/#/organize`, { waitUntil: "networkidle0" });
+    await wait(500);
+    await click("Rename files from tags", ".org-tool");
+    await wait(1500);
+    check((await text(".org-actions button")) === "Stage for 1 song", "the tool works on the selected song");
+    await page.click(".org-actions button");
+    await wait(1500);
+    check((await text(".count-pill")) === "1 pending", "rename staged for review");
+    await click("Apply", "main button");
     await wait(2500);
-    check((await text(".detail .badge")) === "applied", "rename applied");
-    await click("Undo");
+    check((await text(".count-pill")) === "1 applied", "rename applied");
+    await click("Undo", "main button");
     await wait(2500);
-    check((await text(".detail .badge")) === "undone", "rename undone");
+    check((await text(".count-pill")) === "1 undone", "rename undone");
 
     // ---- audit -------------------------------------------------------------------------------
     await page.goto(`${base}/#/audit`, { waitUntil: "networkidle0" });
     await wait(600);
     await click("Run audit");
     await wait(2500);
-    check((await page.$$eval(".cs-list .cs", (r) => r.length)) > 10, "audit lists its checks");
+    check((await page.$$eval(".check-item", (r) => r.length)) > 10, "audit lists its checks");
 
     // ---- accounts ----------------------------------------------------------------------------
     await page.goto(`${base}/#/account`, { waitUntil: "networkidle0" });
     await wait(600);
     await click("Sign out");
     await wait(900);
-    check((await text(".auth-box h3")).startsWith("Sign in"), "signing out returns to the login screen");
+    check((await text(".auth-box h1")).startsWith("Sign in"), "signing out returns to the login screen");
 
     check(errors.length === 0, `no browser errors${errors.length ? `: ${errors.join(" | ")}` : ""}`);
 } catch (err) {
