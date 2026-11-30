@@ -6,6 +6,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from overture import demo
 from overture.api.routes import (
     artwork,
     audit,
@@ -66,16 +67,26 @@ def _prepare_auth(app: FastAPI) -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    settings = get_settings()
+    if settings.demo:
+        demo.prepare(settings)  # before the database is opened: it starts empty
     _prepare_auth(app)  # get_engine() also creates the database
     backups = BackupStore.from_settings(get_settings())
     if backups:
         backups.prune()
     worker = Worker(get_engine(), get_settings, HANDLERS)
     worker.start()
-    watcher = start_watching(get_engine(), get_settings())
+    resetter = None
+    if settings.demo:
+        demo.start(get_engine())
+        resetter = demo.Resetter(get_engine(), settings, settings.demo_reset_minutes)
+        resetter.start()
+    watcher = None if settings.demo else start_watching(get_engine(), get_settings())
     try:
         yield
     finally:
+        if resetter:
+            resetter.stop()
         if watcher:
             watcher.stop()
         worker.stop()
@@ -97,6 +108,14 @@ def create_app() -> FastAPI:
     app = FastAPI(title="Overture", version="0.1.0", lifespan=lifespan)
     app.state.login_throttle = LoginThrottle()
     app.state.client_throttle = LoginThrottle(max_failures=30)
+
+    @app.middleware("http")
+    async def demo_guard(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        if get_settings().demo and demo.blocked(request.method, request.url.path):
+            return JSONResponse({"detail": "Not available in the demo"}, status_code=403)
+        return await call_next(request)
 
     @app.middleware("http")
     async def security_headers(

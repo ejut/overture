@@ -12,12 +12,18 @@ from overture.providers.musicbrainz import MusicBrainzClient
 
 def run(ctx: JobContext, params: dict[str, Any]) -> dict[str, Any]:
     settings = ctx.settings
-    require_identity(settings)
-    client = MusicBrainzClient(
-        settings.musicbrainz_user_agent,
-        base_url=settings.musicbrainz_base_url,
-        cache=ResponseCache(ctx.engine, timedelta(days=settings.musicbrainz_cache_days)),
-    )
+    client: MusicBrainzClient
+    if settings.demo:
+        from overture.demo.providers import DemoMusicBrainz
+
+        client = DemoMusicBrainz()  # type: ignore[assignment]
+    else:
+        require_identity(settings)
+        client = MusicBrainzClient(
+            settings.musicbrainz_user_agent,
+            base_url=settings.musicbrainz_base_url,
+            cache=ResponseCache(ctx.engine, timedelta(days=settings.musicbrainz_cache_days)),
+        )
     try:
         result = suggest_albums(
             ctx.engine, client, on_progress=ctx.progress, retry=bool(params.get("retry"))

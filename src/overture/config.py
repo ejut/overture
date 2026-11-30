@@ -48,6 +48,11 @@ class Settings(BaseSettings):
 
     log_level: str = "INFO"
 
+    # A public demo with a made-up library (see overture/demo): wiped and created at start, reset
+    # every `demo_reset_minutes` (0: never), MusicBrainz and cover sources replaced by stand-ins.
+    demo: bool = False
+    demo_reset_minutes: int = 60
+
     scan_workers: int = 4
 
     # Filesystem watcher (picks up edits made outside Overture)

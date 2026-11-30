@@ -21,6 +21,7 @@ class AuthStatus(BaseModel):
     auth_enabled: bool
     setup_required: bool
     user: UserOut | None
+    demo: bool = False  # a public demo with a made-up library (the UI shows a banner)
 
 
 class Credentials(BaseModel):
@@ -71,13 +72,19 @@ def status(
 ) -> AuthStatus:
     """Public: lets the UI decide between setup, login and the app."""
     if not settings.auth_enabled:
-        return AuthStatus(auth_enabled=False, setup_required=False, user=_out(auth.LOCAL_USER))
+        return AuthStatus(
+            auth_enabled=False,
+            setup_required=False,
+            user=_out(auth.LOCAL_USER),
+            demo=settings.demo,
+        )
     token = request.cookies.get(auth.COOKIE)
     user = auth.user_for_token(engine, token, settings.session_days) if token else None
     return AuthStatus(
         auth_enabled=True,
         setup_required=not auth.has_users(engine),
         user=_out(user) if user else None,
+        demo=settings.demo,
     )
 
 

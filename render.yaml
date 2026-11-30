@@ -1,0 +1,18 @@
+# The public demo on Render's free plan (see docs/deploying.md, "Public demo"). A made-up
+# library, stand-ins for MusicBrainz and the cover sources, no sign-in, reset every hour.
+services:
+  - type: web
+    name: overture-demo
+    runtime: docker
+    plan: free
+    branch: main
+    healthCheckPath: /api/health
+    envVars:
+      - key: OVERTURE_DEMO
+        value: "true"
+      - key: OVERTURE_AUTH_ENABLED
+        value: "false"
+      - key: OVERTURE_LIBRARY_ROOTS
+        value: /data/music
+      - key: OVERTURE_DEMO_RESET_MINUTES
+        value: "60"

@@ -101,3 +101,18 @@ WantedBy=multi-user.target
   `OVERTURE_FULL_SCAN_INTERVAL_MINUTES=60`, and raise `fs.inotify.max_user_watches` for local disks with very
   many folders (see the watcher notes in [architecture.md](architecture.md)).
 - **Health check:** `GET /api/health` (no login) returns `{"status": "ok"}`; the Docker image uses it.
+
+## Public demo
+
+`OVERTURE_DEMO=true` turns an instance into a public demo: at start the data folder and the first
+library folder are wiped and filled with a made-up library (silent FLAC files, drawn covers, and some
+deliberate flaws for the audit and matching to find). MusicBrainz, the Cover Art Archive and the cover
+search are replaced by stand-ins that answer from the same made-up catalogue, so nothing leaves the
+server. Settings, accounts, uploads and song identification are refused, and every
+`OVERTURE_DEMO_RESET_MINUTES` (default 60) the library and the database are put back as they were.
+Combine it with `OVERTURE_AUTH_ENABLED=false` so visitors need no account. Never point it at real music:
+the library folder is deleted at start.
+
+`render.yaml` deploys it on Render's free plan (no card needed): in Render choose New → Blueprint and
+pick the repository. A free service sleeps after 15 minutes without visitors and takes about a minute to
+wake; it starts with a fresh library every time.

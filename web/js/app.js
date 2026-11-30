@@ -134,10 +134,25 @@ let started = false;
 
 // ---- authentication -------------------------------------------------------
 
+/** The public demo: say that the music is made up and resets, and where the real thing is. */
+function showDemoBanner() {
+    if (document.getElementById("demo-banner")) return;
+    document.body.prepend(
+        h(
+            "div",
+            { id: "demo-banner" },
+            h("strong", {}, "Demo"),
+            " · a made-up library and stand-ins for MusicBrainz and the cover sources. Edit away: everything resets every hour. ",
+            h("a", { href: "https://github.com/ejut/overture", target: "_blank", rel: "noopener noreferrer" }, "Overture on GitHub"),
+        ),
+    );
+}
+
 async function boot() {
     try {
         const status = await api("/auth/status");
         session.authEnabled = status.auth_enabled;
+        if (status.demo) showDemoBanner();
         if (status.setup_required || !status.user) return showAuth(status);
         signedIn(status.user);
     } catch (err) {

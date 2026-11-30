@@ -63,7 +63,7 @@ def add_user(c: TestClient, name: str) -> int:
 def test_first_run_setup_needs_the_code_and_works_once(make_client) -> None:  # type: ignore[no-untyped-def]
     c = make_client()
     status = c.get("/api/auth/status").json()
-    assert status == {"auth_enabled": True, "setup_required": True, "user": None}
+    assert status == {"auth_enabled": True, "setup_required": True, "user": None, "demo": False}
 
     bad = c.post(
         "/api/auth/setup",

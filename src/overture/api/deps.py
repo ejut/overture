@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from overture.config import Settings, get_settings
 from overture.db.engine import get_engine
+from overture.demo.providers import DemoCoverArt, DemoCoverFinder, DemoMusicBrainz
 from overture.library import filters
 from overture.providers.acoustid import AcoustIdClient, fpcalc_path
 from overture.providers.base import ReleaseSource
@@ -67,6 +68,9 @@ def musicbrainz_dep(
     from overture.providers.cache import ResponseCache
     from overture.providers.enrich import EnrichError, require_identity
 
+    if settings.demo:
+        yield DemoMusicBrainz()  # type: ignore[misc]
+        return
     try:
         require_identity(settings)
     except EnrichError as exc:
@@ -126,6 +130,9 @@ def acoustid_dep(settings: Settings = Depends(settings_dep)) -> Iterator[AcoustI
 
 def cover_finder_dep(settings: Settings = Depends(settings_dep)) -> Iterator[CoverFinder]:
     """The extra cover art sources that are switched on (overridden in tests)."""
+    if settings.demo:
+        yield DemoCoverFinder()  # type: ignore[misc]
+        return
     finder = CoverFinder(
         settings.musicbrainz_user_agent,
         itunes=settings.cover_itunes,
@@ -159,6 +166,10 @@ def release_source_dep(
 def coverart_dep(settings: Settings = Depends(settings_dep)) -> Iterator[CoverArtClient]:
     """A Cover Art Archive client (overridden in tests)."""
     from overture.providers.enrich import EnrichError, require_identity
+
+    if settings.demo:
+        yield DemoCoverArt()  # type: ignore[misc]
+        return
 
     try:
         require_identity(settings)
