@@ -179,6 +179,17 @@ export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () =
 
     const tableWidth = (id, width) => cols.reduce((sum, c) => sum + (c.id === id ? width : c.width), 0);
 
+    /** Stretch the last column over the room left at the right of a narrow table. Only on screen: the saved width stays. */
+    function fillWidth() {
+        if (!customizable || !cols.length) return;
+        const total = tableWidth(null, 0);
+        const room = Math.max(0, el.clientWidth - total);
+        const last = cols[cols.length - 1];
+        if (typeof last.width !== "number") return;
+        colgroup.lastElementChild.style.width = `${last.width + room}px`;
+        table.style.width = `${total + room}px`;
+    }
+
     const thead = h("thead");
     const colgroup = h("colgroup");
     const tbody = h("tbody");
@@ -202,6 +213,7 @@ export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () =
         // exactly the sum of the column widths: a wider table would stretch every column (the covers column and its neighbours drift apart, and dragging a header edge jumps)
         table.style.minWidth = customizable ? "0" : "";
         thead.replaceChildren(h("tr", {}, ...cols.map(headCell)));
+        fillWidth();
         if (persist) save();
         if (rowH) paint(true);
     }
@@ -262,6 +274,8 @@ export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () =
     const foot = h("div", { class: "foot" });
     const el = h("div", { class: "list" }, table, foot);
     relayout(false);
+    const resized = new ResizeObserver(() => fillWidth()); // the window, sidebar or edit panel changed size
+    resized.observe(el);
 
     const spacer = (height) => h("tr", { class: "spacer", "aria-hidden": "true", style: `height:${height}px` }, h("td", { colspan: cols.length, style: "padding:0;border:0" }));
 
@@ -463,6 +477,7 @@ export function grid({ columns: defs, fetch, onRow, layoutKey, isSelected = () =
         },
         destroy() {
             closeMenu();
+            resized.disconnect();
             window.removeEventListener("overture:density", onDensity);
             generation++;
         },

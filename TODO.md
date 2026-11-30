@@ -1,7 +1,7 @@
 - [x] Keyboard shortcuts button icon is not centered
 - [x] redo edit pane
 - [ ] redo edit panel
-- [ ] resize last column to fit if below page size
+- [x] resize last column to fit if below page size
 - [x] cards for albums and artists instead of tables
 - [ ] list of artists with songs instead?
 - [ ] Selecting artist selects all tracks including ones that arent visible?
