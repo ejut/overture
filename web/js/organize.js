@@ -188,15 +188,6 @@ export function organizeView({ toast, selection }) {
             work,
             h("header", { class: "org-title" }, h("h2", {}, p.title, h("span", { class: "org-soon big" }, "not built yet"))),
             h("section", { class: "org-card" }, h("div", { class: "org-card-head" }, h("h3", {}, "What it should do")), h("ul", { class: "org-plan" }, ...p.plan.map((t) => h("li", {}, t)))),
-            h(
-                "section",
-                { class: "org-card muted org-hint" },
-                "This page is the place for it: add the tool to ",
-                h("code", {}, "web/js/tools.js"),
-                " and ",
-                h("code", {}, "src/overture/ops/"),
-                ". Songs, scope, preview and staging come with the page.",
-            ),
         );
     }
 

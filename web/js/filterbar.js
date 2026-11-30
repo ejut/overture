@@ -144,11 +144,11 @@ export function filterBar({ title, onFind, editor = false, filter = true, covers
             h("div", { class: "fp-head" }, h("strong", {}, "List options")),
             covers
                 ? h(
-                    "label",
-                    { class: "fp-switch" },
-                    h("span", { class: "fp-switch-text" }, h("span", {}, "Album covers")),
-                    h("input", { type: "checkbox", class: "switch", checked: getCovers(), onchange: (e) => setCovers(e.target.checked) }),
-                )
+                      "label",
+                      { class: "fp-switch" },
+                      h("span", { class: "fp-switch-text" }, h("span", {}, "Album covers")),
+                      h("input", { type: "checkbox", class: "switch", checked: getCovers(), onchange: (e) => setCovers(e.target.checked) }),
+                  )
                 : null,
             h(
                 "label",
@@ -250,24 +250,24 @@ export function filterBar({ title, onFind, editor = false, filter = true, covers
                 { class: "fp-items" },
                 ...(choices[g.key].length
                     ? choices[g.key].map((c) =>
-                        h(
-                            "label",
-                            { class: `fp-item${draft[g.key].has(c.id) ? " on" : ""}` },
-                            h("input", {
-                                type: "checkbox",
-                                checked: draft[g.key].has(c.id),
-                                onchange: (e) => {
-                                    e.target.checked ? draft[g.key].add(c.id) : draft[g.key].delete(c.id);
-                                    e.target.closest(".fp-item").classList.toggle("on", e.target.checked);
-                                    sync();
-                                    headCount();
-                                    apply();
-                                },
-                            }),
-                            h("span", { class: "fp-item-label" }, c.label),
-                            c.open != null ? h("span", { class: "fp-count" }, c.open.toLocaleString()) : null,
-                        ),
-                    )
+                          h(
+                              "label",
+                              { class: `fp-item${draft[g.key].has(c.id) ? " on" : ""}` },
+                              h("input", {
+                                  type: "checkbox",
+                                  checked: draft[g.key].has(c.id),
+                                  onchange: (e) => {
+                                      e.target.checked ? draft[g.key].add(c.id) : draft[g.key].delete(c.id);
+                                      e.target.closest(".fp-item").classList.toggle("on", e.target.checked);
+                                      sync();
+                                      headCount();
+                                      apply();
+                                  },
+                              }),
+                              h("span", { class: "fp-item-label" }, c.label),
+                              c.open != null ? h("span", { class: "fp-count" }, c.open.toLocaleString()) : null,
+                          ),
+                      )
                     : [h("div", { class: "muted fp-none" }, "Nothing to filter by")]),
             ),
         );
@@ -324,7 +324,7 @@ export function filterBar({ title, onFind, editor = false, filter = true, covers
                 pillBox.replaceWith(next);
                 pillBox = next;
             })
-            .catch(() => { });
+            .catch(() => {});
 
     return {
         el: bar,

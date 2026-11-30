@@ -115,5 +115,9 @@ the design decisions. Other docs: [deploying](docs/deploying.md), [HTTP API](doc
 
 ## Status
 
-Early software written for one self-hosted library. Not built yet: AcoustID
-fingerprinting, Discogs, Speex, two-factor login, single sign-on.
+Early software written for one self-hosted library. Not built yet: Speex, two-factor login,
+single sign-on.
+
+## License
+
+[MIT](LICENSE)

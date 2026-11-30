@@ -310,16 +310,16 @@ def test_cli_user_management(
             monkeypatch.setattr("sys.stdin", iomod.StringIO(stdin))
             return main(list(argv))
 
-        assert run("user", "add", "Ella", "--password-stdin", stdin=PW + "\n") == 0
-        assert run("user", "add", "ella", "--password-stdin", stdin=PW + "\n") == 1  # duplicate
+        assert run("user", "add", "Alice", "--password-stdin", stdin=PW + "\n") == 0
+        assert run("user", "add", "alice", "--password-stdin", stdin=PW + "\n") == 1  # duplicate
         assert run("user", "add", "bob", "--password-stdin", stdin="short\n") == 1
         assert run("user", "add", "bob", "--password-stdin", stdin=PW + "\n") == 0
         capsys.readouterr()
         assert run("user", "list") == 0
-        assert capsys.readouterr().out.split() == ["bob", "ella"]
+        assert capsys.readouterr().out.split() == ["alice", "bob"]
         assert run("user", "passwd", "bob", "--password-stdin", stdin="another long one\n") == 0
         assert run("user", "delete", "bob") == 0
-        assert run("user", "delete", "ella") == 1  # the only user
+        assert run("user", "delete", "alice") == 1  # the only user
         assert run("user", "delete", "ghost") == 1
         assert re.search("no such user", capsys.readouterr().err)
     finally:
