@@ -30,10 +30,10 @@ const fmtBytes = (n) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `$
  * The activity pill in the header and the status line in the footer.
  *  - The pill reads "Idle" or the running job (a spinner, its name, how far along) and opens a pop-over with
  *    every running job (with Cancel), the latest finished ones, and a link to the Jobs page.
- *  - The footer shows what the library holds on the left and what the last job did on the right.
+ *  - The footer shows what the library holds on the left (then `extra`, the selection) and what the last job did on the right.
  * `update(active)` is called by the job tracker on every poll.
  */
-export function activity(pill, footer, { toast }) {
+export function activity(pill, footer, { toast, extra = null }) {
     let active = [];
     let recent = [];
     let stats = null;
@@ -169,6 +169,7 @@ export function activity(pill, footer, { toast }) {
         }
         footer.replaceChildren(
             h("span", { class: "foot-left" }, left),
+            extra,
             h("span", { class: "spacer" }),
             h("span", { class: `foot-right${active.length ? " busy" : ""}` }, active.length ? h("span", { class: "act-spin small" }) : null, right),
         );

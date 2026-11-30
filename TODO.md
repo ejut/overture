@@ -13,4 +13,4 @@
 
 ---
 
-- [ ] selections are kept throughout pages. show a selection status?
+- [x] selections are kept throughout pages. show a selection status?

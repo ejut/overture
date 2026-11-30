@@ -16,9 +16,9 @@ function link(text, href, title) {
     return h("a", { class: "cell-link", href, title, onclick: (e) => e.stopPropagation() }, text);
 }
 
-/** Track table for the whole library, one album, or search results. */
+/** Track table for the whole library, one album, one artist, or search results. */
 export function tracksView(
-    { albumKey, q, ids, selectId, folder: inFolder, route = "tracks", layoutKey = "tracks", exclude = [], leading = [], sortable = true, covers = true, sort = "path", dir = "asc" },
+    { albumKey, artistKey, q, ids, selectId, folder: inFolder, route = "tracks", layoutKey = "tracks", exclude = [], leading = [], sortable = true, covers = true, sort = "path", dir = "asc" },
     selection,
     toast,
 ) {
@@ -74,7 +74,9 @@ export function tracksView(
                 const found = await api(`/search${qs({ q, cursor, limit: 200, ...filterQuery() })}`);
                 return { items: found.items, next: found.next_cursor };
             }
-            const page = await api(`/tracks${qs({ cursor, limit: 200, album_key: albumKey, ids, folder: inFolder, recursive: inFolder ? true : undefined, sort, dir, ...filterQuery() })}`);
+            const page = await api(
+                `/tracks${qs({ cursor, limit: 200, album_key: albumKey, artist_key: artistKey, ids, folder: inFolder, recursive: inFolder ? true : undefined, sort, dir, ...filterQuery() })}`,
+            );
             return { items: page.items, next: page.next_cursor };
         },
         onRow: (track, index, e) => {

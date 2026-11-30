@@ -1,6 +1,7 @@
 import { api, qs } from "./api.js";
 import { h } from "./dom.js";
 import { filterBar, filterQuery, isFiltered } from "./filterbar.js";
+import { tracksView } from "./tracks.js";
 
 const MAX_ALBUMS = 500;
 
@@ -31,8 +32,8 @@ async function loadArtistInfo(artistKey, facts, links, setName) {
     }
 }
 
-/** One artist: a hero with what MusicBrainz knows, then their albums as covers. */
-export function artistView(toast, artistKey) {
+/** One artist: a hero with what MusicBrainz knows, their albums as covers, then all their songs (selectable, for the edit panel). */
+export function artistView(toast, artistKey, selection) {
     const name = h("h1", { class: "album-title" }, "…");
     const stats = h("div", { class: "muted" });
     const facts = h("div", { class: "artist-facts muted" }, "Loading artist information…");
@@ -45,7 +46,17 @@ export function artistView(toast, artistKey) {
         bar.setTitle(trail(text));
     };
 
+    const songCount = h("span", { class: "muted" });
+    let songs = null;
+    function songTable() {
+        songs?.destroy();
+        songs = tracksView({ artistKey, layoutKey: "artist", route: "albums", exclude: ["path", "filename"], covers: false, sort: "path" }, selection, toast);
+        return songs.el;
+    }
+    const songsBox = h("section", { class: "album-tracks artist-songs" });
+
     async function load() {
+        songsBox.replaceChildren(songTable());
         try {
             const items = [];
             let cursor = null;
@@ -57,6 +68,7 @@ export function artistView(toast, artistKey) {
             if (!name.dataset.named) setName(items[0]?.album_artist || artistKey);
             const tracks = items.reduce((n, a) => n + a.track_count, 0);
             stats.textContent = `${items.length} album${items.length === 1 ? "" : "s"} · ${tracks} track${tracks === 1 ? "" : "s"}`;
+            songCount.textContent = tracks.toLocaleString();
             tiles.replaceChildren(
                 ...(items.length
                     ? items.map((a) =>
@@ -77,7 +89,7 @@ export function artistView(toast, artistKey) {
         }
     }
 
-    const bar = filterBar({ title: trail(""), onFind: load });
+    const bar = filterBar({ title: trail(""), onFind: load, editor: true });
     const named = (text) => {
         name.dataset.named = "1";
         setName(text);
@@ -89,10 +101,17 @@ export function artistView(toast, artistKey) {
         { class: "list album artist-page" },
         h("div", { class: "album-hero" }, h("div", { class: "album-meta" }, h("div", { class: "eyebrow" }, "Artist"), name, stats, facts, links)),
         tiles,
+        h("h2", { class: "section-divider" }, "Songs", songCount),
+        songsBox,
     );
     return {
         el: h("div", { class: "pane" }, bar.el, page),
         reload: load,
-        destroy: () => bar.destroy(),
+        repaint: () => songs?.repaint(),
+        selectAll: () => songs?.selectAll(),
+        destroy: () => {
+            songs?.destroy();
+            bar.destroy();
+        },
     };
 }

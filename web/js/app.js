@@ -32,6 +32,7 @@ import { jobsView } from "./jobs-view.js";
 import { activity } from "./activity.js";
 import { jobTracker } from "./jobs.js";
 import { Selection } from "./selection.js";
+import { selectionStatus } from "./selstatus.js";
 import { session } from "./session.js";
 import { suggestionsView } from "./suggestions.js";
 import { trashView } from "./trash.js";
@@ -60,7 +61,7 @@ sideToggle.append(icon("sidebar"));
 sidebarFold(side, sideToggle);
 const selection = new Selection();
 
-const activityBar = activity(document.getElementById("job"), document.getElementById("status"), { toast });
+const activityBar = activity(document.getElementById("job"), document.getElementById("status"), { toast, extra: selectionStatus(selection) });
 const jobs = jobTracker(document.getElementById("job"), {
     toast,
     onUpdate: (active) => activityBar.update(active),
@@ -248,8 +249,13 @@ function route() {
         view = albumView(decodeURIComponent(id ?? ""), { toast, selection });
         main.replaceChildren(view.el, editor.el);
     } else if (name === "albums") {
-        view = params.get("artist") ? artistView(toast, params.get("artist")) : albumsView(toast);
-        main.replaceChildren(view.el);
+        if (params.get("artist")) {
+            view = artistView(toast, params.get("artist"), selection);
+            main.replaceChildren(view.el, editor.el); // its songs can be selected and edited
+        } else {
+            view = albumsView(toast);
+            main.replaceChildren(view.el);
+        }
     } else if (name === "artists") {
         view = artistsView(toast);
         main.replaceChildren(view.el);
