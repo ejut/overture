@@ -1,5 +1,5 @@
 import { api } from "./api.js";
-import { h } from "./dom.js";
+import { fill, h } from "./dom.js";
 import { clearable } from "./clear.js";
 import { DENSITIES, getCovers, getDensity, getStripes, setCovers, setDensity, setStripes } from "./density.js";
 import { editorToggleButton } from "./editortoggle.js";
@@ -72,8 +72,10 @@ export function withFilters(params, filters = readFilters()) {
  * The frozen bar above a browsing list: the page's title and a search box on the left (it filters
  * the list as you type: `onFind` reloads it), a Filter button (icon only) and a gear (row spacing) on the right. The drop-down offers tags a track can lack and the audit's checks;
  * Each tick takes effect at once: the choice is written to the hash and the list reloads in place.
+ * `covers` and `stripes` say whether the gear offers those switches: a boolean, or a function asked each time
+ * the options open (the albums page has them only while it shows a table, not cards).
  */
-export function filterBar({ title, onFind, editor = false, filter = true, covers = false }) {
+export function filterBar({ title, onFind, editor = false, filter = true, covers = false, stripes = true }) {
     let active = readFilters();
     let choices = null;
     let draft = null;
@@ -139,10 +141,14 @@ export function filterBar({ title, onFind, editor = false, filter = true, covers
                 ),
             ),
         );
-        viewPanel.replaceChildren(
+        const offered = (option) => (typeof option === "function" ? option() : option);
+        const showCovers = offered(covers);
+        const showStripes = offered(stripes);
+        fill(
+            viewPanel,
             h("div", { class: "fp-block" }, h("div", { class: "fp-label" }, "Size"), spacing),
-            h("div", { class: "fp-head" }, h("strong", {}, "List options")),
-            covers
+            showCovers || showStripes ? h("div", { class: "fp-head" }, h("strong", {}, "List options")) : null,
+            showCovers
                 ? h(
                       "label",
                       { class: "fp-switch" },
@@ -150,12 +156,14 @@ export function filterBar({ title, onFind, editor = false, filter = true, covers
                       h("input", { type: "checkbox", class: "switch", checked: getCovers(), onchange: (e) => setCovers(e.target.checked) }),
                   )
                 : null,
-            h(
-                "label",
-                { class: "fp-switch" },
-                h("span", { class: "fp-switch-text" }, h("span", {}, "Alternating row colors")),
-                h("input", { type: "checkbox", class: "switch", checked: getStripes(), onchange: (e) => setStripes(e.target.checked) }),
-            ),
+            showStripes
+                ? h(
+                      "label",
+                      { class: "fp-switch" },
+                      h("span", { class: "fp-switch-text" }, h("span", {}, "Alternating row colors")),
+                      h("input", { type: "checkbox", class: "switch", checked: getStripes(), onchange: (e) => setStripes(e.target.checked) }),
+                  )
+                : null,
         );
         viewPanel.hidden = false;
         document.addEventListener("mousedown", outsideView, true);

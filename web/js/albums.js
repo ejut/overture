@@ -149,7 +149,8 @@ export function albumsView(toast) {
     let layout = readLayout();
     const current = () => (layout === "cards" ? cards : g);
     const pane = h("div", { class: "pane" });
-    const bar = filterBar({ title: "Albums", onFind: () => current().reload(), covers: true });
+    const asTable = () => layout === "list"; // covers and row colours only apply to the table, not to the cards
+    const bar = filterBar({ title: "Albums", onFind: () => current().reload(), covers: asTable, stripes: asTable });
 
     // List or cards, remembered in this browser
     const choice = h(
