@@ -46,6 +46,7 @@ export function artistView(toast, artistKey, selection) {
         bar.setTitle(trail(text));
     };
 
+    const albumCount = h("span", { class: "muted" });
     const songCount = h("span", { class: "muted" });
     let songs = null;
     function songTable() {
@@ -68,6 +69,7 @@ export function artistView(toast, artistKey, selection) {
             if (!name.dataset.named) setName(items[0]?.album_artist || artistKey);
             const tracks = items.reduce((n, a) => n + a.track_count, 0);
             stats.textContent = `${items.length} album${items.length === 1 ? "" : "s"} · ${tracks} track${tracks === 1 ? "" : "s"}`;
+            albumCount.textContent = items.length.toLocaleString();
             songCount.textContent = tracks.toLocaleString();
             tiles.replaceChildren(
                 ...(items.length
@@ -100,6 +102,7 @@ export function artistView(toast, artistKey, selection) {
         "div",
         { class: "list album artist-page" },
         h("div", { class: "album-hero" }, h("div", { class: "album-meta" }, h("div", { class: "eyebrow" }, "Artist"), name, stats, facts, links)),
+        h("h2", { class: "section-divider" }, "Albums", albumCount),
         tiles,
         h("h2", { class: "section-divider" }, "Songs", songCount),
         songsBox,

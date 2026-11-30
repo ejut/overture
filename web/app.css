@@ -192,8 +192,10 @@ body.viewer .needs-admin { display: none !important; }
 .album-actions { margin-top: 10px; gap: 8px; }
 .album-actions button { height: 28px; padding: 0 14px; border-radius: calc(14px * var(--rs, 1)); }
 .album-tracks { margin-bottom: 18px; }
-.section-divider { display: flex; align-items: baseline; gap: 8px; margin: 32px 0 10px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 15px; font-weight: 600; }
-.section-divider .muted { font-weight: 500; font-size: 13px; }
+/* A section heading over the page's full width: kept at the left edge while a wide table scrolls the page sideways,
+   so its line always runs edge to edge. The page has 24px side padding, hence the margins and offset. */
+.section-divider { position: sticky; left: -24px; display: flex; align-items: baseline; gap: 8px; margin: 28px -24px 14px; padding: 18px 24px 0; border-top: 1px solid var(--line); font-size: 18px; font-weight: 700; }
+.section-divider .muted { font-weight: 500; font-size: 14px; }
 .album .kv { border-collapse: collapse; }
 .album table.plain { table-layout: auto; width: 100%; }
 .album table.plain th:first-child, .album table.plain td:first-child { width: 56px; padding-left: 12px; color: var(--muted); }
