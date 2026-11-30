@@ -30,7 +30,6 @@ const select = (options, value) => h("select", {}, ...options.map(([v, l]) => h(
 export const OPERATIONS = {
     find_replace: {
         group: "Tags",
-        blurb: "Replace text in one tag across many songs, with plain text or a regular expression.",
         title: "Find and replace",
         form() {
             const field = select(dateField(), "title");
@@ -57,7 +56,6 @@ export const OPERATIONS = {
     },
     renumber: {
         group: "Tags",
-        blurb: "Number the songs of each album and disc 1…n, and set the track total.",
         title: "Renumber tracks",
         form() {
             const order = select(
@@ -82,7 +80,6 @@ export const OPERATIONS = {
     },
     from_filename: {
         group: "Tags",
-        blurb: "Read tags out of file names (and folder names) with a pattern like {track} - {title}.",
         title: "Tags from file names",
         form() {
             const pattern = h("input", {
@@ -101,7 +98,6 @@ export const OPERATIONS = {
     },
     rename_from_tags: {
         group: "Files",
-        blurb: "Rename files from their tags, and optionally move them into Artist / Album folders.",
         title: "Rename files from tags",
         form() {
             const template = h("input", {
@@ -154,7 +150,6 @@ export const OPERATIONS = {
     },
     id3_convert: {
         group: "Files",
-        blurb: "Convert the ID3 tags of MP3 files between version 2.3 and 2.4.",
         title: "Convert ID3 version",
         form() {
             const version = select(
@@ -211,7 +206,6 @@ export const OPERATIONS = {
     },
     change_case: {
         group: "Tags",
-        blurb: "Title Case, Sentence case, lower or UPPER for the tags you choose.",
         title: "Change case",
         form() {
             const boxes = CASE_FIELDS.map(([k, l]) => ({

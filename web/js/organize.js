@@ -25,7 +25,6 @@ const PLANNED = [
     {
         id: "layout",
         title: "Library layout",
-        blurb: "Design how the whole library is laid out on disk, and see every move before it happens.",
         plan: [
             "Layout presets (Artist/Album, Artist/Year - Album, compilations and soundtracks apart) and your own templates",
             "A tree preview of the whole library: what moves where, which folders appear and disappear",
@@ -36,7 +35,6 @@ const PLANNED = [
     {
         id: "rules",
         title: "Tidy rules",
-        blurb: "Rules that clean tags the same way every time.",
         plan: [
             "Built-in rules: trim spaces, “feat.” in titles versus artists, “The” prefixes, Unicode quotes, capitalisation of small words",
             "Genre mapping (several spellings into one) with a list of every genre you use",
@@ -46,13 +44,11 @@ const PLANNED = [
     {
         id: "recipes",
         title: "Recipes",
-        blurb: "Save a chain of tools and run it on any scope.",
         plan: ["Save the settings of a tool, or a sequence of tools, under a name", "Run a recipe on the selection, a folder or the library, with one combined preview", "Share recipes as files"],
     },
     {
         id: "inbox",
         title: "Inbox",
-        blurb: "A folder where new music arrives and gets organised.",
         plan: ["Watch an incoming folder", "Identify (AcoustID / MusicBrainz), tidy and file each album into the library", "Review queue for what could not be decided"],
     },
 ];
@@ -78,13 +74,7 @@ export function organizeView({ toast, selection }) {
     // ---- the rail ----
 
     function drawRail() {
-        const item = (op) =>
-            h(
-                "button",
-                { class: `org-tool${op.id === current ? " on" : ""}`, onclick: () => choose(op.id) },
-                h("span", { class: "org-tool-name" }, op.title),
-                h("span", { class: "org-tool-blurb" }, op.blurb),
-            );
+        const item = (op) => h("button", { class: `org-tool${op.id === current ? " on" : ""}`, onclick: () => choose(op.id) }, h("span", { class: "org-tool-name" }, op.title));
         rail.replaceChildren(
             ...GROUPS.flatMap((g) => [h("div", { class: "org-group" }, g), ...operations.filter((o) => o.group === g).map(item)]),
             h("div", { class: "org-group" }, "Coming up"),
@@ -93,7 +83,6 @@ export function organizeView({ toast, selection }) {
                     "button",
                     { class: `org-tool planned${p.id === current ? " on" : ""}`, onclick: () => choose(p.id) },
                     h("span", { class: "org-tool-name" }, p.title, h("span", { class: "org-soon" }, "soon")),
-                    h("span", { class: "org-tool-blurb" }, p.blurb),
                 ),
             ),
         );
@@ -188,7 +177,7 @@ export function organizeView({ toast, selection }) {
         wrap.addEventListener("input", schedulePreview);
         wrap.addEventListener("change", schedulePreview);
         fill(settingsBox, h("div", { class: "org-card-head" }, h("h3", {}, "Settings")), wrap);
-        fill(work, h("header", { class: "org-title" }, h("h2", {}, op.title), h("p", { class: "muted" }, op.blurb)), scopeBox, settingsBox, previewBox, actions, error);
+        fill(work, h("header", { class: "org-title" }, h("h2", {}, op.title)), scopeBox, settingsBox, previewBox, actions, error);
         drawActions();
         schedulePreview();
     }
@@ -197,7 +186,7 @@ export function organizeView({ toast, selection }) {
         form = null;
         fill(
             work,
-            h("header", { class: "org-title" }, h("h2", {}, p.title, h("span", { class: "org-soon big" }, "not built yet")), h("p", { class: "muted" }, p.blurb)),
+            h("header", { class: "org-title" }, h("h2", {}, p.title, h("span", { class: "org-soon big" }, "not built yet"))),
             h("section", { class: "org-card" }, h("div", { class: "org-card-head" }, h("h3", {}, "What it should do")), h("ul", { class: "org-plan" }, ...p.plan.map((t) => h("li", {}, t)))),
             h(
                 "section",
@@ -214,7 +203,7 @@ export function organizeView({ toast, selection }) {
     function drawActions() {
         const stage = h("button", { class: "primary", disabled: !ids.length || busy }, ids.length ? `Stage for ${plural(ids.length, "song")}` : "Stage");
         stage.addEventListener("click", stageNow);
-        actions.replaceChildren(stage, h("span", { class: "muted" }, "Nothing is written yet: review the changes under Changes → Staged, then apply (undo stays available)."));
+        actions.replaceChildren(stage);
         actions.hidden = !session.canWrite;
     }
 
