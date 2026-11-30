@@ -9,7 +9,6 @@ import { session } from "./session.js";
 
 const MAX_SELECT = 20000;
 const go = (hash) => () => (location.hash = hash);
-const musicBrainz = (path) => () => window.open(`https://musicbrainz.org/${path}`, "_blank", "noopener");
 
 /** Add every track matching `params` (album_key, artist_key, folder…) to the selection, a page at a time. */
 export async function selectTracks(params, selection, toast) {
@@ -65,7 +64,6 @@ const copy = (toast, text, what) => async () => {
 /** Right-click menu of a song: where it lives, selecting around it, MusicBrainz, copying. */
 export function trackMenu(track, { selection, toast }) {
     const many = selection.size > 1 && selection.has(track);
-    const mbRelease = track.tags?.musicbrainz_albumid;
     return [
         many ? { heading: `${selection.size.toLocaleString()} songs selected` } : null,
         session.canWrite ? { label: many ? `Edit ${selection.size.toLocaleString()} songs…` : "Edit…", hint: "E", onclick: () => openEditDialog(many ? selection.tracks : [track], { toast }) } : null,
@@ -82,9 +80,6 @@ export function trackMenu(track, { selection, toast }) {
         session.canWrite ? { label: many ? "Identify these songs by sound…" : "Identify by sound…", onclick: () => openIdentify(many ? selection.tracks : [track], { toast }) } : null,
         session.canWrite && track.album_key ? { label: "Match album on MusicBrainz…", onclick: () => openMatch(track.album_key, { toast }) } : null,
         session.canWrite && track.album_key && track.album ? { label: "Search for album cover…", onclick: () => searchCover(track, { toast }) } : null,
-        !mbRelease && track.album
-            ? { label: "Search MusicBrainz for album", onclick: musicBrainz(`search?type=release&query=${encodeURIComponent(`${track.album} ${track.artist ?? ""}`.trim())}`) }
-            : null,
         "-",
         { label: "Copy file path", onclick: copy(toast, track.path, "file path") },
     ];
@@ -99,7 +94,6 @@ export function albumMenu(album, { toast }) {
         folder ? { label: "Show in Directories", onclick: go(`#/directories?path=${encodeURIComponent(folder)}`) } : null,
         "-",
         session.canWrite ? { label: "Match on MusicBrainz…", onclick: () => openMatch(album.album_key, { toast }) } : null,
-        album.album ? { label: "Search MusicBrainz for album", onclick: musicBrainz(`search?type=release&query=${encodeURIComponent(`${album.album} ${album.album_artist ?? ""}`.trim())}`) } : null,
         "-",
         album.album ? { label: "Copy album name", onclick: copy(toast, album.album, "album name") } : null,
         folder ? { label: "Copy folder path", onclick: copy(toast, folder, "folder path") } : null,
@@ -113,7 +107,6 @@ export function artistMenu(artist, { toast }) {
         { label: "Open artist", onclick: go(`#/albums?artist=${encodeURIComponent(artist.artist_key)}`) },
         name ? { label: "Show songs", onclick: go(`#/tracks?q=${encodeURIComponent(`artist:"${name}"`)}`) } : null,
         "-",
-        name ? { label: "Search MusicBrainz for artist", onclick: musicBrainz(`search?type=artist&query=${encodeURIComponent(name)}`) } : null,
         name ? { label: "Copy artist name", onclick: copy(toast, name, "artist name") } : null,
     ];
 }
