@@ -10,8 +10,8 @@ any page of any sort order loads in a few milliseconds.
 
 <table>
   <tr>
-    <td><a href="docs/img/songs.png"><img src="docs/img/songs.png" width="280" alt="The song list with several songs selected and the edit panel"></a></td>
-    <td><a href="docs/img/albums.png"><img src="docs/img/albums.png" width="280" alt="Albums as a wall of covers"></a></td>
+    <td><a href="docs/img/songs.jpg"><img src="docs/img/songs.jpg" width="280" alt="The song list with several songs selected and the edit panel"></a></td>
+    <td><a href="docs/img/albums.jpg"><img src="docs/img/albums.jpg" width="280" alt="Albums as a wall of covers"></a></td>
     <td><a href="docs/img/directories.png"><img src="docs/img/directories.png" width="280" alt="The folder tree with the songs of one folder"></a></td>
   </tr>
   <tr>
@@ -49,7 +49,7 @@ would change:
 
 <table>
   <tr>
-    <td><a href="docs/img/album-cover.png"><img src="docs/img/album-cover.png" width="420" alt="Picking a cover for an album from several sources"></a></td>
+    <td><a href="docs/img/album-cover.jpg"><img src="docs/img/album-cover.jpg" width="420" alt="Picking a cover for an album from several sources"></a></td>
     <td><a href="docs/img/album-matching.png"><img src="docs/img/album-matching.png" width="420" alt="Matching an album on MusicBrainz, with what each track would get"></a></td>
   </tr>
   <tr>
